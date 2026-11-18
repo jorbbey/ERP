@@ -39,6 +39,7 @@ import {
   FileImage,
   AlertCircle
 } from 'lucide-react';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 export const DocumentsPage: React.FC = () => {
   const {
@@ -287,8 +288,12 @@ export const DocumentsPage: React.FC = () => {
             <FolderKanban size={26} />
           </Box>
           <Box>
-            <Heading size="lg" color="#0f172a">
-              Enterprise Document Management & Technical Archive
+            <Heading size="lg" color="#0f172a" display="flex" alignItems="center" gap={1.5}>
+              <span>Enterprise Document Management & Technical Archive</span>
+              <HelpTip
+                title="Document Control & Versioning"
+                text="Store architectural drawings, BOQs, contracts, permits, and HR records with version tracking (v1.0, v1.1) and review status."
+              />
             </Heading>
             <Text fontSize="xs" color="#64748b" mt={0.5}>
               Centralized repository for project blueprints, contracts, statutory permits, compliance certifications & HR dossiers.
@@ -297,22 +302,28 @@ export const DocumentsPage: React.FC = () => {
         </Flex>
 
         <Flex align="center" gap={3}>
-          <Button
-            size="sm"
-            variant="outline"
-            borderColor="#cbd5e1"
-            onClick={handleExportCSV}
-          >
-            <FileSpreadsheet size={16} /> Export Register (CSV)
-          </Button>
-          <Button
-            size="sm"
-            bg="#0284c7"
-            color="white"
-            onClick={() => setShowUploadModal(true)}
-          >
-            <Plus size={16} /> Upload New Document
-          </Button>
+          <Flex align="center" gap={0.5}>
+            <Button
+              size="sm"
+              variant="outline"
+              borderColor="#cbd5e1"
+              onClick={handleExportCSV}
+            >
+              <FileSpreadsheet size={16} /> Export Register (CSV)
+            </Button>
+            <HelpTip text="Download the currently filtered master document register as a CSV spreadsheet for transmittals and audits." />
+          </Flex>
+          <Flex align="center" gap={0.5}>
+            <Button
+              size="sm"
+              bg="#0284c7"
+              color="white"
+              onClick={() => setShowUploadModal(true)}
+            >
+              <Plus size={16} /> Upload New Document
+            </Button>
+            <HelpTip text="Attach a blueprint, contract PDF, permit, or dossier linked directly to a project, employee, or contract." />
+          </Flex>
         </Flex>
       </Flex>
 
@@ -320,8 +331,9 @@ export const DocumentsPage: React.FC = () => {
       <SimpleGrid columns={{ base: 2, sm: 2, lg: 5 }} gap={4} mb={6}>
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex align="center" justify="space-between" mb={2}>
-            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b" display="flex" alignItems="center">
               Total Documents
+              <HelpTip text="Total controlled files archived across projects, legal contracts, and HR folders." size={11} />
             </Text>
             <FileText size={18} color="#0284c7" />
           </Flex>
@@ -331,8 +343,9 @@ export const DocumentsPage: React.FC = () => {
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex align="center" justify="space-between" mb={2}>
-            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b" display="flex" alignItems="center">
               Project Blueprints
+              <HelpTip text="Architectural, structural, MEP drawings, BOQ schedules, and site building permits." size={11} />
             </Text>
             <HardHat size={18} color="#2563eb" />
           </Flex>
@@ -342,8 +355,9 @@ export const DocumentsPage: React.FC = () => {
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex align="center" justify="space-between" mb={2}>
-            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b" display="flex" alignItems="center">
               Contract Admin
+              <HelpTip text="Signed client agreements, performance bonds, variation orders, and Interim Payment Certificates." size={11} />
             </Text>
             <Building2 size={18} color="#7c3aed" />
           </Flex>
@@ -353,8 +367,9 @@ export const DocumentsPage: React.FC = () => {
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex align="center" justify="space-between" mb={2}>
-            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b" display="flex" alignItems="center">
               HR & Personnel
+              <HelpTip text="Employee employment letters, ID scans, trade certifications, and medical clearances." size={11} />
             </Text>
             <Users size={18} color="#059669" />
           </Flex>
@@ -364,8 +379,9 @@ export const DocumentsPage: React.FC = () => {
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex align="center" justify="space-between" mb={2}>
-            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b" display="flex" alignItems="center">
               Under Review
+              <HelpTip text="Revised drawing or contract versions awaiting technical or management sign-off before issue." size={11} />
             </Text>
             <Clock size={18} color="#d97706" />
           </Flex>

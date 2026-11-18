@@ -27,39 +27,65 @@ import {
   EyeOff,
   CheckCircle2,
   AlertCircle,
-  Clock
+  Clock,
+  KeyRound,
+  ArrowLeft,
+  Database,
+  RefreshCw,
+  ShieldAlert
 } from 'lucide-react';
+import { getDefaultLandingRoute } from '../../services/rbacService';
+import {
+  clearLocalSupabaseConfig,
+  getSupabaseConfig,
+  saveSupabaseConfig,
+  testSupabaseConnection
+} from '../../services/supabaseClient';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { 
-    activeCompany, 
+    activeCompany,
+    activeRole,
+    effectivePermissions,
     signInWithSupabase, 
     registerCompanyWorkspace,
+    sendPasswordResetEmail,
+    completePasswordReset,
+    isPasswordRecoveryMode,
     supabaseUser
   } = useERP();
 
-  // Mode: 'signin' or 'signup' (Company Registration)
+  // Mode: 'signin' | 'signup' (Company Registration only) | 'forgot' | 'recovery'
   const modeParam = searchParams.get('mode');
   const isSignupPath = location.pathname === '/signup';
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>(() => {
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot' | 'recovery'>(() => {
+    if (isPasswordRecoveryMode || modeParam === 'recovery') return 'recovery';
+    if (modeParam === 'forgot') return 'forgot';
     return isSignupPath || modeParam === 'signup' ? 'signup' : 'signin';
   });
 
   useEffect(() => {
-    if (isSignupPath || modeParam === 'signup') {
+    if (isPasswordRecoveryMode || modeParam === 'recovery') {
+      setAuthMode('recovery');
+    } else if (modeParam === 'forgot') {
+      setAuthMode('forgot');
+    } else if (isSignupPath || modeParam === 'signup') {
       setAuthMode('signup');
     } else if (modeParam === 'signin') {
       setAuthMode('signin');
     }
-  }, [isSignupPath, modeParam]);
+  }, [isSignupPath, modeParam, isPasswordRecoveryMode]);
 
-  // Sign In Form fields
+  // Sign In & Reset Form fields
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [newRecoveryPassword, setNewRecoveryPassword] = useState('');
+  const [confirmRecoveryPassword, setConfirmRecoveryPassword] = useState('');
 
   // Company Registration Form fields
   const [companyName, setCompanyName] = useState('');
@@ -78,12 +104,21 @@ export const LoginPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // If already authenticated, redirect cleanly to dashboard
+  // Supabase connection diagnostics & browser override recovery (for invalid API key / unconfigured workspace)
+  const [sbConfig, setSbConfig] = useState(() => getSupabaseConfig());
+  const [showConnectionPanel, setShowConnectionPanel] = useState(() => !getSupabaseConfig().isConfigured);
+  const [overrideUrl, setOverrideUrl] = useState(() => getSupabaseConfig().url || '');
+  const [overrideKey, setOverrideKey] = useState('');
+  const [testingConnection, setTestingConnection] = useState(false);
+  const [connectionFeedback, setConnectionFeedback] = useState<{ success: boolean; message: string } | null>(null);
+
+  // If already authenticated (and not in password recovery), redirect to role-appropriate route
   useEffect(() => {
-    if (supabaseUser) {
-      navigate('/dashboard', { replace: true });
+    if (supabaseUser && !isPasswordRecoveryMode && authMode !== 'recovery') {
+      const target = getDefaultLandingRoute(activeRole, effectivePermissions);
+      navigate(target, { replace: true });
     }
-  }, [supabaseUser, navigate]);
+  }, [supabaseUser, isPasswordRecoveryMode, authMode, activeRole, effectivePermissions, navigate]);
 
   // Check URL query parameters for session expiration reasons
   useEffect(() => {
@@ -92,6 +127,8 @@ export const LoginPage: React.FC = () => {
       setErrorMessage('Your session has expired due to 24 hours of inactivity. Please log in again to continue.');
     } else if (reason === 'session_expired') {
       setErrorMessage('Your session has expired because the tab or browser was closed. Please log in to continue.');
+    } else if (reason === 'account_inactive') {
+      setErrorMessage('Your account has been deactivated or suspended by an administrator. Contact your HR or IT administrator.');
     }
   }, [searchParams]);
 
@@ -109,12 +146,14 @@ export const LoginPage: React.FC = () => {
     try {
       const res = await signInWithSupabase(loginEmail.trim(), loginPassword);
       if (res.success) {
-        setSuccessMessage('Authentication successful! Loading your company workspace...');
-        setTimeout(() => {
-          navigate('/dashboard');
-        }, 300);
+        setSuccessMessage('Authentication successful! Loading your authorized workspace...');
       } else {
-        setErrorMessage(res.error || 'Failed to sign in. Please verify your credentials or contact your administrator.');
+        const errText = res.error || 'Failed to sign in. Please verify your credentials or contact your administrator.';
+        setErrorMessage(errText);
+        if (/api key|supabase is not configured|project mismatch/i.test(errText)) {
+          setSbConfig(getSupabaseConfig());
+          setShowConnectionPanel(true);
+        }
       }
     } catch (err: any) {
       setErrorMessage(err?.message || 'An unexpected error occurred during sign in.');
@@ -123,7 +162,57 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleRegisterCompany = (e: React.FormEvent) => {
+  const handleTestAndSaveConnection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setConnectionFeedback(null);
+    const targetUrl = overrideUrl.trim() || sbConfig.url;
+    const targetKey = overrideKey.trim();
+
+    if (!targetUrl || !targetKey) {
+      setConnectionFeedback({
+        success: false,
+        message: 'Enter both your Supabase Project URL and public anon/publishable API key.'
+      });
+      return;
+    }
+
+    setTestingConnection(true);
+    try {
+      const testRes = await testSupabaseConnection(targetUrl, targetKey);
+      if (!testRes.success) {
+        setConnectionFeedback({ success: false, message: testRes.message });
+        return;
+      }
+
+      saveSupabaseConfig(targetUrl, targetKey);
+      const updated = getSupabaseConfig();
+      setSbConfig(updated);
+      setOverrideKey('');
+      setErrorMessage(null);
+      setConnectionFeedback({
+        success: true,
+        message: `${testRes.message} Saved to this browser — you can now sign in.`
+      });
+    } finally {
+      setTestingConnection(false);
+    }
+  };
+
+  const handleResetBrowserConnection = () => {
+    clearLocalSupabaseConfig();
+    const updated = getSupabaseConfig();
+    setSbConfig(updated);
+    setOverrideUrl(updated.url || '');
+    setOverrideKey('');
+    setConnectionFeedback({
+      success: true,
+      message: updated.hasEnvSecrets
+        ? 'Cleared browser override. Reverted to AI Studio Environment Secrets.'
+        : 'Cleared saved browser Supabase credentials.'
+    });
+  };
+
+  const handleRegisterCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -133,8 +222,8 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
-    if (adminPassword.length < 6) {
-      setErrorMessage('Administrator password must be at least 6 characters long.');
+    if (adminPassword.length < 8) {
+      setErrorMessage('Administrator password must be at least 8 characters long.');
       return;
     }
 
@@ -145,7 +234,7 @@ export const LoginPage: React.FC = () => {
 
     setLoading(true);
     try {
-      const res = registerCompanyWorkspace({
+      const res = await registerCompanyWorkspace({
         companyName: companyName.trim(),
         companyEmail: companyEmail.trim().toLowerCase(),
         contactPerson: contactPerson.trim(),
@@ -159,10 +248,15 @@ export const LoginPage: React.FC = () => {
       });
 
       if (res.success) {
-        setSuccessMessage(`Company workspace "${res.company?.name}" created! Initializing 14-day enterprise trial...`);
-        setTimeout(() => {
-          navigate('/dashboard');
-        }, 400);
+        if (res.emailConfirmationRequired) {
+          setSuccessMessage(
+            `Verification email sent to ${companyEmail.trim().toLowerCase()}. Please click the confirmation link in your inbox, then sign in to finalize your company workspace.`
+          );
+          setAuthMode('signin');
+          setLoginEmail(companyEmail.trim().toLowerCase());
+        } else {
+          setSuccessMessage(`Company workspace "${res.company?.name}" created! Initializing 14-day enterprise trial...`);
+        }
       } else {
         setErrorMessage(res.error || 'Failed to register company. Please try again.');
       }
@@ -173,7 +267,56 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const switchMode = (mode: 'signin' | 'signup') => {
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (!resetEmail.trim()) {
+      setErrorMessage('Please enter your corporate email address.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await sendPasswordResetEmail(resetEmail.trim());
+      if (res.success) {
+        setSuccessMessage(`If an active account exists for ${resetEmail.trim()}, a password reset link has been sent.`);
+      } else {
+        setErrorMessage(res.error || 'Unable to send password reset email.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCompleteRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (newRecoveryPassword.length < 8) {
+      setErrorMessage('New password must be at least 8 characters long.');
+      return;
+    }
+    if (newRecoveryPassword !== confirmRecoveryPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await completePasswordReset(newRecoveryPassword);
+      if (res.success) {
+        setSuccessMessage('Password updated successfully! Redirecting to your workspace...');
+        setTimeout(() => {
+          navigate(getDefaultLandingRoute(activeRole, effectivePermissions), { replace: true });
+        }, 500);
+      } else {
+        setErrorMessage(res.error || 'Failed to update password.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const switchMode = (mode: 'signin' | 'signup' | 'forgot' | 'recovery') => {
     setAuthMode(mode);
     setSearchParams({ mode });
     setErrorMessage(null);
@@ -272,12 +415,29 @@ export const LoginPage: React.FC = () => {
             border="1px solid #fecaca"
             color="#b91c1c"
             fontSize="xs"
-            display="flex"
-            alignItems="flex-start"
-            gap={2}
           >
-            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <Text>{errorMessage}</Text>
+            <Flex align="flex-start" gap={2}>
+              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <Box flex="1">
+                <Text>{errorMessage}</Text>
+                {/api key|supabase is not configured|project mismatch/i.test(errorMessage) && (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    borderColor="#fca5a5"
+                    color="#991b1b"
+                    bg="white"
+                    mt={2}
+                    onClick={() => {
+                      setSbConfig(getSupabaseConfig());
+                      setShowConnectionPanel(true);
+                    }}
+                  >
+                    <Database size={12} /> Open Connection Recovery
+                  </Button>
+                )}
+              </Box>
+            </Flex>
           </Box>
         )}
 
@@ -299,7 +459,67 @@ export const LoginPage: React.FC = () => {
           </Box>
         )}
 
-        {authMode === 'signin' ? (
+        {authMode === 'forgot' ? (
+          <form onSubmit={handleForgotPassword}>
+            <Stack gap={4}>
+              <Box>
+                <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1} display="flex" alignItems="center" gap={1.5}>
+                  <Mail size={13} color="#64748b" /> Account Email Address
+                </Text>
+                <Input
+                  size="sm"
+                  type="email"
+                  placeholder="name@company.com"
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                  required
+                  autoFocus
+                />
+              </Box>
+              <Button size="md" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} type="submit" w="100%" disabled={loading}>
+                Send Password Reset Link
+              </Button>
+              <Button size="xs" variant="ghost" onClick={() => switchMode('signin')}>
+                <ArrowLeft size={14} /> Back to Sign In
+              </Button>
+            </Stack>
+          </form>
+        ) : authMode === 'recovery' ? (
+          <form onSubmit={handleCompleteRecovery}>
+            <Stack gap={4}>
+              <Box>
+                <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1} display="flex" alignItems="center" gap={1.5}>
+                  <KeyRound size={13} color="#64748b" /> New Password (min. 8 chars)
+                </Text>
+                <Input
+                  size="sm"
+                  type="password"
+                  placeholder="Enter new password"
+                  value={newRecoveryPassword}
+                  onChange={(e) => setNewRecoveryPassword(e.target.value)}
+                  required
+                  autoFocus
+                />
+              </Box>
+              <Box>
+                <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>
+                  Confirm New Password
+                </Text>
+                <Input
+                  size="sm"
+                  type="password"
+                  placeholder="Repeat new password"
+                  value={confirmRecoveryPassword}
+                  onChange={(e) => setConfirmRecoveryPassword(e.target.value)}
+                  required
+                />
+              </Box>
+              <Button size="md" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} type="submit" w="100%" disabled={loading}>
+                Update Account Password
+              </Button>
+            </Stack>
+          </form>
+        ) : authMode === 'signin' ? (
           /* FORM: Sign in */
           <form onSubmit={handleSignIn}>
             <Stack gap={4}>
@@ -323,6 +543,24 @@ export const LoginPage: React.FC = () => {
                   <Text fontSize="xs" fontWeight="bold" color="#334155" display="flex" alignItems="center" gap={1.5}>
                     <Lock size={13} color="#64748b" /> Password
                   </Text>
+                  <button
+                    type="button"
+                    style={{
+                      fontSize: '11px',
+                      color: '#2563eb',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0
+                    }}
+                    onClick={() => {
+                      setResetEmail(loginEmail);
+                      switchMode('forgot');
+                    }}
+                  >
+                    Forgot password?
+                  </button>
                 </Flex>
                 <Box position="relative">
                   <Input
@@ -365,7 +603,7 @@ export const LoginPage: React.FC = () => {
 
               <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="11px" color="#64748b" textAlign="center">
                 <Text fontWeight="medium" color="#334155">Employee Notice:</Text>
-                Ordinary staff accounts are managed by your company administrator. Contact your HR or IT department if you need account activation.
+                Public registration is exclusively for companies. Employee accounts are created and managed by your company administrator.
               </Box>
 
               <Text fontSize="xs" color="#64748b" textAlign="center" mt={1}>
@@ -513,7 +751,7 @@ export const LoginPage: React.FC = () => {
               <SimpleGrid columns={{ base: 1, md: 2 }} gap={3}>
                 <Box>
                   <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1} display="flex" alignItems="center" gap={1.5}>
-                    <Lock size={13} color="#64748b" /> Admin Password (min. 6 chars) *
+                    <Lock size={13} color="#64748b" /> Admin Password (min. 8 chars) *
                   </Text>
                   <Input
                     size="sm"
@@ -568,6 +806,138 @@ export const LoginPage: React.FC = () => {
             </Stack>
           </form>
         )}
+        {/* Collapsible Database Connection Diagnostics & Browser Override */}
+        <Box mt={5} pt={4} borderTop="1px solid #e2e8f0">
+          <Flex justify="space-between" align="center" gap={2} wrap="wrap">
+            <Flex align="center" gap={1.5} fontSize="11px" color="#64748b">
+              <Database size={13} color={sbConfig.diagnostic.isValidFormat ? '#16a34a' : '#d97706'} />
+              <Text>
+                DB:{' '}
+                <b>
+                  {sbConfig.source === 'local'
+                    ? 'Browser Override'
+                    : sbConfig.source === 'env'
+                    ? 'Environment Secrets'
+                    : 'Not Configured'}
+                </b>
+                {sbConfig.activeHost ? ` (${sbConfig.activeHost})` : ''}
+              </Text>
+              {!sbConfig.diagnostic.isValidFormat && (
+                <Badge size="xs" colorPalette="orange">
+                  Key check needed
+                </Badge>
+              )}
+            </Flex>
+            <button
+              type="button"
+              style={{
+                fontSize: '11px',
+                color: '#2563eb',
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: 'transparent',
+                border: 'none',
+                padding: 0
+              }}
+              onClick={() => {
+                setSbConfig(getSupabaseConfig());
+                setShowConnectionPanel((prev) => !prev);
+              }}
+            >
+              {showConnectionPanel ? 'Hide Connection Settings' : 'Database Connection'}
+            </button>
+          </Flex>
+
+          {showConnectionPanel && (
+            <Box mt={3} p={3.5} bg="#f8fafc" border="1px solid #cbd5e1" borderRadius="10px">
+              <Flex align="center" gap={1.5} mb={2}>
+                <ShieldAlert size={14} color="#2563eb" />
+                <Text fontSize="xs" fontWeight="bold" color="#0f172a">
+                  Supabase Connection Diagnostics & Override
+                </Text>
+              </Flex>
+
+              {sbConfig.diagnostic.warning && (
+                <Box p={2.5} mb={3} bg="#fffbeb" border="1px solid #fde68a" borderRadius="8px" fontSize="11px" color="#92400e">
+                  <Text fontWeight="semibold">{sbConfig.diagnostic.warning}</Text>
+                  <Text mt={1}>
+                    Update <b>SUPABASE_ANON_KEY</b> (or <b>VITE_SUPABASE_ANON_KEY</b>) in the Secrets pane, or paste your full public anon/publishable key below to connect this browser immediately.
+                  </Text>
+                </Box>
+              )}
+
+              {connectionFeedback && (
+                <Box
+                  p={2.5}
+                  mb={3}
+                  borderRadius="8px"
+                  bg={connectionFeedback.success ? '#f0fdf4' : '#fef2f2'}
+                  border={`1px solid ${connectionFeedback.success ? '#bbf7d0' : '#fecaca'}`}
+                  color={connectionFeedback.success ? '#166534' : '#b91c1c'}
+                  fontSize="11px"
+                >
+                  {connectionFeedback.message}
+                </Box>
+              )}
+
+              <form onSubmit={handleTestAndSaveConnection}>
+                <Stack gap={2.5}>
+                  <Box>
+                    <Text fontSize="11px" fontWeight="bold" color="#334155" mb={1}>
+                      Supabase Project URL
+                    </Text>
+                    <Input
+                      size="xs"
+                      bg="white"
+                      placeholder="https://your-project-ref.supabase.co"
+                      value={overrideUrl}
+                      onChange={(e) => setOverrideUrl(e.target.value)}
+                    />
+                  </Box>
+                  <Box>
+                    <Text fontSize="11px" fontWeight="bold" color="#334155" mb={1}>
+                      Public Anon / Publishable Key (eyJ... or sb_publishable_...)
+                    </Text>
+                    <Input
+                      size="xs"
+                      bg="white"
+                      type="password"
+                      placeholder="Paste full public anon or sb_publishable_ key"
+                      value={overrideKey}
+                      onChange={(e) => setOverrideKey(e.target.value)}
+                    />
+                  </Box>
+                  <Flex gap={2} justify="space-between" wrap="wrap" pt={1}>
+                    {sbConfig.hasLocalConfig ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        color="#64748b"
+                        onClick={handleResetBrowserConnection}
+                      >
+                        Reset Browser Override
+                      </Button>
+                    ) : (
+                      <Box />
+                    )}
+                    <Button
+                      type="submit"
+                      size="xs"
+                      bg="#0f172a"
+                      color="white"
+                      _hover={{ bg: '#1e293b' }}
+                      disabled={testingConnection || !overrideKey.trim()}
+                    >
+                      {testingConnection ? <RefreshCw size={12} className="animate-spin" /> : <Database size={12} />}
+                      {testingConnection ? 'Verifying...' : 'Test & Save Override'}
+                    </Button>
+                  </Flex>
+                </Stack>
+              </form>
+            </Box>
+          )}
+        </Box>
       </Card.Root>
     </Box>
   );

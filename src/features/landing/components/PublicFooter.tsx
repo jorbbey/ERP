@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Flex, Text, SimpleGrid, Stack, Button } from '@chakra-ui/react';
+import { Box, Flex, Text, SimpleGrid, Stack, Button, Link } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 import { useERP } from '../../../context/ERPContext';
 import { LogIn, UserPlus, ArrowRight } from 'lucide-react';
@@ -171,6 +171,30 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({ onOpenDemo }) => {
             <Text>•</Text>
             <Text>SOC2 Type II Certified</Text>
           </Flex>
+        </Flex>
+
+        <Flex
+          justify="center"
+          align="center"
+          pt={6}
+          mt={6}
+          borderTop="1px solid #1e293b"
+          fontSize="11px"
+          color="#64748b"
+        >
+          <Text>
+            Powered by{' '}
+            <Link
+              href="https://jorbbey.com.ng"
+              target="_blank"
+              rel="noopener noreferrer"
+              color="#60a5fa"
+              fontWeight="semibold"
+              _hover={{ color: '#93c5fd', textDecoration: 'underline' }}
+            >
+              Jorbbey
+            </Link>
+          </Text>
         </Flex>
       </Box>
     </Box>

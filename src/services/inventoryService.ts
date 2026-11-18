@@ -417,6 +417,7 @@ export const inventoryService = {
       const requisitions = erpStorage.getRequisitions();
       const req = requisitions.find(r => r.id === params.requisitionId);
       if (req) {
+        if (!Array.isArray(req.items)) req.items = [];
         let matchingItem = req.items.find(i => i.inventoryItemId === oldItem.id || i.itemName.toLowerCase() === oldItem.name.toLowerCase());
         if (!matchingItem && req.items.length > 0) {
           matchingItem = req.items[0];

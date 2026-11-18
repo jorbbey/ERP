@@ -45,6 +45,9 @@ import { MilestonesTasksTab } from './components/MilestonesTasksTab';
 import { SiteDelaysNotesTab } from './components/SiteDelaysNotesTab';
 import { DailyReportsTab } from './components/DailyReportsTab';
 import { SiteProcurementTab } from './components/SiteProcurementTab';
+import { ResourceTransferTab } from './components/ResourceTransferTab';
+import { QSCalculatorModal } from '../../components/common/QSCalculatorModal';
+import { HelpTip } from '../../components/common/InfoTooltip';
 import { 
   ArrowLeft, 
   HardHat, 
@@ -78,7 +81,14 @@ import {
   AlertCircle,
   X,
   Search,
-  Sun
+  Sun,
+  Calculator,
+  Mail,
+  Send,
+  Paperclip,
+  ArrowLeftRight,
+  Reply,
+  Link2
 } from 'lucide-react';
 
 export const ProjectDetailPage: React.FC = () => {
@@ -105,7 +115,9 @@ export const ProjectDetailPage: React.FC = () => {
     addSafetyIncident,
     rfis, 
     addRFI,
+    replyToRFI,
     resolveRFI,
+    resourceTransfers,
     changeOrders, 
     addChangeOrder,
     documents,
@@ -132,11 +144,20 @@ export const ProjectDetailPage: React.FC = () => {
   const project = projects.find(p => p.id === Number(id)) || projects[0];
 
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'boq' | 'dailyLogs' | 'schedule' | 'staff' | 'delays' | 'qa' | 'safety' | 'financials' | 'procurement' | 'rfis' | 'documents' | 'activities'
+    'overview' | 'boq' | 'dailyLogs' | 'schedule' | 'staff' | 'transfers' | 'delays' | 'qa' | 'safety' | 'financials' | 'procurement' | 'rfis' | 'documents' | 'activities'
   >('overview');
 
   const [boqSubView, setBoqSubView] = useState<'boq' | 'labour' | 'material' | 'variance'>('boq');
   const [dailyLogSubView, setDailyLogSubView] = useState<'logs' | 'reports'>('logs');
+  const [scheduleSubView, setScheduleSubView] = useState<'wbs' | 'tasks' | 'delays'>('wbs');
+  const [showQSCalculator, setShowQSCalculator] = useState(false);
+
+  // RFI Email Client State
+  const [rfiSubView, setRfiSubView] = useState<'inbox' | 'variations'>('inbox');
+  const [selectedRFIId, setSelectedRFIId] = useState<number | null>(null);
+  const [rfiSearchTerm, setRfiSearchTerm] = useState('');
+  const [rfiStatusFilter, setRfiStatusFilter] = useState<'ALL' | 'Open' | 'Under Review' | 'Resolved'>('ALL');
+  const [rfiReplyText, setRfiReplyText] = useState('');
 
   // Modal States
   const [showEditProjectModal, setShowEditProjectModal] = useState(false);
@@ -195,7 +216,9 @@ export const ProjectDetailPage: React.FC = () => {
     unitCost: 150,
     supplier: '',
     notes: '',
-    status: 'approved' as ProjectBudget['status']
+    status: 'approved' as ProjectBudget['status'],
+    scheduleTaskId: '' as string,
+    linkedTaskId: '' as string
   });
 
   // Form States - Edit BOQ Line
@@ -244,10 +267,16 @@ export const ProjectDetailPage: React.FC = () => {
     status: 'Resolved' as ProjectSafetyIncident['status']
   });
 
-  // Form States - RFI
+  // Form States - RFI Email Compose
   const [newRFI, setNewRFI] = useState({
     subject: '',
-    assignedTo: project?.consultant || 'Consulting Structural Engineer'
+    assignedTo: project?.consultant || 'Consulting Structural Engineer',
+    toEmail: 'consultant@engineering-partners.ng',
+    ccEmails: 'pmo@company-erp.ng, qs-desk@company-erp.ng',
+    drawingRef: 'STR-DWG-014 Rev B',
+    priority: 'Normal' as 'Normal' | 'Urgent' | 'Critical',
+    dueDate: new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0],
+    body: ''
   });
 
   const [rfiResolutionText, setRfiResolutionText] = useState('');
@@ -307,13 +336,31 @@ export const ProjectDetailPage: React.FC = () => {
   const currentRequisitions = requisitions.filter(r => r.projectId === project.id || r.projectName === project.name);
   const currentPOs = purchaseOrders.filter(p => p.projectId === project.id || p.projectName === project.name);
   const currentChangeOrders = changeOrders.filter(c => c.projectId === project.id);
+  const currentTransfers = resourceTransfers.filter(t => t.fromProjectId === project.id || t.toProjectId === project.id);
+
+  // RFI Inbox Filtering & Active Selection
+  const filteredRFIs = currentRFIs.filter((r) => {
+    const matchesStatus = rfiStatusFilter === 'ALL' || r.status === rfiStatusFilter;
+    const q = rfiSearchTerm.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      r.subject.toLowerCase().includes(q) ||
+      (r.rfiNumber || '').toLowerCase().includes(q) ||
+      r.submittedBy.toLowerCase().includes(q) ||
+      r.assignedTo.toLowerCase().includes(q) ||
+      (r.drawingRef || '').toLowerCase().includes(q);
+    return matchesStatus && matchesSearch;
+  });
+  const selectedRFI = currentRFIs.find(r => r.id === selectedRFIId) || filteredRFIs[0] || currentRFIs[0] || null;
 
   // BOQ Calculations
   const filteredBOQ = currentBudgets.filter(b => {
     const matchesCategory = boqCategoryFilter === 'all' || b.category.toLowerCase() === boqCategoryFilter.toLowerCase();
     const matchesStatus = boqStatusFilter === 'all' || b.status.toLowerCase() === boqStatusFilter.toLowerCase();
     const matchesSearch = b.budgetName.toLowerCase().includes(boqSearchTerm.toLowerCase()) ||
-                          (b.supplier && b.supplier.toLowerCase().includes(boqSearchTerm.toLowerCase()));
+                          (b.supplier && b.supplier.toLowerCase().includes(boqSearchTerm.toLowerCase())) ||
+                          (b.scheduleTaskName && b.scheduleTaskName.toLowerCase().includes(boqSearchTerm.toLowerCase())) ||
+                          (b.linkedTaskTitle && b.linkedTaskTitle.toLowerCase().includes(boqSearchTerm.toLowerCase()));
     return matchesCategory && matchesStatus && matchesSearch;
   });
 
@@ -325,6 +372,21 @@ export const ProjectDetailPage: React.FC = () => {
   const subcontractSubtotal = currentBudgets.filter(b => b.category === 'Subcontract').reduce((sum, b) => sum + ((Number(b?.quantity) || 0) * (Number(b?.unitCost) || 0)), 0);
   const equipmentSubtotal = currentBudgets.filter(b => b.category === 'Equipment').reduce((sum, b) => sum + ((Number(b?.quantity) || 0) * (Number(b?.unitCost) || 0)), 0);
   const overheadSubtotal = currentBudgets.filter(b => b.category === 'Overhead').reduce((sum, b) => sum + ((Number(b?.quantity) || 0) * (Number(b?.unitCost) || 0)), 0);
+
+  // BOQ <-> Schedule & Task Earned Value Rollup
+  const getBOQLinkedProgress = (b: ProjectBudget): number => {
+    const sched = b.scheduleTaskId ? currentSchedules.find(s => s.id === b.scheduleTaskId) : undefined;
+    const fTask = b.linkedTaskId ? currentTasks.find(t => t.id === b.linkedTaskId) : undefined;
+    if (sched && fTask) return Math.round((sched.progressPercent + (fTask.progressPercent ?? (fTask.status === 'completed' ? 100 : 0))) / 2);
+    if (sched) return sched.progressPercent;
+    if (fTask) return fTask.progressPercent ?? (fTask.status === 'completed' ? 100 : fTask.status === 'in_progress' ? 50 : 0);
+    return b.status === 'actual' ? 100 : 0;
+  };
+  const boqLinkedCount = currentBudgets.filter(b => b.scheduleTaskId || b.linkedTaskId).length;
+  const boqEarnedValue = currentBudgets.reduce((sum, b) => {
+    const itemTotal = (Number(b?.quantity) || 0) * (Number(b?.unitCost) || 0);
+    return sum + (itemTotal * getBOQLinkedProgress(b)) / 100;
+  }, 0);
 
   // Financial Variances
   const projectContractVal = Number(project.contractValue ?? project.budget ?? 0) || 0;
@@ -379,6 +441,13 @@ export const ProjectDetailPage: React.FC = () => {
       return;
     }
 
+    const linkedSched = newBudget.scheduleTaskId
+      ? currentSchedules.find(s => s.id === Number(newBudget.scheduleTaskId))
+      : undefined;
+    const linkedFTask = newBudget.linkedTaskId
+      ? currentTasks.find(t => t.id === Number(newBudget.linkedTaskId))
+      : undefined;
+
     addBudget({
       projectId: project.id,
       budgetName: newBudget.budgetName.trim(),
@@ -389,7 +458,11 @@ export const ProjectDetailPage: React.FC = () => {
       totalCost: qty * unitRate,
       supplier: newBudget.supplier.trim() || undefined,
       notes: newBudget.notes.trim() || undefined,
-      status: newBudget.status
+      status: newBudget.status,
+      scheduleTaskId: linkedSched?.id,
+      scheduleTaskName: linkedSched?.taskName,
+      linkedTaskId: linkedFTask?.id,
+      linkedTaskTitle: linkedFTask?.title
     });
     setBoqFeedback(null);
     setShowAddBudgetModal(false);
@@ -401,7 +474,9 @@ export const ProjectDetailPage: React.FC = () => {
       unitCost: 150,
       supplier: '',
       notes: '',
-      status: 'approved'
+      status: 'approved',
+      scheduleTaskId: '',
+      linkedTaskId: ''
     });
   };
 
@@ -416,7 +491,11 @@ export const ProjectDetailPage: React.FC = () => {
       unitCost: b.unitCost,
       supplier: b.supplier || '',
       notes: b.notes || '',
-      status: b.status
+      status: b.status,
+      scheduleTaskId: b.scheduleTaskId,
+      scheduleTaskName: b.scheduleTaskName,
+      linkedTaskId: b.linkedTaskId,
+      linkedTaskTitle: b.linkedTaskTitle
     });
   };
 
@@ -434,11 +513,22 @@ export const ProjectDetailPage: React.FC = () => {
       return;
     }
 
+    const linkedSched = budgetEditForm.scheduleTaskId
+      ? currentSchedules.find(s => s.id === Number(budgetEditForm.scheduleTaskId))
+      : undefined;
+    const linkedFTask = budgetEditForm.linkedTaskId
+      ? currentTasks.find(t => t.id === Number(budgetEditForm.linkedTaskId))
+      : undefined;
+
     updateBudget(editingBudget.id, {
       ...budgetEditForm,
       quantity: qty,
       unitCost: rate,
-      totalCost: qty * rate
+      totalCost: qty * rate,
+      scheduleTaskId: linkedSched?.id,
+      scheduleTaskName: linkedSched?.taskName,
+      linkedTaskId: linkedFTask?.id,
+      linkedTaskTitle: linkedFTask?.title
     });
     setBoqFeedback(null);
     setEditingBudget(null);
@@ -572,19 +662,48 @@ export const ProjectDetailPage: React.FC = () => {
   const handleCreateRFI = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRFI.subject.trim()) return;
+    const nextNum = currentRFIs.length + 1;
+    const rfiNumber = `RFI-${project.projectNumber || `PRJ${project.id}`}-${String(nextNum).padStart(3, '0')}`;
+    const ccList = newRFI.ccEmails
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    const senderEmail = `${currentUserName.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@site-erp.ng`;
+
     addRFI({
       projectId: project.id,
+      rfiNumber,
       subject: newRFI.subject.trim(),
       submittedBy: currentUserName,
+      fromEmail: senderEmail,
       assignedTo: newRFI.assignedTo.trim(),
+      toEmail: newRFI.toEmail.trim() || 'consultant@engineering-partners.ng',
+      ccEmails: ccList,
+      drawingRef: newRFI.drawingRef.trim() || undefined,
+      priority: newRFI.priority,
+      dueDate: newRFI.dueDate || undefined,
+      body: newRFI.body.trim() || `Technical clarification requested regarding: ${newRFI.subject.trim()}. Please review and respond by ${newRFI.dueDate || 'earliest convenience'}.`,
       status: 'Open',
-      date: new Date().toISOString().split('T')[0]
+      date: new Date().toISOString().split('T')[0],
+      replies: []
     });
     setShowAddRFIModal(false);
     setNewRFI({
       subject: '',
-      assignedTo: project.consultant || 'Consulting Structural Engineer'
+      assignedTo: project.consultant || 'Consulting Structural Engineer',
+      toEmail: 'consultant@engineering-partners.ng',
+      ccEmails: 'pmo@company-erp.ng, qs-desk@company-erp.ng',
+      drawingRef: 'STR-DWG-014 Rev B',
+      priority: 'Normal',
+      dueDate: new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0],
+      body: ''
     });
+  };
+
+  const handleSendRFIReply = (markResolved = false) => {
+    if (!selectedRFI || !rfiReplyText.trim()) return;
+    replyToRFI(selectedRFI.id, rfiReplyText.trim(), markResolved);
+    setRfiReplyText('');
   };
 
   const handleResolveRFI = (e: React.FormEvent) => {
@@ -675,7 +794,17 @@ export const ProjectDetailPage: React.FC = () => {
           <ArrowLeft size={15} /> Back to Projects Catalog
         </Button>
 
-        <Flex gap={2}>
+        <Flex gap={2} wrap="wrap">
+          <Button
+            size="sm"
+            variant="outline"
+            borderColor="#cbd5e1"
+            color="#334155"
+            onClick={() => setShowQSCalculator(true)}
+          >
+            <Calculator size={15} /> QS Calculator
+            <HelpTip label="Static Quantity Surveying calculator for concrete mix ratios, blockwork, rebar weights, and excavation BOQ estimation." />
+          </Button>
           <Button 
             size="sm" 
             variant="outline" 
@@ -694,7 +823,6 @@ export const ProjectDetailPage: React.FC = () => {
               setActiveTab('staff');
               setTriggerAddStaffModal(true);
             }}
-            title="Deploy and assign staff members to this project site"
           >
             <Users size={15} /> Add Staff to Site
           </Button>
@@ -920,23 +1048,26 @@ export const ProjectDetailPage: React.FC = () => {
       {/* Tab Navigation */}
       <Flex borderBottom="2px solid #e2e8f0" gap={4} overflowX="auto" pb="1px">
         {[
-          { id: 'overview', label: 'Project Info & Specs' },
-          { id: 'boq', label: `BOQ & Budgets • ${currentBudgets.length + currentLabour.length + currentMaterials.length}` },
-          { id: 'dailyLogs', label: `Daily Site Progress • ${currentDailyLogs.length + currentSiteReports.length}` },
-          { id: 'schedule', label: `Schedule & Tasks • ${currentSchedules.length + currentMilestones.length + currentTasks.length}` },
-          { id: 'staff', label: `Site Staff & Team • ${currentStaff.length}` },
-          { id: 'delays', label: `Delays & EOT • ${currentDelays.length + currentDelayNotes.length}` },
-          { id: 'qa', label: `Quality Assurance • ${currentQA.length}` },
-          { id: 'safety', label: `Site Safety • ${currentSafety.length}` },
-          { id: 'financials', label: `Financials & Billing • ${currentInvoices.length}` },
-          { id: 'procurement', label: `Procurement • ${currentRequisitions.length + currentPOs.length}` },
-          { id: 'rfis', label: `RFIs & Variations • ${currentRFIs.length + currentChangeOrders.length}` },
-          { id: 'documents', label: `Drawings & Documents • ${currentDocs.length}` },
-          { id: 'activities', label: `Activity History • ${currentActivities.length}` }
+          { id: 'overview', label: 'Project Info & Specs', tip: 'Contract baseline, client/consultant details, and assigned resident engineers.' },
+          { id: 'boq', label: `BOQ & Budgets • ${currentBudgets.length + currentLabour.length + currentMaterials.length}`, tip: 'Bill of Quantities cost lines tied to schedule phases, field tasks, and QS takeoff calculator.' },
+          { id: 'dailyLogs', label: `Daily Site Progress • ${currentDailyLogs.length + currentSiteReports.length}`, tip: 'Chronological daily site logs, weather conditions, manpower headcount, and formal engineer reports.' },
+          { id: 'schedule', label: `Schedule & Tasks • ${currentSchedules.length + currentMilestones.length + currentTasks.length}`, tip: 'Work Breakdown Schedule phases, Milestones, Field Tasks (tied to BOQ Earned Value), and EOT delay logs.' },
+          { id: 'staff', label: `Site Staff & Team • ${currentStaff.length}`, tip: 'Active personnel deployed to this project site and mobilization audit log.' },
+          { id: 'transfers', label: `Resource Transfers • ${currentTransfers.length}`, tip: 'Formal inter-project Transfer Requisitions for Staff, Consultants, and Properties / Equipment.' },
+          { id: 'delays', label: `Delays & EOT • ${currentDelays.length + currentDelayNotes.length}`, tip: 'Site delay notes, extension-of-time claims, and critical path impact tracking.' },
+          { id: 'qa', label: `Quality Assurance • ${currentQA.length}`, tip: 'QA/QC inspection records, concrete cube tests, and NCR corrective action tracking.' },
+          { id: 'safety', label: `Site Safety • ${currentSafety.length}`, tip: 'HSE incident reporting, hazard severity ratings, and preventive compliance actions.' },
+          { id: 'financials', label: `Financials & Billing • ${currentInvoices.length}`, tip: 'Interim Payment Certificates (IPCs), client invoices, retention, and collection status.' },
+          { id: 'procurement', label: `Procurement • ${currentRequisitions.length + currentPOs.length}`, tip: 'Site material requisitions (pop-up workflow) and vendor purchase orders linked to this project.' },
+          { id: 'rfis', label: `RFIs & Variations • ${currentRFIs.length + currentChangeOrders.length}`, tip: 'Email-formatted Engineering Requests for Information (RFIs) and contractual Change Orders.' },
+          { id: 'documents', label: `Drawings & Documents • ${currentDocs.length}`, tip: 'Technical CAD/PDF blueprints, permits, specifications, and site progress photographs.' },
+          { id: 'activities', label: `Activity History • ${currentActivities.length}`, tip: 'Immutable project audit timeline of all operational, BOQ, transfer, and RFI events.' }
         ].map((tab) => (
-          <Box
+          <Flex
             key={tab.id}
             as="button"
+            align="center"
+            gap={1}
             pb={3}
             fontSize="xs"
             fontWeight={activeTab === tab.id ? 'bold' : 'medium'}
@@ -946,8 +1077,9 @@ export const ProjectDetailPage: React.FC = () => {
             whiteSpace="nowrap"
             onClick={() => setActiveTab(tab.id as any)}
           >
-            {tab.label}
-          </Box>
+            <Text>{tab.label}</Text>
+            <HelpTip label={tab.tip} />
+          </Flex>
         ))}
       </Flex>
 
@@ -1049,384 +1181,606 @@ export const ProjectDetailPage: React.FC = () => {
       {/* TAB 2: BILL OF QUANTITIES (BOQ) */}
       {activeTab === 'boq' && (
         <Stack gap={5}>
-          {/* BOQ Category Breakdown Summary */}
-          <SimpleGrid columns={{ base: 2, sm: 3, lg: 5 }} gap={3}>
-            <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
-              <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Materials</Text>
-              <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
-                {currency} {(materialsSubtotal ?? 0).toLocaleString()}
-              </Text>
-              <Text fontSize="10px" color="#94a3b8">Cement, steel, sand</Text>
-            </Card.Root>
-
-            <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
-              <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Labour</Text>
-              <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
-                {currency} {(labourSubtotal ?? 0).toLocaleString()}
-              </Text>
-              <Text fontSize="10px" color="#94a3b8">Masons, fixers, helpers</Text>
-            </Card.Root>
-
-            <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
-              <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Subcontract</Text>
-              <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
-                {currency} {(subcontractSubtotal ?? 0).toLocaleString()}
-              </Text>
-              <Text fontSize="10px" color="#94a3b8">Specialist trades</Text>
-            </Card.Root>
-
-            <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
-              <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Equipment</Text>
-              <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
-                {currency} {(equipmentSubtotal ?? 0).toLocaleString()}
-              </Text>
-              <Text fontSize="10px" color="#94a3b8">Cranes, plant, pumps</Text>
-            </Card.Root>
-
-            <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
-              <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Overhead</Text>
-              <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
-                {currency} {(overheadSubtotal ?? 0).toLocaleString()}
-              </Text>
-              <Text fontSize="10px" color="#94a3b8">Site safety & setup</Text>
-            </Card.Root>
-          </SimpleGrid>
-
-          {/* Search, Filter & Add Line Bar */}
-          <Flex direction={{ base: 'column', md: 'row' }} justify="space-between" align={{ md: 'center' }} gap={3}>
-            <Flex gap={2} flex="1" maxW={{ md: '400px' }}>
-              <Input
-                size="sm"
-                placeholder="Search BOQ items or supplier..."
-                value={boqSearchTerm}
-                onChange={(e) => setBoqSearchTerm(e.target.value)}
-                bg="white"
-                borderRadius="8px"
-              />
+          {/* BOQ Sub-view Switcher + QS Calculator */}
+          <Flex justify="space-between" align="center" flexWrap="wrap" gap={2}>
+            <Flex gap={1.5} bg="#f1f5f9" p={1} borderRadius="10px">
+              {[
+                { id: 'boq', label: `Master BOQ (${currentBudgets.length})` },
+                { id: 'labour', label: `Labour Budget (${currentLabour.length})` },
+                { id: 'material', label: `Material Budget (${currentMaterials.length})` }
+              ].map(sub => (
+                <Button
+                  key={sub.id}
+                  size="xs"
+                  bg={boqSubView === sub.id ? 'white' : 'transparent'}
+                  color={boqSubView === sub.id ? '#0f172a' : '#64748b'}
+                  boxShadow={boqSubView === sub.id ? 'xs' : 'none'}
+                  onClick={() => setBoqSubView(sub.id as any)}
+                >
+                  {sub.label}
+                </Button>
+              ))}
             </Flex>
 
-            <Flex gap={2} align="center" wrap="wrap">
-              <Flex align="center" gap={1.5}>
-                <Text fontSize="xs" color="#64748b" fontWeight="medium">Category:</Text>
-                <NativeSelect.Root size="sm">
-                  <NativeSelect.Field
-                    value={boqCategoryFilter}
-                    onChange={(e) => setBoqCategoryFilter(e.target.value)}
-                    bg="white"
-                    borderRadius="8px"
-                    fontSize="xs"
-                  >
-                    <option value="all">All Categories</option>
-                    <option value="materials">Materials</option>
-                    <option value="labour">Labour</option>
-                    <option value="subcontract">Subcontract</option>
-                    <option value="equipment">Equipment</option>
-                    <option value="overhead">Overhead</option>
-                  </NativeSelect.Field>
-                </NativeSelect.Root>
-              </Flex>
-
-              <Flex align="center" gap={1.5}>
-                <Text fontSize="xs" color="#64748b" fontWeight="medium">Status:</Text>
-                <NativeSelect.Root size="sm">
-                  <NativeSelect.Field
-                    value={boqStatusFilter}
-                    onChange={(e) => setBoqStatusFilter(e.target.value)}
-                    bg="white"
-                    borderRadius="8px"
-                    fontSize="xs"
-                  >
-                    <option value="all">All Statuses</option>
-                    <option value="approved">Approved</option>
-                    <option value="pending">Pending</option>
-                    <option value="actual">Actual (Committed)</option>
-                  </NativeSelect.Field>
-                </NativeSelect.Root>
-              </Flex>
-
-              <Button size="sm" bg="#2563eb" color="white" onClick={() => { setBoqFeedback(null); setShowAddBudgetModal(true); }}>
-                <Plus size={15} /> Add BOQ Item
+            <Flex align="center" gap={2}>
+              <Badge size="sm" colorPalette="teal" variant="subtle" px={2.5} py={1}>
+                <Link2 size={12} style={{ marginRight: '4px' }} />
+                {boqLinkedCount}/{currentBudgets.length} Linked to Schedule/Tasks • EV: {currency} {Math.round(boqEarnedValue).toLocaleString()}
+              </Badge>
+              <Button size="xs" variant="outline" borderColor="#2563eb" color="#2563eb" onClick={() => setShowQSCalculator(true)}>
+                <Calculator size={14} /> Open QS Calculator
               </Button>
             </Flex>
           </Flex>
 
-          {/* BOQ Table */}
-          <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" overflowX="auto">
-            {filteredBOQ.length === 0 ? (
-              <Box py={8} textAlign="center" color="#94a3b8" fontSize="xs">
-                No Bill of Quantities items match your search or filter.
-              </Box>
-            ) : (
-              <Table.Root size="sm" striped minW="850px">
-                <Table.Header bg="#f8fafc">
-                  <Table.Row>
-                    <Table.ColumnHeader color="#475569">Item / Scope</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Category</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569" textAlign="center">Unit</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569" textAlign="right">Qty</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569" textAlign="right">Unit Rate</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569" textAlign="right">Total Cost</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Supplier / Contractor</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Status</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569" textAlign="right">Actions</Table.ColumnHeader>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {filteredBOQ.map((b) => (
-                    <Table.Row key={b.id}>
-                      <Table.Cell>
-                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">{b.budgetName}</Text>
-                        {b.notes && <Text fontSize="10px" color="#64748b">{b.notes}</Text>}
-                      </Table.Cell>
-                      <Table.Cell>
-                        <Badge 
-                          size="xs" 
-                          colorPalette={
-                            b.category === 'Materials' ? 'blue' :
-                            b.category === 'Labour' ? 'orange' :
-                            b.category === 'Subcontract' ? 'purple' :
-                            b.category === 'Equipment' ? 'cyan' : 'gray'
-                          }
-                          variant="subtle"
-                        >
-                          {b.category}
-                        </Badge>
-                      </Table.Cell>
-                      <Table.Cell fontSize="xs" textAlign="center" color="#64748b">{b.unitOfMeasure}</Table.Cell>
-                      <Table.Cell fontSize="xs" textAlign="right" fontWeight="semibold" color="#0f172a">{(Number(b?.quantity) || 0).toLocaleString()}</Table.Cell>
-                      <Table.Cell fontSize="xs" textAlign="right" color="#475569">{currency} {(Number(b?.unitCost) || 0).toLocaleString()}</Table.Cell>
-                      <Table.Cell fontSize="xs" textAlign="right" fontWeight="bold" color="#2563eb">
-                        {currency} {((Number(b?.quantity) || 0) * (Number(b?.unitCost) || 0)).toLocaleString()}
-                      </Table.Cell>
-                      <Table.Cell fontSize="xs" color="#64748b">{b.supplier || 'Site Direct'}</Table.Cell>
-                      <Table.Cell>
-                        <Badge size="xs" colorPalette={b.status === 'actual' ? 'green' : b.status === 'approved' ? 'blue' : 'yellow'}>
-                          {b.status}
-                        </Badge>
-                      </Table.Cell>
-                      <Table.Cell textAlign="right">
-                        <Flex justify="flex-end" gap={1.5}>
-                          <Button size="xs" variant="subtle" onClick={() => handleOpenEditBudget(b)} title="Edit BOQ Item">
-                            <Edit size={12} />
-                          </Button>
-                          <Button size="xs" variant="subtle" colorPalette="red" onClick={() => deleteBudget(b.id)} title="Delete BOQ Item">
-                            <Trash2 size={12} />
-                          </Button>
-                        </Flex>
-                      </Table.Cell>
-                    </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Root>
-            )}
+          {boqSubView === 'labour' ? (
+            <LabourBudgetTab project={project} />
+          ) : boqSubView === 'material' ? (
+            <MaterialBudgetTab project={project} />
+          ) : (
+            <>
+              {/* BOQ Category Breakdown Summary */}
+              <SimpleGrid columns={{ base: 2, sm: 3, lg: 6 }} gap={3}>
+                <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
+                  <Flex align="center" gap={1}>
+                    <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Materials</Text>
+                    <HelpTip label="Aggregate cost of concrete, rebar, cement, aggregates, and finishing supplies in the BOQ." />
+                  </Flex>
+                  <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
+                    {currency} {(materialsSubtotal ?? 0).toLocaleString()}
+                  </Text>
+                  <Text fontSize="10px" color="#94a3b8">Cement, steel, sand</Text>
+                </Card.Root>
 
-            {/* Total Footer Banner */}
-            <Flex justify="space-between" align="center" p={3.5} mt={3} bg="#f8fafc" borderRadius="10px" border="1px solid #edf2f7">
-              <Text fontSize="xs" fontWeight="bold" color="#64748b">
-                TOTAL CALCULATED BOQ LINE VALUE ({filteredBOQ.length} Items Displayed)
-              </Text>
-              <Text fontSize="base" fontWeight="black" color="#2563eb">
-                {currency} {filteredBOQ.reduce((sum, b) => sum + ((Number(b?.quantity) || 0) * (Number(b?.unitCost) || 0)), 0).toLocaleString()}
-              </Text>
-            </Flex>
-          </Card.Root>
+                <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
+                  <Flex align="center" gap={1}>
+                    <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Labour</Text>
+                    <HelpTip label="Direct site trade gangs: masons, steel fixers, carpenters, and MEP technicians." />
+                  </Flex>
+                  <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
+                    {currency} {(labourSubtotal ?? 0).toLocaleString()}
+                  </Text>
+                  <Text fontSize="10px" color="#94a3b8">Masons, fixers, helpers</Text>
+                </Card.Root>
+
+                <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
+                  <Flex align="center" gap={1}>
+                    <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Subcontract</Text>
+                    <HelpTip label="Specialist packaged works such as piling, HVAC, lifts, curtain walling, or waterproofing." />
+                  </Flex>
+                  <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
+                    {currency} {(subcontractSubtotal ?? 0).toLocaleString()}
+                  </Text>
+                  <Text fontSize="10px" color="#94a3b8">Specialist trades</Text>
+                </Card.Root>
+
+                <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
+                  <Flex align="center" gap={1}>
+                    <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Equipment</Text>
+                    <HelpTip label="Heavy plant hire, tower cranes, earthmoving machinery, and concrete batching pumps." />
+                  </Flex>
+                  <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
+                    {currency} {(equipmentSubtotal ?? 0).toLocaleString()}
+                  </Text>
+                  <Text fontSize="10px" color="#94a3b8">Cranes, plant, pumps</Text>
+                </Card.Root>
+
+                <Card.Root bg="white" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
+                  <Flex align="center" gap={1}>
+                    <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Overhead</Text>
+                    <HelpTip label="Preliminaries: site hoarding, HSE compliance, testing lab fees, and supervision." />
+                  </Flex>
+                  <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={1}>
+                    {currency} {(overheadSubtotal ?? 0).toLocaleString()}
+                  </Text>
+                  <Text fontSize="10px" color="#94a3b8">Site safety & setup</Text>
+                </Card.Root>
+
+                <Card.Root bg="#f0fdf4" borderRadius="12px" p={3.5} border="1px solid #bbf7d0">
+                  <Flex align="center" gap={1}>
+                    <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#15803d">Earned Value (EV)</Text>
+                    <HelpTip label="Value of BOQ work earned based on real completion % of each item's linked Schedule Phase and Field Task." />
+                  </Flex>
+                  <Text fontSize="sm" fontWeight="black" color="#166534" mt={1}>
+                    {currency} {Math.round(boqEarnedValue).toLocaleString()}
+                  </Text>
+                  <Text fontSize="10px" color="#15803d">
+                    {totalBOQCost > 0 ? Math.round((boqEarnedValue / totalBOQCost) * 100) : 0}% of total BOQ
+                  </Text>
+                </Card.Root>
+              </SimpleGrid>
+
+              {/* Search, Filter & Add Line Bar */}
+              <Flex direction={{ base: 'column', md: 'row' }} justify="space-between" align={{ md: 'center' }} gap={3}>
+                <Flex gap={2} flex="1" maxW={{ md: '400px' }}>
+                  <Input
+                    size="sm"
+                    placeholder="Search BOQ item, supplier, or linked task..."
+                    value={boqSearchTerm}
+                    onChange={(e) => setBoqSearchTerm(e.target.value)}
+                    bg="white"
+                    borderRadius="8px"
+                  />
+                </Flex>
+
+                <Flex gap={2} align="center" wrap="wrap">
+                  <Flex align="center" gap={1.5}>
+                    <Text fontSize="xs" color="#64748b" fontWeight="medium">Category:</Text>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field
+                        value={boqCategoryFilter}
+                        onChange={(e) => setBoqCategoryFilter(e.target.value)}
+                        bg="white"
+                        borderRadius="8px"
+                        fontSize="xs"
+                      >
+                        <option value="all">All Categories</option>
+                        <option value="materials">Materials</option>
+                        <option value="labour">Labour</option>
+                        <option value="subcontract">Subcontract</option>
+                        <option value="equipment">Equipment</option>
+                        <option value="overhead">Overhead</option>
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Flex>
+
+                  <Flex align="center" gap={1.5}>
+                    <Text fontSize="xs" color="#64748b" fontWeight="medium">Status:</Text>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field
+                        value={boqStatusFilter}
+                        onChange={(e) => setBoqStatusFilter(e.target.value)}
+                        bg="white"
+                        borderRadius="8px"
+                        fontSize="xs"
+                      >
+                        <option value="all">All Statuses</option>
+                        <option value="approved">Approved</option>
+                        <option value="pending">Pending</option>
+                        <option value="actual">Actual (Committed)</option>
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Flex>
+
+                  <Button size="sm" bg="#2563eb" color="white" onClick={() => { setBoqFeedback(null); setShowAddBudgetModal(true); }}>
+                    <Plus size={15} /> Add BOQ Item
+                  </Button>
+                </Flex>
+              </Flex>
+
+              {/* BOQ Table */}
+              <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" overflowX="auto">
+                {filteredBOQ.length === 0 ? (
+                  <Box py={8} textAlign="center" color="#94a3b8" fontSize="xs">
+                    No Bill of Quantities items match your search or filter.
+                  </Box>
+                ) : (
+                  <Table.Root size="sm" striped minW="960px">
+                    <Table.Header bg="#f8fafc">
+                      <Table.Row>
+                        <Table.ColumnHeader color="#475569">Item / Linked Schedule & Task</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">Category</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569" textAlign="center">Unit</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569" textAlign="right">Qty</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569" textAlign="right">Unit Rate</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569" textAlign="right">Total Cost</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569" textAlign="right">
+                          <Flex align="center" justify="flex-end" gap={1}>
+                            Earned Value
+                            <HelpTip label="Budget earned automatically from linked Schedule Phase / Field Task completion %." />
+                          </Flex>
+                        </Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">Status</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569" textAlign="right">Actions</Table.ColumnHeader>
+                      </Table.Row>
+                    </Table.Header>
+                    <Table.Body>
+                      {filteredBOQ.map((b) => {
+                        const lineTotal = (Number(b?.quantity) || 0) * (Number(b?.unitCost) || 0);
+                        const linkedPct = getBOQLinkedProgress(b);
+                        const evValue = Math.round((lineTotal * linkedPct) / 100);
+                        const schedObj = b.scheduleTaskId ? currentSchedules.find(s => s.id === b.scheduleTaskId) : undefined;
+                        const taskObj = b.linkedTaskId ? currentTasks.find(t => t.id === b.linkedTaskId) : undefined;
+                        return (
+                          <Table.Row key={b.id}>
+                            <Table.Cell>
+                              <Text fontSize="xs" fontWeight="bold" color="#0f172a">{b.budgetName}</Text>
+                              {b.notes && <Text fontSize="10px" color="#64748b">{b.notes}</Text>}
+                              <Flex gap={1.5} mt={1} wrap="wrap">
+                                {(schedObj || b.scheduleTaskName) && (
+                                  <Badge
+                                    size="xs"
+                                    colorPalette="blue"
+                                    variant="subtle"
+                                    cursor="pointer"
+                                    onClick={() => { setScheduleSubView('wbs'); setActiveTab('schedule'); }}
+                                  >
+                                    Phase: {schedObj?.taskName || b.scheduleTaskName} ({schedObj?.progressPercent ?? linkedPct}%)
+                                  </Badge>
+                                )}
+                                {(taskObj || b.linkedTaskTitle) && (
+                                  <Badge
+                                    size="xs"
+                                    colorPalette="purple"
+                                    variant="subtle"
+                                    cursor="pointer"
+                                    onClick={() => { setScheduleSubView('tasks'); setActiveTab('schedule'); }}
+                                  >
+                                    Task: {taskObj?.title || b.linkedTaskTitle}
+                                  </Badge>
+                                )}
+                                {!b.scheduleTaskId && !b.linkedTaskId && (
+                                  <Badge size="xs" colorPalette="gray" variant="outline">
+                                    Unlinked — Edit to tie to Schedule
+                                  </Badge>
+                                )}
+                              </Flex>
+                              {b.supplier && (
+                                <Text fontSize="10px" color="#94a3b8" mt={0.5}>Supplier: {b.supplier}</Text>
+                              )}
+                            </Table.Cell>
+                            <Table.Cell>
+                              <Badge 
+                                size="xs" 
+                                colorPalette={
+                                  b.category === 'Materials' ? 'blue' :
+                                  b.category === 'Labour' ? 'orange' :
+                                  b.category === 'Subcontract' ? 'purple' :
+                                  b.category === 'Equipment' ? 'cyan' : 'gray'
+                                }
+                                variant="subtle"
+                              >
+                                {b.category}
+                              </Badge>
+                            </Table.Cell>
+                            <Table.Cell fontSize="xs" textAlign="center" color="#64748b">{b.unitOfMeasure}</Table.Cell>
+                            <Table.Cell fontSize="xs" textAlign="right" fontWeight="semibold" color="#0f172a">{(Number(b?.quantity) || 0).toLocaleString()}</Table.Cell>
+                            <Table.Cell fontSize="xs" textAlign="right" color="#475569">{currency} {(Number(b?.unitCost) || 0).toLocaleString()}</Table.Cell>
+                            <Table.Cell fontSize="xs" textAlign="right" fontWeight="bold" color="#2563eb">
+                              {currency} {lineTotal.toLocaleString()}
+                            </Table.Cell>
+                            <Table.Cell textAlign="right">
+                              <Text fontSize="xs" fontWeight="bold" color="#15803d">
+                                {currency} {evValue.toLocaleString()}
+                              </Text>
+                              <Text fontSize="10px" color="#64748b">{linkedPct}% earned</Text>
+                            </Table.Cell>
+                            <Table.Cell>
+                              <Badge size="xs" colorPalette={b.status === 'actual' ? 'green' : b.status === 'approved' ? 'blue' : 'yellow'}>
+                                {b.status}
+                              </Badge>
+                            </Table.Cell>
+                            <Table.Cell textAlign="right">
+                              <Flex justify="flex-end" gap={1.5}>
+                                <Button size="xs" variant="subtle" onClick={() => handleOpenEditBudget(b)} title="Edit & Link to Schedule/Task">
+                                  <Edit size={12} />
+                                </Button>
+                                <Button size="xs" variant="subtle" colorPalette="red" onClick={() => deleteBudget(b.id)} title="Delete BOQ Item">
+                                  <Trash2 size={12} />
+                                </Button>
+                              </Flex>
+                            </Table.Cell>
+                          </Table.Row>
+                        );
+                      })}
+                    </Table.Body>
+                  </Table.Root>
+                )}
+
+                {/* Total Footer Banner */}
+                <Flex justify="space-between" align="center" p={3.5} mt={3} bg="#f8fafc" borderRadius="10px" border="1px solid #edf2f7" flexWrap="wrap" gap={2}>
+                  <Text fontSize="xs" fontWeight="bold" color="#64748b">
+                    TOTAL CALCULATED BOQ LINE VALUE ({filteredBOQ.length} Items Displayed)
+                  </Text>
+                  <Text fontSize="base" fontWeight="black" color="#2563eb">
+                    {currency} {filteredBOQ.reduce((sum, b) => sum + ((Number(b?.quantity) || 0) * (Number(b?.unitCost) || 0)), 0).toLocaleString()}
+                  </Text>
+                </Flex>
+              </Card.Root>
+            </>
+          )}
         </Stack>
       )}
 
       {/* TAB 3: DAILY SITE PROGRESS & SITE LOGS */}
       {activeTab === 'dailyLogs' && (
         <Stack gap={4}>
-          <Flex justify="space-between" align="center">
-            <Box>
-              <Heading size="sm" color="#0f172a">Daily Site Progress Reports</Heading>
-              <Text fontSize="xs" color="#64748b">Chronological site engineer reports, weather status, manpower, and plant deployed.</Text>
-            </Box>
-            <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddDailyLogModal(true)}>
-              <Plus size={15} /> Log New Daily Report
-            </Button>
+          <Flex justify="space-between" align="center" flexWrap="wrap" gap={2}>
+            <Flex gap={1.5} bg="#f1f5f9" p={1} borderRadius="10px">
+              <Button
+                size="xs"
+                bg={dailyLogSubView === 'logs' ? 'white' : 'transparent'}
+                color={dailyLogSubView === 'logs' ? '#0f172a' : '#64748b'}
+                boxShadow={dailyLogSubView === 'logs' ? 'xs' : 'none'}
+                onClick={() => setDailyLogSubView('logs')}
+              >
+                Site Activity Logs ({currentDailyLogs.length})
+              </Button>
+              <Button
+                size="xs"
+                bg={dailyLogSubView === 'reports' ? 'white' : 'transparent'}
+                color={dailyLogSubView === 'reports' ? '#0f172a' : '#64748b'}
+                boxShadow={dailyLogSubView === 'reports' ? 'xs' : 'none'}
+                onClick={() => setDailyLogSubView('reports')}
+              >
+                Engineer Daily Reports ({currentSiteReports.length})
+              </Button>
+            </Flex>
+
+            {dailyLogSubView === 'logs' && (
+              <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddDailyLogModal(true)}>
+                <Plus size={15} /> Log New Daily Report
+              </Button>
+            )}
           </Flex>
 
-          {currentDailyLogs.length === 0 ? (
-            <Card.Root bg="white" borderRadius="14px" p={8} textAlign="center" border="1px solid #e2e8f0">
-              <Text fontSize="xs" color="#94a3b8">No daily progress reports recorded yet for this site.</Text>
-              <Button size="xs" colorPalette="blue" mt={3} onClick={() => setShowAddDailyLogModal(true)}>
-                Submit First Daily Report
-              </Button>
-            </Card.Root>
+          {dailyLogSubView === 'reports' ? (
+            <DailyReportsTab project={project} />
           ) : (
-            <Stack gap={3}>
-              {currentDailyLogs.map((log) => (
-                <Card.Root key={log.id} bg="white" borderRadius="14px" p={5} border="1px solid #e2e8f0">
-                  <Flex justify="space-between" align="flex-start" mb={2} flexWrap="wrap" gap={2}>
-                    <Box>
-                      <Flex align="center" gap={2}>
-                        <Text fontSize="sm" fontWeight="bold" color="#0f172a">{log.logDate}</Text>
-                        <Badge colorPalette="orange" variant="subtle" fontSize="10px">{log.weather}</Badge>
-                      </Flex>
-                      <Text fontSize="11px" color="#64748b" mt={0.5}>Submitted by: {log.loggedBy}</Text>
-                    </Box>
+            <>
+              <Box>
+                <Heading size="sm" color="#0f172a">Daily Site Progress Reports</Heading>
+                <Text fontSize="xs" color="#64748b">Chronological site engineer reports, weather status, manpower, and plant deployed.</Text>
+              </Box>
 
-                    {log.safetyIncident ? (
-                      <Badge colorPalette="red" variant="solid">Safety Incident Reported</Badge>
-                    ) : (
-                      <Badge colorPalette="green" variant="subtle">Zero Incidents</Badge>
-                    )}
-                  </Flex>
-
-                  <Box p={3.5} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9" my={2} fontSize="xs">
-                    <Text fontWeight="bold" color="#0f172a" mb={1}>Completed Work Scope:</Text>
-                    <Text color="#334155" lineHeight="relaxed">{log.completedWork}</Text>
-                  </Box>
-
-                  <SimpleGrid columns={{ base: 1, sm: 3 }} gap={3} fontSize="xs" color="#64748b" pt={1}>
-                    <Box>
-                      <Text fontWeight="bold" color="#475569" fontSize="10px" textTransform="uppercase">Manpower on Site:</Text>
-                      <Text color="#0f172a" mt={0.5}>{log.manpower} ({log.workersOnSite} workers)</Text>
-                    </Box>
-                    <Box>
-                      <Text fontWeight="bold" color="#475569" fontSize="10px" textTransform="uppercase">Equipment Active:</Text>
-                      <Text color="#0f172a" mt={0.5}>{log.equipment}</Text>
-                    </Box>
-                    <Box>
-                      <Text fontWeight="bold" color="#475569" fontSize="10px" textTransform="uppercase">Safety Notes:</Text>
-                      <Text color="#0f172a" mt={0.5}>{log.safetyNote || 'Standard PPE compliance.'}</Text>
-                    </Box>
-                  </SimpleGrid>
+              {currentDailyLogs.length === 0 ? (
+                <Card.Root bg="white" borderRadius="14px" p={8} textAlign="center" border="1px solid #e2e8f0">
+                  <Text fontSize="xs" color="#94a3b8">No daily progress reports recorded yet for this site.</Text>
+                  <Button size="xs" colorPalette="blue" mt={3} onClick={() => setShowAddDailyLogModal(true)}>
+                    Submit First Daily Report
+                  </Button>
                 </Card.Root>
-              ))}
-            </Stack>
+              ) : (
+                <Stack gap={3}>
+                  {currentDailyLogs.map((log) => (
+                    <Card.Root key={log.id} bg="white" borderRadius="14px" p={5} border="1px solid #e2e8f0">
+                      <Flex justify="space-between" align="flex-start" mb={2} flexWrap="wrap" gap={2}>
+                        <Box>
+                          <Flex align="center" gap={2}>
+                            <Text fontSize="sm" fontWeight="bold" color="#0f172a">{log.logDate}</Text>
+                            <Badge colorPalette="orange" variant="subtle" fontSize="10px">{log.weather}</Badge>
+                          </Flex>
+                          <Text fontSize="11px" color="#64748b" mt={0.5}>Submitted by: {log.loggedBy}</Text>
+                        </Box>
+
+                        {log.safetyIncident ? (
+                          <Badge colorPalette="red" variant="solid">Safety Incident Reported</Badge>
+                        ) : (
+                          <Badge colorPalette="green" variant="subtle">Zero Incidents</Badge>
+                        )}
+                      </Flex>
+
+                      <Box p={3.5} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9" my={2} fontSize="xs">
+                        <Text fontWeight="bold" color="#0f172a" mb={1}>Completed Work Scope:</Text>
+                        <Text color="#334155" lineHeight="relaxed">{log.completedWork}</Text>
+                      </Box>
+
+                      <SimpleGrid columns={{ base: 1, sm: 3 }} gap={3} fontSize="xs" color="#64748b" pt={1}>
+                        <Box>
+                          <Text fontWeight="bold" color="#475569" fontSize="10px" textTransform="uppercase">Manpower on Site:</Text>
+                          <Text color="#0f172a" mt={0.5}>{log.manpower} ({log.workersOnSite} workers)</Text>
+                        </Box>
+                        <Box>
+                          <Text fontWeight="bold" color="#475569" fontSize="10px" textTransform="uppercase">Equipment Active:</Text>
+                          <Text color="#0f172a" mt={0.5}>{log.equipment}</Text>
+                        </Box>
+                        <Box>
+                          <Text fontWeight="bold" color="#475569" fontSize="10px" textTransform="uppercase">Safety Notes:</Text>
+                          <Text color="#0f172a" mt={0.5}>{log.safetyNote || 'Standard PPE compliance.'}</Text>
+                        </Box>
+                      </SimpleGrid>
+                    </Card.Root>
+                  ))}
+                </Stack>
+              )}
+            </>
           )}
         </Stack>
       )}
 
-      {/* TAB 4: SCHEDULE & DELAYS */}
+      {/* TAB 4: SCHEDULE, FIELD TASKS (BOQ-LINKED) & DELAYS */}
       {activeTab === 'schedule' && (
         <Stack gap={6}>
-          {/* Schedule Tasks */}
-          <Box>
-            <Flex justify="space-between" align="center" mb={3}>
-              <Box>
-                <Heading size="sm" color="#0f172a">Project Work Breakdown Schedule</Heading>
-                <Text fontSize="xs" color="#64748b">Key milestone phases, target start/finish dates, and percentage completion.</Text>
-              </Box>
-              <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddTaskModal(true)}>
-                <Plus size={15} /> Add Task Phase
+          <Flex justify="space-between" align="center" flexWrap="wrap" gap={2}>
+            <Flex gap={1.5} bg="#f1f5f9" p={1} borderRadius="10px">
+              <Button
+                size="xs"
+                bg={scheduleSubView === 'wbs' ? 'white' : 'transparent'}
+                color={scheduleSubView === 'wbs' ? '#0f172a' : '#64748b'}
+                boxShadow={scheduleSubView === 'wbs' ? 'xs' : 'none'}
+                onClick={() => setScheduleSubView('wbs')}
+              >
+                Work Breakdown Schedule ({currentSchedules.length})
+              </Button>
+              <Button
+                size="xs"
+                bg={scheduleSubView === 'tasks' ? 'white' : 'transparent'}
+                color={scheduleSubView === 'tasks' ? '#0f172a' : '#64748b'}
+                boxShadow={scheduleSubView === 'tasks' ? 'xs' : 'none'}
+                onClick={() => setScheduleSubView('tasks')}
+              >
+                Milestones & Field Tasks ({currentMilestones.length + currentTasks.length})
+              </Button>
+              <Button
+                size="xs"
+                bg={scheduleSubView === 'delays' ? 'white' : 'transparent'}
+                color={scheduleSubView === 'delays' ? '#0f172a' : '#64748b'}
+                boxShadow={scheduleSubView === 'delays' ? 'xs' : 'none'}
+                onClick={() => setScheduleSubView('delays')}
+              >
+                Delay Logs & EOT ({currentDelays.length})
               </Button>
             </Flex>
 
-            <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" overflowX="auto">
-              {currentSchedules.length === 0 ? (
-                <Box py={8} textAlign="center" color="#94a3b8" fontSize="xs">
-                  No schedule tasks added yet.
-                </Box>
-              ) : (
-                <Table.Root size="sm" striped minW="750px">
-                  <Table.Header bg="#f8fafc">
-                    <Table.Row>
-                      <Table.ColumnHeader color="#475569">Milestone Task Name</Table.ColumnHeader>
-                      <Table.ColumnHeader color="#475569">Start Date</Table.ColumnHeader>
-                      <Table.ColumnHeader color="#475569">End Date</Table.ColumnHeader>
-                      <Table.ColumnHeader color="#475569">Progress</Table.ColumnHeader>
-                      <Table.ColumnHeader color="#475569">Status</Table.ColumnHeader>
-                      <Table.ColumnHeader color="#475569">Assigned Engineer</Table.ColumnHeader>
-                      <Table.ColumnHeader color="#475569" textAlign="right">Actions</Table.ColumnHeader>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {currentSchedules.map((task) => (
-                      <Table.Row key={task.id}>
-                        <Table.Cell>
-                          <Text fontSize="xs" fontWeight="bold" color="#0f172a">{task.taskName}</Text>
-                          {task.notes && <Text fontSize="10px" color="#64748b">{task.notes}</Text>}
-                        </Table.Cell>
-                        <Table.Cell fontSize="xs" color="#64748b">{task.startDate}</Table.Cell>
-                        <Table.Cell fontSize="xs" color="#64748b">{task.endDate}</Table.Cell>
-                        <Table.Cell minW="110px">
-                          <Flex justify="space-between" fontSize="10px" mb={1}>
-                            <Text color="#64748b">{task.progressPercent}%</Text>
-                          </Flex>
-                          <Progress.Root value={task.progressPercent} size="xs" colorPalette="blue">
-                            <Progress.Track bg="#e2e8f0" borderRadius="full">
-                              <Progress.Range borderRadius="full" />
-                            </Progress.Track>
-                          </Progress.Root>
-                        </Table.Cell>
-                        <Table.Cell>
-                          <Badge 
-                            size="xs" 
-                            colorPalette={
-                              task.status === 'completed' ? 'green' : 
-                              task.status === 'in_progress' ? 'blue' : 
-                              task.status === 'on_hold' ? 'orange' : 'gray'
-                            }
-                          >
-                            {task.status.replace('_', ' ')}
-                          </Badge>
-                        </Table.Cell>
-                        <Table.Cell fontSize="xs" color="#334155">{task.assignedTo || project.manager}</Table.Cell>
-                        <Table.Cell textAlign="right">
-                          <Flex justify="flex-end" gap={1.5}>
-                            <Button size="xs" variant="subtle" onClick={() => handleOpenEditTask(task)}>
-                              <Edit size={12} />
-                            </Button>
-                            <Button size="xs" variant="subtle" colorPalette="red" onClick={() => deleteScheduleTask(task.id)}>
-                              <Trash2 size={12} />
-                            </Button>
-                          </Flex>
-                        </Table.Cell>
-                      </Table.Row>
-                    ))}
-                  </Table.Body>
-                </Table.Root>
-              )}
-            </Card.Root>
-          </Box>
+            <HelpTip label="Schedule Phases and Field Tasks tie directly into BOQ cost lines to calculate real-time Earned Value (EV) across construction progress." />
+          </Flex>
 
-          {/* Project Delay Logs Section */}
-          <Box>
-            <Flex justify="space-between" align="center" mb={3}>
-              <Box>
-                <Heading size="sm" color="#0f172a" display="flex" alignItems="center" gap={2}>
-                  <AlertTriangle size={18} color="#d97706" /> Site Delay Logs & Extension of Time (EOT)
-                </Heading>
-                <Text fontSize="xs" color="#64748b">Formal site delays impacting critical path schedule with reasons and impact days.</Text>
-              </Box>
-              <Button size="sm" variant="outline" borderColor="#cbd5e1" color="#334155" onClick={() => setShowAddDelayModal(true)}>
-                <Plus size={15} /> Record Delay Event
-              </Button>
-            </Flex>
-
-            <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" overflowX="auto">
-              {currentDelays.length === 0 ? (
-                <Box py={6} textAlign="center" color="#94a3b8" fontSize="xs">
-                  Zero delays recorded on this project. Schedule execution is on time.
+          {scheduleSubView === 'tasks' ? (
+            <MilestonesTasksTab project={project} />
+          ) : scheduleSubView === 'delays' ? (
+            <Box>
+              <Flex justify="space-between" align="center" mb={3}>
+                <Box>
+                  <Heading size="sm" color="#0f172a" display="flex" alignItems="center" gap={2}>
+                    <AlertTriangle size={18} color="#d97706" /> Site Delay Logs & Extension of Time (EOT)
+                  </Heading>
+                  <Text fontSize="xs" color="#64748b">Formal site delays impacting critical path schedule with reasons and impact days.</Text>
                 </Box>
-              ) : (
-                <Table.Root size="sm" striped minW="600px">
-                  <Table.Header bg="#f8fafc">
-                    <Table.Row>
-                      <Table.ColumnHeader color="#475569">Delay Date</Table.ColumnHeader>
-                      <Table.ColumnHeader color="#475569">Days Impacted</Table.ColumnHeader>
-                      <Table.ColumnHeader color="#475569">Primary Cause / Reason</Table.ColumnHeader>
-                      <Table.ColumnHeader color="#475569">Detailed Impact Notes</Table.ColumnHeader>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {currentDelays.map((del) => (
-                      <Table.Row key={del.id}>
-                        <Table.Cell fontSize="xs" color="#64748b" fontWeight="semibold">{del.delayDate}</Table.Cell>
-                        <Table.Cell>
-                          <Badge colorPalette="red" size="xs">+{del.delayDays} Days</Badge>
-                        </Table.Cell>
-                        <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">{del.reason}</Table.Cell>
-                        <Table.Cell fontSize="xs" color="#334155">{del.details || 'N/A'}</Table.Cell>
+                <Button size="sm" variant="outline" borderColor="#cbd5e1" color="#334155" onClick={() => setShowAddDelayModal(true)}>
+                  <Plus size={15} /> Record Delay Event
+                </Button>
+              </Flex>
+
+              <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" overflowX="auto">
+                {currentDelays.length === 0 ? (
+                  <Box py={6} textAlign="center" color="#94a3b8" fontSize="xs">
+                    Zero delays recorded on this project. Schedule execution is on time.
+                  </Box>
+                ) : (
+                  <Table.Root size="sm" striped minW="600px">
+                    <Table.Header bg="#f8fafc">
+                      <Table.Row>
+                        <Table.ColumnHeader color="#475569">Delay Date</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">Days Impacted</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">Primary Cause / Reason</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">Detailed Impact Notes</Table.ColumnHeader>
                       </Table.Row>
-                    ))}
-                  </Table.Body>
-                </Table.Root>
-              )}
-            </Card.Root>
-          </Box>
+                    </Table.Header>
+                    <Table.Body>
+                      {currentDelays.map((del) => (
+                        <Table.Row key={del.id}>
+                          <Table.Cell fontSize="xs" color="#64748b" fontWeight="semibold">{del.delayDate}</Table.Cell>
+                          <Table.Cell>
+                            <Badge colorPalette="red" size="xs">+{del.delayDays} Days</Badge>
+                          </Table.Cell>
+                          <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">{del.reason}</Table.Cell>
+                          <Table.Cell fontSize="xs" color="#334155">{del.details || 'N/A'}</Table.Cell>
+                        </Table.Row>
+                      ))}
+                    </Table.Body>
+                  </Table.Root>
+                )}
+              </Card.Root>
+            </Box>
+          ) : (
+            <Box>
+              <Flex justify="space-between" align="center" mb={3} flexWrap="wrap" gap={2}>
+                <Box>
+                  <Flex align="center" gap={1.5}>
+                    <Heading size="sm" color="#0f172a">Project Work Breakdown Schedule</Heading>
+                    <HelpTip label="Each schedule phase displays linked BOQ items, committed budget cost, and live Earned Value calculated from progress %." />
+                  </Flex>
+                  <Text fontSize="xs" color="#64748b">Key milestone phases, target start/finish dates, linked BOQ cost & Earned Value.</Text>
+                </Box>
+                <Flex gap={2}>
+                  <Button size="sm" variant="outline" borderColor="#cbd5e1" color="#334155" onClick={() => setShowAddDelayModal(true)}>
+                    <AlertTriangle size={14} /> Log Delay
+                  </Button>
+                  <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddTaskModal(true)}>
+                    <Plus size={15} /> Add Task Phase
+                  </Button>
+                </Flex>
+              </Flex>
+
+              <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" overflowX="auto">
+                {currentSchedules.length === 0 ? (
+                  <Box py={8} textAlign="center" color="#94a3b8" fontSize="xs">
+                    No schedule tasks added yet.
+                  </Box>
+                ) : (
+                  <Table.Root size="sm" striped minW="900px">
+                    <Table.Header bg="#f8fafc">
+                      <Table.Row>
+                        <Table.ColumnHeader color="#475569">Milestone Task Name</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">Start / End Date</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">
+                          <Flex align="center" gap={1}>
+                            Linked BOQ Cost
+                            <HelpTip label="Sum of BOQ lines tied to this phase, alongside Earned Value at current % completion." />
+                          </Flex>
+                        </Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">Progress</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">Status</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569">Assigned Engineer</Table.ColumnHeader>
+                        <Table.ColumnHeader color="#475569" textAlign="right">Actions</Table.ColumnHeader>
+                      </Table.Row>
+                    </Table.Header>
+                    <Table.Body>
+                      {currentSchedules.map((task) => {
+                        const linkedBoq = currentBudgets.filter(b => b.scheduleTaskId === task.id);
+                        const linkedBoqTotal = linkedBoq.reduce((s, b) => s + ((Number(b?.quantity) || 0) * (Number(b?.unitCost) || 0)), 0);
+                        const taskEV = Math.round((linkedBoqTotal * task.progressPercent) / 100);
+                        return (
+                          <Table.Row key={task.id}>
+                            <Table.Cell>
+                              <Text fontSize="xs" fontWeight="bold" color="#0f172a">{task.taskName}</Text>
+                              {task.notes && <Text fontSize="10px" color="#64748b">{task.notes}</Text>}
+                            </Table.Cell>
+                            <Table.Cell fontSize="xs" color="#64748b">
+                              {task.startDate} → {task.endDate}
+                            </Table.Cell>
+                            <Table.Cell>
+                              {linkedBoq.length > 0 ? (
+                                <Box>
+                                  <Badge
+                                    size="xs"
+                                    colorPalette="blue"
+                                    variant="subtle"
+                                    cursor="pointer"
+                                    onClick={() => setActiveTab('boq')}
+                                  >
+                                    {linkedBoq.length} BOQ • {currency} {linkedBoqTotal.toLocaleString()}
+                                  </Badge>
+                                  <Text fontSize="10px" color="#15803d" fontWeight="bold" mt={0.5}>
+                                    EV: {currency} {taskEV.toLocaleString()}
+                                  </Text>
+                                </Box>
+                              ) : (
+                                <Text fontSize="10px" color="#94a3b8">No BOQ linked</Text>
+                              )}
+                            </Table.Cell>
+                            <Table.Cell minW="110px">
+                              <Flex justify="space-between" fontSize="10px" mb={1}>
+                                <Text color="#64748b">{task.progressPercent}%</Text>
+                              </Flex>
+                              <Progress.Root value={task.progressPercent} size="xs" colorPalette="blue">
+                                <Progress.Track bg="#e2e8f0" borderRadius="full">
+                                  <Progress.Range borderRadius="full" />
+                                </Progress.Track>
+                              </Progress.Root>
+                            </Table.Cell>
+                            <Table.Cell>
+                              <Badge 
+                                size="xs" 
+                                colorPalette={
+                                  task.status === 'completed' ? 'green' : 
+                                  task.status === 'in_progress' ? 'blue' : 
+                                  task.status === 'on_hold' ? 'orange' : 'gray'
+                                }
+                              >
+                                {task.status.replace('_', ' ')}
+                              </Badge>
+                            </Table.Cell>
+                            <Table.Cell fontSize="xs" color="#334155">{task.assignedTo || project.manager}</Table.Cell>
+                            <Table.Cell textAlign="right">
+                              <Flex justify="flex-end" gap={1.5}>
+                                <Button size="xs" variant="subtle" onClick={() => handleOpenEditTask(task)}>
+                                  <Edit size={12} />
+                                </Button>
+                                <Button size="xs" variant="subtle" colorPalette="red" onClick={() => deleteScheduleTask(task.id)}>
+                                  <Trash2 size={12} />
+                                </Button>
+                              </Flex>
+                            </Table.Cell>
+                          </Table.Row>
+                        );
+                      })}
+                    </Table.Body>
+                  </Table.Root>
+                )}
+              </Card.Root>
+            </Box>
+          )}
         </Stack>
       )}
 
@@ -1491,66 +1845,362 @@ export const ProjectDetailPage: React.FC = () => {
         </Card.Root>
       )}
 
-      {/* TAB 6: RFIs */}
+      {/* TAB 6: RFIs (EMAIL CLIENT FORMAT) & VARIATIONS */}
       {activeTab === 'rfis' && (
         <Stack gap={4}>
-          <Flex justify="space-between" align="center">
-            <Box>
-              <Heading size="sm" color="#0f172a">Requests for Information (RFIs)</Heading>
-              <Text fontSize="xs" color="#64748b">Formal technical clarification requests sent to consulting engineers.</Text>
-            </Box>
-            <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddRFIModal(true)}>
-              <Plus size={15} /> Submit New RFI
-            </Button>
+          <Flex justify="space-between" align="center" flexWrap="wrap" gap={2}>
+            <Flex gap={1.5} bg="#f1f5f9" p={1} borderRadius="10px">
+              <Button
+                size="xs"
+                bg={rfiSubView === 'inbox' ? 'white' : 'transparent'}
+                color={rfiSubView === 'inbox' ? '#0f172a' : '#64748b'}
+                boxShadow={rfiSubView === 'inbox' ? 'xs' : 'none'}
+                onClick={() => setRfiSubView('inbox')}
+              >
+                <Mail size={13} /> Engineering RFI Inbox ({currentRFIs.length})
+              </Button>
+              <Button
+                size="xs"
+                bg={rfiSubView === 'variations' ? 'white' : 'transparent'}
+                color={rfiSubView === 'variations' ? '#0f172a' : '#64748b'}
+                boxShadow={rfiSubView === 'variations' ? 'xs' : 'none'}
+                onClick={() => setRfiSubView('variations')}
+              >
+                <FileText size={13} /> Change Orders / Variations ({currentChangeOrders.length})
+              </Button>
+            </Flex>
+
+            <Flex gap={2}>
+              {rfiSubView === 'inbox' ? (
+                <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddRFIModal(true)}>
+                  <Mail size={15} /> Compose RFI Email
+                </Button>
+              ) : (
+                <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddChangeOrderModal(true)}>
+                  <Plus size={15} /> Propose Variation / Change Order
+                </Button>
+              )}
+            </Flex>
           </Flex>
 
-          <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" overflowX="auto">
-            {currentRFIs.length === 0 ? (
-              <Box py={8} textAlign="center" color="#94a3b8" fontSize="xs">
-                No RFIs submitted for this project.
-              </Box>
-            ) : (
-              <Table.Root size="sm" striped minW="750px">
-                <Table.Header bg="#f8fafc">
-                  <Table.Row>
-                    <Table.ColumnHeader color="#475569">Date</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Subject / Technical Scope</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Submitted By</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Assigned Consultant</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Status</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569" textAlign="right">Action</Table.ColumnHeader>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {currentRFIs.map((r) => (
-                    <Table.Row key={r.id}>
-                      <Table.Cell fontSize="xs" color="#64748b">{r.date}</Table.Cell>
-                      <Table.Cell>
-                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">{r.subject}</Text>
-                        {r.resolution && <Text fontSize="10px" color="#16a34a" mt={0.5}>Resolution: {r.resolution}</Text>}
-                      </Table.Cell>
-                      <Table.Cell fontSize="xs" color="#334155">{r.submittedBy}</Table.Cell>
-                      <Table.Cell fontSize="xs" color="#334155">{r.assignedTo}</Table.Cell>
-                      <Table.Cell>
-                        <Badge size="xs" colorPalette={r.status === 'Resolved' ? 'green' : 'blue'}>
-                          {r.status}
-                        </Badge>
-                      </Table.Cell>
-                      <Table.Cell textAlign="right">
-                        {r.status !== 'Resolved' ? (
-                          <Button size="xs" colorPalette="green" onClick={() => setResolvingRFI(r)}>
-                            Resolve
-                          </Button>
-                        ) : (
-                          <Text fontSize="xs" color="#16a34a" fontWeight="bold">Resolved</Text>
-                        )}
-                      </Table.Cell>
+          {rfiSubView === 'variations' ? (
+            <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" overflowX="auto">
+              {currentChangeOrders.length === 0 ? (
+                <Box py={8} textAlign="center" color="#94a3b8" fontSize="xs">
+                  No contractual change orders or variations recorded yet.
+                </Box>
+              ) : (
+                <Table.Root size="sm" striped minW="680px">
+                  <Table.Header bg="#f8fafc">
+                    <Table.Row>
+                      <Table.ColumnHeader color="#475569">Date</Table.ColumnHeader>
+                      <Table.ColumnHeader color="#475569">Variation Title & Scope</Table.ColumnHeader>
+                      <Table.ColumnHeader color="#475569" textAlign="right">Cost Impact</Table.ColumnHeader>
+                      <Table.ColumnHeader color="#475569">Status</Table.ColumnHeader>
                     </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Root>
-            )}
-          </Card.Root>
+                  </Table.Header>
+                  <Table.Body>
+                    {currentChangeOrders.map((co) => (
+                      <Table.Row key={co.id}>
+                        <Table.Cell fontSize="xs" color="#64748b">{co.requestedDate}</Table.Cell>
+                        <Table.Cell>
+                          <Text fontSize="xs" fontWeight="bold" color="#0f172a">{co.title}</Text>
+                          <Text fontSize="11px" color="#64748b">{co.description}</Text>
+                        </Table.Cell>
+                        <Table.Cell fontSize="xs" fontWeight="bold" color="#2563eb" textAlign="right">
+                          {currency} {(Number(co.amount) || 0).toLocaleString()}
+                        </Table.Cell>
+                        <Table.Cell>
+                          <Badge size="xs" colorPalette={co.status === 'Approved' ? 'green' : co.status === 'Rejected' ? 'red' : 'orange'}>
+                            {co.status}
+                          </Badge>
+                        </Table.Cell>
+                      </Table.Row>
+                    ))}
+                  </Table.Body>
+                </Table.Root>
+              )}
+            </Card.Root>
+          ) : (
+            <Card.Root bg="white" borderRadius="14px" border="1px solid #e2e8f0" overflow="hidden">
+              <Flex direction={{ base: 'column', lg: 'row' }} minH="560px">
+                {/* Left Column: RFI Email Inbox List */}
+                <Box w={{ base: '100%', lg: '360px' }} borderBottom={{ base: '1px solid #e2e8f0', lg: 'none' }} bg="#f8fafc" display="flex" flexDirection="column">
+                  <Box p={3} borderBottom="1px solid #e2e8f0" bg="white">
+                    <Flex align="center" gap={2} bg="#f8fafc" px={2.5} py={1} borderRadius="8px" border="1px solid #e2e8f0" mb={2}>
+                      <Search size={14} color="#94a3b8" />
+                      <Input
+                        size="xs"
+                        variant="subtle"
+                        placeholder="Search RFI subject, ref #, drawing..."
+                        value={rfiSearchTerm}
+                        onChange={(e) => setRfiSearchTerm(e.target.value)}
+                      />
+                    </Flex>
+                    <Flex gap={1} wrap="wrap">
+                      {(['ALL', 'Open', 'Under Review', 'Resolved'] as const).map((st) => (
+                        <Button
+                          key={st}
+                          size="xs"
+                          fontSize="10px"
+                          px={2}
+                          h="24px"
+                          bg={rfiStatusFilter === st ? '#2563eb' : 'white'}
+                          color={rfiStatusFilter === st ? 'white' : '#475569'}
+                          border="1px solid"
+                          borderColor={rfiStatusFilter === st ? '#2563eb' : '#e2e8f0'}
+                          onClick={() => setRfiStatusFilter(st)}
+                        >
+                          {st}
+                        </Button>
+                      ))}
+                    </Flex>
+                  </Box>
+
+                  <Stack gap={0} overflowY="auto" maxH="500px" flex="1">
+                    {filteredRFIs.length === 0 ? (
+                      <Box p={6} textAlign="center" color="#94a3b8" fontSize="xs">
+                        No RFI emails match your current filter.
+                      </Box>
+                    ) : (
+                      filteredRFIs.map((r) => {
+                        const isSelected = selectedRFI?.id === r.id;
+                        const replyCount = r.replies?.length || 0;
+                        return (
+                          <Box
+                            key={r.id}
+                            as="button"
+                            textAlign="left"
+                            p={3.5}
+                            borderBottom="1px solid #e2e8f0"
+                            bg={isSelected ? '#eff6ff' : 'white'}
+                            borderLeft={isSelected ? '3px solid #2563eb' : '3px solid transparent'}
+                            _hover={{ bg: isSelected ? '#eff6ff' : '#f1f5f9' }}
+                            onClick={() => setSelectedRFIId(r.id)}
+                            cursor="pointer"
+                          >
+                            <Flex justify="space-between" align="center" mb={1}>
+                              <Flex align="center" gap={1.5}>
+                                <Text fontSize="10px" fontWeight="bold" fontFamily="mono" color="#2563eb">
+                                  {r.rfiNumber || `RFI-${String(r.id).padStart(3, '0')}`}
+                                </Text>
+                                {r.priority && r.priority !== 'Normal' && (
+                                  <Badge size="xs" fontSize="9px" colorPalette={r.priority === 'Critical' ? 'red' : 'orange'}>
+                                    {r.priority}
+                                  </Badge>
+                                )}
+                              </Flex>
+                              <Text fontSize="10px" color="#94a3b8">{r.date}</Text>
+                            </Flex>
+                            <Text fontSize="xs" fontWeight="bold" color="#0f172a" lineClamp={2}>
+                              {r.subject}
+                            </Text>
+                            <Text fontSize="11px" color="#64748b" mt={0.5} truncate>
+                              From: {r.submittedBy} → {r.assignedTo}
+                            </Text>
+                            <Flex justify="space-between" align="center" mt={2}>
+                              <Badge
+                                size="xs"
+                                fontSize="9px"
+                                colorPalette={r.status === 'Resolved' ? 'green' : r.status === 'Under Review' ? 'orange' : 'blue'}
+                              >
+                                {r.status}
+                              </Badge>
+                              <Flex align="center" gap={2} fontSize="10px" color="#64748b">
+                                {r.drawingRef && (
+                                  <Flex align="center" gap={0.5}>
+                                    <Paperclip size={10} /> {r.drawingRef}
+                                  </Flex>
+                                )}
+                                <Text>{replyCount} {replyCount === 1 ? 'reply' : 'replies'}</Text>
+                              </Flex>
+                            </Flex>
+                          </Box>
+                        );
+                      })
+                    )}
+                  </Stack>
+                </Box>
+
+                {/* Right Column: Email Thread & Reading Pane */}
+                <Box flex="1" p={{ base: 4, md: 5 }} display="flex" flexDirection="column" justifyContent="space-between" bg="white">
+                  {!selectedRFI ? (
+                    <Flex flex="1" align="center" justify="center" direction="column" color="#94a3b8" py={12}>
+                      <Mail size={36} style={{ opacity: 0.35, marginBottom: '8px' }} />
+                      <Text fontSize="sm" fontWeight="semibold">Select an RFI email thread to read or reply</Text>
+                      <Button size="xs" colorPalette="blue" mt={3} onClick={() => setShowAddRFIModal(true)}>
+                        <Mail size={13} /> Compose New RFI Email
+                      </Button>
+                    </Flex>
+                  ) : (
+                    <>
+                      <Box>
+                        {/* Email Subject & Header Strip */}
+                        <Flex justify="space-between" align="flex-start" flexWrap="wrap" gap={2} pb={3} borderBottom="1px solid #e2e8f0">
+                          <Box>
+                            <Flex align="center" gap={2} mb={1} wrap="wrap">
+                              <Badge size="xs" colorPalette="blue" fontFamily="mono">
+                                {selectedRFI.rfiNumber || `RFI-${String(selectedRFI.id).padStart(3, '0')}`}
+                              </Badge>
+                              <Badge
+                                size="xs"
+                                colorPalette={selectedRFI.status === 'Resolved' ? 'green' : selectedRFI.status === 'Under Review' ? 'orange' : 'blue'}
+                              >
+                                {selectedRFI.status}
+                              </Badge>
+                              {selectedRFI.priority && (
+                                <Badge size="xs" colorPalette={selectedRFI.priority === 'Critical' ? 'red' : selectedRFI.priority === 'Urgent' ? 'orange' : 'gray'} variant="subtle">
+                                  Priority: {selectedRFI.priority}
+                                </Badge>
+                              )}
+                            </Flex>
+                            <Heading size="md" color="#0f172a">{selectedRFI.subject}</Heading>
+                          </Box>
+
+                          {selectedRFI.status !== 'Resolved' && (
+                            <Button size="xs" colorPalette="green" onClick={() => setResolvingRFI(selectedRFI)}>
+                              <CheckCircle2 size={13} /> Formal Resolution Sign-Off
+                            </Button>
+                          )}
+                        </Flex>
+
+                        {/* Envelope Headers */}
+                        <Box p={3} my={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
+                          <SimpleGrid columns={{ base: 1, sm: 2 }} gap={1.5}>
+                            <Text color="#475569">
+                              <Text as="span" fontWeight="bold" color="#0f172a">From:</Text> {selectedRFI.submittedBy}{' '}
+                              <Text as="span" fontFamily="mono" fontSize="11px" color="#64748b">
+                                &lt;{selectedRFI.fromEmail || 'site.engineer@company-erp.ng'}&gt;
+                              </Text>
+                            </Text>
+                            <Text color="#475569">
+                              <Text as="span" fontWeight="bold" color="#0f172a">To:</Text> {selectedRFI.assignedTo}{' '}
+                              <Text as="span" fontFamily="mono" fontSize="11px" color="#64748b">
+                                &lt;{selectedRFI.toEmail || 'consultant@engineering-partners.ng'}&gt;
+                              </Text>
+                            </Text>
+                            {selectedRFI.ccEmails && selectedRFI.ccEmails.length > 0 && (
+                              <Text color="#475569">
+                                <Text as="span" fontWeight="bold" color="#0f172a">Cc:</Text>{' '}
+                                <Text as="span" fontFamily="mono" fontSize="11px">{selectedRFI.ccEmails.join(', ')}</Text>
+                              </Text>
+                            )}
+                            <Text color="#475569">
+                              <Text as="span" fontWeight="bold" color="#0f172a">Sent / Due:</Text> {selectedRFI.date}
+                              {selectedRFI.dueDate ? ` • Response Due: ${selectedRFI.dueDate}` : ''}
+                            </Text>
+                            {selectedRFI.drawingRef && (
+                              <Text color="#2563eb" fontWeight="semibold">
+                                <Paperclip size={11} style={{ display: 'inline', marginRight: '4px' }} />
+                                Drawing / Spec Ref: {selectedRFI.drawingRef}
+                              </Text>
+                            )}
+                          </SimpleGrid>
+                        </Box>
+
+                        {/* Original RFI Email Body */}
+                        <Box p={4} bg="#ffffff" borderRadius="12px" border="1px solid #e2e8f0" mb={3}>
+                          <Text fontSize="xs" color="#1e293b" lineHeight="1.7" whiteSpace="pre-line">
+                            {selectedRFI.body || `Dear ${selectedRFI.assignedTo},\n\nWe request engineering clarification regarding "${selectedRFI.subject}" on ${project.name}. Kindly advise so site works proceed without critical-path delay.`}
+                          </Text>
+                        </Box>
+
+                        {/* Resolution Banner if Resolved */}
+                        {selectedRFI.resolution && (
+                          <Box p={3.5} mb={3} bg="#f0fdf4" borderRadius="10px" border="1px solid #bbf7d0">
+                            <Text fontSize="11px" fontWeight="bold" color="#15803d" textTransform="uppercase">
+                              Official Engineering Resolution
+                            </Text>
+                            <Text fontSize="xs" color="#14532d" mt={1}>
+                              {selectedRFI.resolution}
+                            </Text>
+                          </Box>
+                        )}
+
+                        {/* Email Conversation Thread Replies */}
+                        {selectedRFI.replies && selectedRFI.replies.length > 0 && (
+                          <Stack gap={2.5} mb={4}>
+                            <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+                              Correspondence Thread ({selectedRFI.replies.length})
+                            </Text>
+                            {selectedRFI.replies.map((rep) => (
+                              <Box
+                                key={rep.id}
+                                p={3.5}
+                                borderRadius="10px"
+                                bg={rep.isResolution ? '#f0fdf4' : '#f8fafc'}
+                                border="1px solid"
+                                borderColor={rep.isResolution ? '#bbf7d0' : '#e2e8f0'}
+                              >
+                                <Flex justify="space-between" align="center" flexWrap="wrap" gap={1} mb={1.5}>
+                                  <Flex align="center" gap={2}>
+                                    <Text fontSize="xs" fontWeight="bold" color="#0f172a">{rep.fromName}</Text>
+                                    <Badge size="xs" fontSize="9px" colorPalette={rep.isResolution ? 'green' : 'blue'} variant="subtle">
+                                      {rep.role}
+                                    </Badge>
+                                    <Text fontSize="10px" fontFamily="mono" color="#64748b">&lt;{rep.fromEmail}&gt;</Text>
+                                  </Flex>
+                                  <Text fontSize="10px" color="#94a3b8">{rep.sentAt}</Text>
+                                </Flex>
+                                <Text fontSize="xs" color="#334155" whiteSpace="pre-line" lineHeight="1.6">
+                                  {rep.message}
+                                </Text>
+                              </Box>
+                            ))}
+                          </Stack>
+                        )}
+                      </Box>
+
+                      {/* Inline Email Reply Composer */}
+                      <Box pt={3} borderTop="1px solid #e2e8f0">
+                        <Flex align="center" gap={1.5} mb={1.5}>
+                          <Reply size={14} color="#2563eb" />
+                          <Text fontSize="xs" fontWeight="bold" color="#0f172a">
+                            Reply to Thread ({selectedRFI.toEmail || selectedRFI.assignedTo})
+                          </Text>
+                        </Flex>
+                        <textarea
+                          value={rfiReplyText}
+                          onChange={(e) => setRfiReplyText(e.target.value)}
+                          placeholder="Write your engineering response, site clarification, or consultant instruction..."
+                          rows={3}
+                          style={{
+                            width: '100%',
+                            padding: '10px 12px',
+                            borderRadius: '10px',
+                            border: '1px solid #cbd5e1',
+                            fontSize: '12px',
+                            outline: 'none',
+                            backgroundColor: '#f8fafc'
+                          }}
+                        />
+                        <Flex justify="flex-end" gap={2} mt={2} wrap="wrap">
+                          <Button
+                            size="xs"
+                            colorPalette="blue"
+                            disabled={!rfiReplyText.trim()}
+                            onClick={() => handleSendRFIReply(false)}
+                          >
+                            <Send size={13} /> Send Email Reply
+                          </Button>
+                          {selectedRFI.status !== 'Resolved' && (
+                            <Button
+                              size="xs"
+                              colorPalette="green"
+                              disabled={!rfiReplyText.trim()}
+                              onClick={() => handleSendRFIReply(true)}
+                            >
+                              <CheckCircle2 size={13} /> Send & Mark Resolved
+                            </Button>
+                          )}
+                        </Flex>
+                      </Box>
+                    </>
+                  )}
+                </Box>
+              </Flex>
+            </Card.Root>
+          )}
         </Stack>
       )}
 
@@ -1733,6 +2383,11 @@ export const ProjectDetailPage: React.FC = () => {
         />
       )}
 
+      {/* TAB: RESOURCE TRANSFER REQUISITIONS (STAFF, CONSULTANTS & PROPERTIES) */}
+      {activeTab === 'transfers' && (
+        <ResourceTransferTab project={project} />
+      )}
+
       {/* TAB: DELAYS & EOT */}
       {activeTab === 'delays' && (
         <SiteDelaysNotesTab project={project} />
@@ -1906,6 +2561,38 @@ export const ProjectDetailPage: React.FC = () => {
                   </Box>
                 </SimpleGrid>
 
+                {/* Tie BOQ Item to Schedule Phase & Field Task */}
+                <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
+                  <Box>
+                    <Flex align="center" gap={1} mb={1}>
+                      <Text fontSize="xs" fontWeight="bold" color="#334155">Link to Schedule Phase</Text>
+                      <HelpTip label="Links this BOQ cost item to a WBS Schedule phase so Earned Value updates automatically." />
+                    </Flex>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field value={newBudget.scheduleTaskId} onChange={(e) => setNewBudget({ ...newBudget, scheduleTaskId: e.target.value })}>
+                        <option value="">-- Optional WBS Schedule Phase --</option>
+                        {currentSchedules.map(s => (
+                          <option key={s.id} value={String(s.id)}>{s.taskName} ({s.progressPercent}%)</option>
+                        ))}
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Box>
+                  <Box>
+                    <Flex align="center" gap={1} mb={1}>
+                      <Text fontSize="xs" fontWeight="bold" color="#334155">Link to Field Task</Text>
+                      <HelpTip label="Ties this BOQ item directly to a site execution task inside Milestones & Field Tasks." />
+                    </Flex>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field value={newBudget.linkedTaskId} onChange={(e) => setNewBudget({ ...newBudget, linkedTaskId: e.target.value })}>
+                        <option value="">-- Optional Field Task --</option>
+                        {currentTasks.map(t => (
+                          <option key={t.id} value={String(t.id)}>{t.title}</option>
+                        ))}
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Box>
+                </SimpleGrid>
+
                 <Box>
                   <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Specification Notes</Text>
                   <Input size="sm" placeholder="Notes for procurement or QS inspection..." value={newBudget.notes} onChange={(e) => setNewBudget({ ...newBudget, notes: e.target.value })} />
@@ -1926,7 +2613,7 @@ export const ProjectDetailPage: React.FC = () => {
         <Box position="fixed" inset="0" bg="rgba(15, 23, 42, 0.6)" zIndex="1000" display="flex" alignItems="center" justifyContent="center" p={{ base: 2, sm: 4 }}>
           <Box bg="white" borderRadius="16px" maxW="540px" w="100%" p={{ base: 4, sm: 6 }} boxShadow="2xl" maxH="90vh" overflowY="auto">
             <Heading size="md" color="#0f172a" mb={1}>Edit BOQ Line Item</Heading>
-            <Text fontSize="xs" color="#64748b" mb={4}>Update quantity, unit price rate, supplier, or approval status.</Text>
+            <Text fontSize="xs" color="#64748b" mb={4}>Update quantity, unit price rate, supplier, or Schedule & Task linkage.</Text>
 
             {boqFeedback && (
               <Box p={3} mb={3} borderRadius="8px" bg="#fef2f2" border="1px solid #fecaca" fontSize="xs" color="#b91c1c">
@@ -1992,6 +2679,37 @@ export const ProjectDetailPage: React.FC = () => {
                         <option value="approved">Approved</option>
                         <option value="pending">Pending</option>
                         <option value="actual">Actual (Committed)</option>
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Box>
+                </SimpleGrid>
+
+                <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Linked Schedule Phase</Text>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field
+                        value={budgetEditForm.scheduleTaskId ? String(budgetEditForm.scheduleTaskId) : ''}
+                        onChange={(e) => setBudgetEditForm({ ...budgetEditForm, scheduleTaskId: e.target.value ? Number(e.target.value) : undefined })}
+                      >
+                        <option value="">-- Unlinked --</option>
+                        {currentSchedules.map(s => (
+                          <option key={s.id} value={String(s.id)}>{s.taskName} ({s.progressPercent}%)</option>
+                        ))}
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Box>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Linked Field Task</Text>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field
+                        value={budgetEditForm.linkedTaskId ? String(budgetEditForm.linkedTaskId) : ''}
+                        onChange={(e) => setBudgetEditForm({ ...budgetEditForm, linkedTaskId: e.target.value ? Number(e.target.value) : undefined })}
+                      >
+                        <option value="">-- Unlinked --</option>
+                        {currentTasks.map(t => (
+                          <option key={t.id} value={String(t.id)}>{t.title}</option>
+                        ))}
                       </NativeSelect.Field>
                     </NativeSelect.Root>
                   </Box>
@@ -2271,27 +2989,89 @@ export const ProjectDetailPage: React.FC = () => {
         </Box>
       )}
 
-      {/* MODAL: ADD RFI */}
+      {/* MODAL: COMPOSE RFI EMAIL */}
       {showAddRFIModal && (
         <Box position="fixed" inset="0" bg="rgba(15, 23, 42, 0.6)" zIndex="1000" display="flex" alignItems="center" justifyContent="center" p={{ base: 2, sm: 4 }}>
-          <Box bg="white" borderRadius="16px" maxW="500px" w="100%" p={{ base: 4, sm: 6 }} boxShadow="2xl" maxH="90vh" overflowY="auto">
-            <Heading size="md" color="#0f172a" mb={1}>Submit Engineering RFI</Heading>
-            <Text fontSize="xs" color="#64748b" mb={4}>Request clarification or approval for structural/architectural detail.</Text>
+          <Box bg="white" borderRadius="16px" maxW="620px" w="100%" p={{ base: 4, sm: 6 }} boxShadow="2xl" maxH="90vh" overflowY="auto">
+            <Flex justify="space-between" align="center" mb={1}>
+              <Flex align="center" gap={2}>
+                <Mail size={18} color="#2563eb" />
+                <Heading size="md" color="#0f172a">Compose Engineering RFI Email</Heading>
+              </Flex>
+              <Box as="button" onClick={() => setShowAddRFIModal(false)} color="#94a3b8" cursor="pointer">
+                <X size={18} />
+              </Box>
+            </Flex>
+            <Text fontSize="xs" color="#64748b" mb={4}>Send a formal technical Request for Information to the consulting engineering team.</Text>
 
             <form onSubmit={handleCreateRFI}>
               <Stack gap={3}>
+                <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>To (Consultant / Engineer) *</Text>
+                    <Input size="sm" value={newRFI.assignedTo} onChange={(e) => setNewRFI({ ...newRFI, assignedTo: e.target.value })} required />
+                  </Box>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>To Email Address *</Text>
+                    <Input size="sm" type="email" value={newRFI.toEmail} onChange={(e) => setNewRFI({ ...newRFI, toEmail: e.target.value })} required />
+                  </Box>
+                </SimpleGrid>
+
                 <Box>
-                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>RFI Subject *</Text>
-                  <Input size="sm" placeholder="e.g. Beam B-12 reinforcement rebar spacing clash" value={newRFI.subject} onChange={(e) => setNewRFI({ ...newRFI, subject: e.target.value })} required />
-                </Box>
-                <Box>
-                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Assigned Consultant / Engineer</Text>
-                  <Input size="sm" value={newRFI.assignedTo} onChange={(e) => setNewRFI({ ...newRFI, assignedTo: e.target.value })} required />
+                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Cc (Comma-separated Emails)</Text>
+                  <Input size="sm" value={newRFI.ccEmails} onChange={(e) => setNewRFI({ ...newRFI, ccEmails: e.target.value })} placeholder="pmo@company.com, qs@company.com" />
                 </Box>
 
-                <Flex justify="flex-end" gap={2} mt={3}>
+                <SimpleGrid columns={{ base: 1, sm: 3 }} gap={3}>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Drawing / Spec Ref</Text>
+                    <Input size="sm" value={newRFI.drawingRef} onChange={(e) => setNewRFI({ ...newRFI, drawingRef: e.target.value })} placeholder="STR-DWG-014 Rev B" />
+                  </Box>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Priority</Text>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field value={newRFI.priority} onChange={(e) => setNewRFI({ ...newRFI, priority: e.target.value as any })}>
+                        <option value="Normal">Normal</option>
+                        <option value="Urgent">Urgent</option>
+                        <option value="Critical">Critical (Schedule Impact)</option>
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Box>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Response Due Date</Text>
+                    <Input size="sm" type="date" value={newRFI.dueDate} onChange={(e) => setNewRFI({ ...newRFI, dueDate: e.target.value })} />
+                  </Box>
+                </SimpleGrid>
+
+                <Box>
+                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Email Subject *</Text>
+                  <Input size="sm" placeholder="e.g. Clarification on Beam B-12 reinforcement rebar spacing" value={newRFI.subject} onChange={(e) => setNewRFI({ ...newRFI, subject: e.target.value })} required />
+                </Box>
+
+                <Box>
+                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Email Message Body *</Text>
+                  <textarea
+                    value={newRFI.body}
+                    onChange={(e) => setNewRFI({ ...newRFI, body: e.target.value })}
+                    rows={5}
+                    placeholder="Dear Consultant, kindly clarify the technical conflict observed on site..."
+                    required
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '12px',
+                      outline: 'none'
+                    }}
+                  />
+                </Box>
+
+                <Flex justify="flex-end" gap={2} mt={2}>
                   <Button size="sm" variant="outline" onClick={() => setShowAddRFIModal(false)}>Cancel</Button>
-                  <Button size="sm" bg="#2563eb" color="white" type="submit">Submit RFI</Button>
+                  <Button size="sm" bg="#2563eb" color="white" type="submit">
+                    <Send size={14} /> Send RFI Email
+                  </Button>
                 </Flex>
               </Stack>
             </form>
@@ -2545,6 +3325,55 @@ export const ProjectDetailPage: React.FC = () => {
           </Box>
         </Box>
       )}
+
+      {/* MODAL: ADD CHANGE ORDER / VARIATION */}
+      {showAddChangeOrderModal && (
+        <Box position="fixed" inset="0" bg="rgba(15, 23, 42, 0.6)" zIndex="1000" display="flex" alignItems="center" justifyContent="center" p={{ base: 2, sm: 4 }}>
+          <Box bg="white" borderRadius="16px" maxW="500px" w="100%" p={{ base: 4, sm: 6 }} boxShadow="2xl" maxH="90vh" overflowY="auto">
+            <Heading size="md" color="#0f172a" mb={1}>Propose Variation / Change Order</Heading>
+            <Text fontSize="xs" color="#64748b" mb={4}>Submit contract scope variation and cost valuation adjustment.</Text>
+            <form onSubmit={handleSaveChangeOrder}>
+              <Stack gap={3}>
+                <Box>
+                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Variation Title *</Text>
+                  <Input size="sm" value={changeOrderForm.title} onChange={(e) => setChangeOrderForm({ ...changeOrderForm, title: e.target.value })} required />
+                </Box>
+                <Box>
+                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Scope Description</Text>
+                  <Input size="sm" value={changeOrderForm.description} onChange={(e) => setChangeOrderForm({ ...changeOrderForm, description: e.target.value })} />
+                </Box>
+                <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Estimated Value ({currency})</Text>
+                    <Input size="sm" type="number" value={changeOrderForm.amount} onChange={(e) => setChangeOrderForm({ ...changeOrderForm, amount: Number(e.target.value) })} required />
+                  </Box>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Status</Text>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field value={changeOrderForm.status} onChange={(e) => setChangeOrderForm({ ...changeOrderForm, status: e.target.value as any })}>
+                        <option value="Proposed">Proposed</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Rejected">Rejected</option>
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Box>
+                </SimpleGrid>
+                <Flex justify="flex-end" gap={2} mt={3}>
+                  <Button size="sm" variant="outline" onClick={() => setShowAddChangeOrderModal(false)}>Cancel</Button>
+                  <Button size="sm" bg="#2563eb" color="white" type="submit">Submit Variation</Button>
+                </Flex>
+              </Stack>
+            </form>
+          </Box>
+        </Box>
+      )}
+
+      {/* STATIC QS CALCULATOR MODAL */}
+      <QSCalculatorModal
+        isOpen={showQSCalculator}
+        onClose={() => setShowQSCalculator(false)}
+        currency={currency}
+      />
     </Stack>
   );
 };

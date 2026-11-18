@@ -78,7 +78,7 @@ export const RequisitionVoucherModal: React.FC<RequisitionVoucherModalProps> = (
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {requisition.items.map((item, idx) => (
+              {(requisition.items || []).map((item, idx) => (
                 <Table.Row key={idx}>
                   <Table.Cell fontSize="xs">{idx + 1}</Table.Cell>
                   <Table.Cell fontSize="xs" fontFamily="mono">{item.itemCode || 'MAT-GEN'}</Table.Cell>

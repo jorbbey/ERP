@@ -17,6 +17,7 @@ import {
 import { useERP } from '../../../context/ERPContext';
 import { Project, ProjectMilestone, ProjectTask } from '../../../types';
 import { Plus, Edit, Trash2, CheckCircle2, Flag, CheckSquare, Clock } from 'lucide-react';
+import { HelpTip } from '../../../components/common/InfoTooltip';
 
 interface MilestonesTasksTabProps {
   project: Project;
@@ -32,12 +33,16 @@ export const MilestonesTasksTab: React.FC<MilestonesTasksTabProps> = ({ project 
     addProjectTask,
     updateProjectTask,
     deleteProjectTask,
+    projectBudgets,
+    activeCompany,
     employees,
     currentUserName
   } = useERP();
+  const currency = activeCompany?.currency || '₦';
 
   const currentMilestones = milestones.filter(m => m.projectId === project.id);
   const currentTasks = projectTasks.filter(t => t.projectId === project.id);
+  const currentBudgets = projectBudgets.filter(b => b.projectId === project.id);
 
   const completedMilestones = currentMilestones.filter(m => m.status === 'completed').length;
   const completedTasks = currentTasks.filter(t => t.status === 'completed').length;
@@ -401,19 +406,41 @@ export const MilestonesTasksTab: React.FC<MilestonesTasksTabProps> = ({ project 
               <Table.Header bg="#f8fafc">
                 <Table.Row>
                   <Table.ColumnHeader color="#475569">Task Title</Table.ColumnHeader>
+                  <Table.ColumnHeader color="#475569">
+                    <Flex align="center">Linked BOQ Cost <HelpTip text="BOQ budget lines assigned to this field task and its earned value based on task completion." /></Flex>
+                  </Table.ColumnHeader>
                   <Table.ColumnHeader color="#475569">Assigned Engineer</Table.ColumnHeader>
                   <Table.ColumnHeader color="#475569">Due Date</Table.ColumnHeader>
                   <Table.ColumnHeader color="#475569">Priority</Table.ColumnHeader>
-                  <Table.ColumnHeader color="#475569">Status</Table.ColumnHeader>
+                  <Table.ColumnHeader color="#475569">Status &amp; Progress</Table.ColumnHeader>
                   <Table.ColumnHeader color="#475569" textAlign="right">Actions</Table.ColumnHeader>
                 </Table.Row>
               </Table.Header>
               <Table.Body>
-                {currentTasks.map((t) => (
+                {currentTasks.map((t) => {
+                  const linkedBoqs = currentBudgets.filter(b => b.linkedTaskId === t.id);
+                  const linkedTotal = linkedBoqs.reduce((s, b) => s + b.totalCost, 0);
+                  const pct = t.progressPercent ?? (t.status === 'completed' ? 100 : t.status === 'in_progress' ? 50 : 0);
+                  const earnedValue = linkedTotal * (pct / 100);
+                  return (
                   <Table.Row key={t.id}>
                     <Table.Cell>
                       <Text fontSize="xs" fontWeight="bold" color="#0f172a">{t.title}</Text>
                       {t.description && <Text fontSize="10px" color="#64748b" mt={0.5}>{t.description}</Text>}
+                    </Table.Cell>
+                    <Table.Cell fontSize="xs">
+                      {linkedBoqs.length === 0 ? (
+                        <Text fontSize="10px" color="#94a3b8">No BOQ items linked</Text>
+                      ) : (
+                        <Box>
+                          <Badge size="xs" colorPalette="purple" variant="subtle">
+                            {linkedBoqs.length} BOQ Line(s) • {currency}{linkedTotal.toLocaleString()}
+                          </Badge>
+                          <Text fontSize="10px" color="#16a34a" fontWeight="semibold" mt={0.5}>
+                            EV: {currency}{Math.round(earnedValue).toLocaleString()} ({pct}%)
+                          </Text>
+                        </Box>
+                      )}
                     </Table.Cell>
                     <Table.Cell fontSize="xs" color="#334155">{t.assignedTo}</Table.Cell>
                     <Table.Cell fontSize="xs" color="#64748b">{t.dueDate}</Table.Cell>
@@ -437,7 +464,7 @@ export const MilestonesTasksTab: React.FC<MilestonesTasksTabProps> = ({ project 
                           t.status === 'in_progress' ? 'blue' : 'yellow'
                         }
                       >
-                        {t.status.replace('_', ' ')}
+                        {t.status.replace('_', ' ')} ({pct}%)
                       </Badge>
                     </Table.Cell>
                     <Table.Cell textAlign="right">
@@ -451,7 +478,8 @@ export const MilestonesTasksTab: React.FC<MilestonesTasksTabProps> = ({ project 
                       </Flex>
                     </Table.Cell>
                   </Table.Row>
-                ))}
+                  );
+                })}
               </Table.Body>
             </Table.Root>
           </Box>
@@ -806,14 +834,27 @@ export const MilestonesTasksTab: React.FC<MilestonesTasksTabProps> = ({ project 
                   </Box>
                 </SimpleGrid>
 
-                <Box>
-                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Description</Text>
-                  <Input
-                    size="sm"
-                    value={taskEditForm.description || ''}
-                    onChange={(e) => setTaskEditForm({ ...taskEditForm, description: e.target.value })}
-                  />
-                </Box>
+                <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Progress %</Text>
+                    <Input
+                      size="sm"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={taskEditForm.progressPercent ?? 0}
+                      onChange={(e) => setTaskEditForm({ ...taskEditForm, progressPercent: Number(e.target.value) })}
+                    />
+                  </Box>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Description</Text>
+                    <Input
+                      size="sm"
+                      value={taskEditForm.description || ''}
+                      onChange={(e) => setTaskEditForm({ ...taskEditForm, description: e.target.value })}
+                    />
+                  </Box>
+                </SimpleGrid>
 
                 <Flex justify="flex-end" gap={2} mt={2}>
                   <Button size="sm" variant="outline" onClick={() => setEditingTask(null)}>

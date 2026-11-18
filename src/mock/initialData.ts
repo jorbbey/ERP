@@ -20,6 +20,7 @@ import {
   ProjectDailyLog,
   ProjectSafetyIncident,
   ProjectRFI,
+  ResourceTransferRequisition,
   ProjectChangeOrder,
   ProjectDocument,
   ProjectActivity,
@@ -1650,7 +1651,11 @@ export const initialProjectBudgets: ProjectBudget[] = [
     totalCost: 18750,
     supplier: 'Dangote / Lafarge',
     notes: 'Total bags required for Pier 1 to 4 concrete pouring',
-    status: 'actual'
+    status: 'actual',
+    scheduleTaskId: 1,
+    scheduleTaskName: 'Site Clearing & Geo-Technical Piling',
+    linkedTaskId: 1,
+    linkedTaskTitle: 'Pier 4 Substructure Piling & Cap Reinforcement'
   },
   {
     id: 2,
@@ -1663,7 +1668,11 @@ export const initialProjectBudgets: ProjectBudget[] = [
     totalCost: 42750,
     supplier: 'Continental Steel Mills',
     notes: 'Substructure rebar cage fabrication',
-    status: 'approved'
+    status: 'approved',
+    scheduleTaskId: 2,
+    scheduleTaskName: 'Pier Cap Construction & Bearings Placement',
+    linkedTaskId: 1,
+    linkedTaskTitle: 'Pier 4 Substructure Piling & Cap Reinforcement'
   },
   {
     id: 3,
@@ -1676,7 +1685,11 @@ export const initialProjectBudgets: ProjectBudget[] = [
     totalCost: 117000,
     supplier: 'Metro Ready-Mix Concrete',
     notes: 'Bridge pier columns & abutment walls',
-    status: 'approved'
+    status: 'approved',
+    scheduleTaskId: 2,
+    scheduleTaskName: 'Pier Cap Construction & Bearings Placement',
+    linkedTaskId: 1,
+    linkedTaskTitle: 'Pier 4 Substructure Piling & Cap Reinforcement'
   },
   {
     id: 4,
@@ -1689,7 +1702,11 @@ export const initialProjectBudgets: ProjectBudget[] = [
     totalCost: 10200,
     supplier: 'Direct Site Workforce',
     notes: 'Floor slab and column shuttering',
-    status: 'approved'
+    status: 'approved',
+    scheduleTaskId: 2,
+    scheduleTaskName: 'Pier Cap Construction & Bearings Placement',
+    linkedTaskId: 2,
+    linkedTaskTitle: 'Formwork Shuttering for Bridge Approach Ramp'
   },
   {
     id: 5,
@@ -1702,7 +1719,9 @@ export const initialProjectBudgets: ProjectBudget[] = [
     totalCost: 34000,
     supplier: 'Heavy Crane Logistics Ltd',
     notes: 'Precast girder lifting and positioning',
-    status: 'approved'
+    status: 'approved',
+    scheduleTaskId: 3,
+    scheduleTaskName: 'Post-Tensioned Concrete Deck Beam Launching'
   },
   {
     id: 6,
@@ -1715,7 +1734,9 @@ export const initialProjectBudgets: ProjectBudget[] = [
     totalCost: 85000,
     supplier: 'VSL Post-Tensioning Systems',
     notes: 'Specialist bridge deck tensioning',
-    status: 'pending'
+    status: 'pending',
+    scheduleTaskId: 3,
+    scheduleTaskName: 'Post-Tensioned Concrete Deck Beam Launching'
   },
   {
     id: 7,
@@ -1728,7 +1749,9 @@ export const initialProjectBudgets: ProjectBudget[] = [
     totalCost: 9500,
     supplier: 'SafetyTech Solutions',
     notes: 'Fall arrest harnesses, perimeter barricades, PPE',
-    status: 'approved'
+    status: 'approved',
+    scheduleTaskId: 1,
+    scheduleTaskName: 'Site Clearing & Geo-Technical Piling'
   },
   {
     id: 8,
@@ -1741,7 +1764,9 @@ export const initialProjectBudgets: ProjectBudget[] = [
     totalCost: 88000,
     supplier: 'Apex Steel Mills',
     notes: 'Multi-storey frame structural members',
-    status: 'approved'
+    status: 'approved',
+    linkedTaskId: 3,
+    linkedTaskTitle: 'Acoustic Roof Insulation & Standing Seam Sheet Fixing'
   },
   {
     id: 9,
@@ -1905,21 +1930,195 @@ export const initialRFIs: ProjectRFI[] = [
   {
     id: 1,
     projectId: 1,
+    rfiNumber: 'RFI-PRJ01-001',
     subject: 'Structural Column Rebar Spacing Clarification - Grid C4',
     submittedBy: 'Chioma Okon',
-    assignedTo: 'Consulting Structural Engineer',
+    fromEmail: 'c.okon@apexconstruction.ng',
+    assignedTo: 'Engr. D. Kalu (Arup Consulting Structural)',
+    toEmail: 'd.kalu@arup-consulting.ng',
+    ccEmails: ['b.sanusi@apexconstruction.ng', 'j.adebayo@apexconstruction.ng'],
+    drawingRef: 'STR-DWG-C4-REV1 / Sec 4.2',
+    priority: 'Urgent',
+    dueDate: '2026-10-01',
+    body: 'Dear Consulting Engineer,\n\nDuring bar-bending preparation for Pier 3 Column Grid C4, our iron benders observed congestion between the 25mm main longitudinal bars and the starter dowel couplers at 100mm stirrup centers.\n\nPlease confirm whether 150mm link spacing is permissible outside the plastic hinge confinement zone so pouring can proceed as scheduled.',
     status: 'Resolved',
     date: '2026-09-28',
-    resolution: 'Consultant stamped revised detail drawing C4-REV2 on 2026-09-30 allowing 150mm tie intervals.'
+    resolution: 'Consultant stamped revised detail drawing C4-REV2 on 2026-09-30 allowing 150mm tie intervals outside the 900mm end-confinement zones.',
+    replies: [
+      {
+        id: 101,
+        fromName: 'Chioma Okon',
+        fromEmail: 'c.okon@apexconstruction.ng',
+        role: 'Senior Site Engineer',
+        message: 'Attached site measurement photos from Grid C4 pier cap cage. Concrete pump slot is booked for Friday morning.',
+        sentAt: '2026-09-28 10:15'
+      },
+      {
+        id: 102,
+        fromName: 'Engr. D. Kalu (Arup Consulting Structural)',
+        fromEmail: 'd.kalu@arup-consulting.ng',
+        role: 'Lead Structural Consultant',
+        message: 'Reviewed bar congestion report. 150mm closed link spacing is approved for the mid-height zone only. Maintain 100mm spacing within 900mm of cap soffit and footing interface. Revised drawing C4-REV2 uploaded.',
+        sentAt: '2026-09-30 09:40',
+        isResolution: true
+      }
+    ]
   },
   {
     id: 2,
     projectId: 2,
+    rfiNumber: 'RFI-PRJ02-002',
     subject: 'HVAC Duct Penetration Sleeves in Post-Tensioned Beams',
     submittedBy: 'Chioma Okon',
+    fromEmail: 'c.okon@apexconstruction.ng',
     assignedTo: 'Lead MEP Consultant',
+    toEmail: 'mep-lead@fosterpartners-ng.com',
+    ccEmails: ['b.sanusi@apexconstruction.ng'],
+    drawingRef: 'MEP-L4-012 & PT-BM-09',
+    priority: 'Critical',
+    dueDate: '2026-10-08',
+    body: 'Dear MEP & Structural Team,\n\nThe coordinated Level 4 HVAC supply duct layout indicates a 450x300mm penetration crossing the neutral axis of post-tensioned transfer beam PT-B04.\n\nKindly advise exact tendon parabolic profile coordinates or approve lowered bulkhead routing below beam soffit prior to Friday stressing.',
     status: 'Under Review',
-    date: '2026-10-01'
+    date: '2026-10-01',
+    replies: [
+      {
+        id: 201,
+        fromName: 'Lead MEP Consultant',
+        fromEmail: 'mep-lead@fosterpartners-ng.com',
+        role: 'MEP Design Director',
+        message: 'Acknowledged. Reviewing coordinated BIM clash model with post-tensioning specialist and reverting before end of week.',
+        sentAt: '2026-10-02 14:22'
+      }
+    ]
+  }
+];
+
+export const initialResourceTransfers: ResourceTransferRequisition[] = [
+  {
+    id: 1,
+    transferNo: 'TRF-2026-001',
+    resourceCategory: 'Staff',
+    resourceId: 8,
+    resourceName: 'Femi Oladipo',
+    resourceIdentifier: 'EMP-008 • General Field Works Foreman',
+    fromProjectId: 1,
+    fromProjectName: 'Bridge Extension & Dual Carriageway',
+    fromLocation: 'Lagos-Ibadan Expressway Km 32',
+    toProjectId: 2,
+    toProjectName: 'Skyline Commercial Center & Plaza Phase 1',
+    toLocation: 'Plot 4 Victoria Island, Lagos',
+    transferType: 'Temporary',
+    effectiveDate: '2026-10-10',
+    expectedReturnDate: '2026-11-15',
+    justification: 'Required to supervise high-volume podium formwork erection while Pier 4 awaits post-tensioning curing.',
+    priority: 'High',
+    requestedBy: 'Chioma Okon',
+    requestedDate: '2026-10-03',
+    status: 'Approved',
+    approvedBy: 'John Adebayo',
+    approvalDate: '2026-10-04',
+    approvalHistory: [
+      {
+        id: 1,
+        action: 'Created',
+        actorName: 'Chioma Okon',
+        actorRole: 'Site Engineer',
+        comments: 'Submitted temporary mobilization transfer for podium slab carpentry supervision.',
+        timestamp: '2026-10-03 09:30'
+      },
+      {
+        id: 2,
+        action: 'Approved',
+        actorName: 'John Adebayo',
+        actorRole: 'Managing Director',
+        comments: 'Approved for 5-week temporary deployment; coordinate site gate clearance.',
+        timestamp: '2026-10-04 11:15'
+      }
+    ]
+  },
+  {
+    id: 2,
+    transferNo: 'TRF-2026-002',
+    resourceCategory: 'Consultant',
+    resourceName: 'Engr. D. Kalu (Arup Consulting Structural)',
+    resourceIdentifier: 'External Structural Advisory Consultant',
+    consultantCompany: 'Arup Consulting Engineers Nigeria',
+    consultantSpecialty: 'Bridge & Post-Tensioned Structural Design',
+    fromProjectId: 1,
+    fromProjectName: 'Bridge Extension & Dual Carriageway',
+    fromLocation: 'Lagos-Ibadan Expressway Km 32',
+    toProjectId: 2,
+    toProjectName: 'Skyline Commercial Center & Plaza Phase 1',
+    toLocation: 'Plot 4 Victoria Island, Lagos',
+    transferType: 'Temporary',
+    effectiveDate: '2026-10-12',
+    expectedReturnDate: '2026-10-20',
+    justification: 'Joint structural sign-off needed on Level 4 transfer beam tendon collision resolution.',
+    priority: 'Urgent',
+    requestedBy: 'Babajide Sanusi',
+    requestedDate: '2026-10-04',
+    status: 'Pending Approval',
+    approvalHistory: [
+      {
+        id: 1,
+        action: 'Created',
+        actorName: 'Babajide Sanusi',
+        actorRole: 'Site Quantity Surveyor',
+        comments: 'Requested short-term consultant secondment from Bridge site to Skyline Plaza.',
+        timestamp: '2026-10-04 15:05'
+      }
+    ]
+  },
+  {
+    id: 3,
+    transferNo: 'TRF-2026-003',
+    resourceCategory: 'Property',
+    resourceId: 1,
+    resourceName: 'CAT 320D Hydraulic Excavator',
+    resourceIdentifier: 'EQP-001 • SN: CAT0320DJ9912',
+    propertyCondition: 'Good',
+    fromProjectId: 1,
+    fromProjectName: 'Bridge Extension & Dual Carriageway',
+    fromLocation: 'Lagos-Ibadan Expressway Km 32',
+    toProjectId: 2,
+    toProjectName: 'Skyline Commercial Center & Plaza Phase 1',
+    toLocation: 'Plot 4 Victoria Island, Lagos',
+    transferType: 'Permanent',
+    effectiveDate: '2026-10-15',
+    justification: 'Substructure excavation complete at Bridge Km 32; reallocating machine for perimeter drainage trenching at Victoria Island.',
+    priority: 'Normal',
+    requestedBy: 'Chioma Okon',
+    requestedDate: '2026-10-02',
+    status: 'In Transit',
+    approvedBy: 'John Adebayo',
+    approvalDate: '2026-10-03',
+    handoverNotes: 'Lowbed haulage dispatched with full hydraulic inspection checklist signed.',
+    approvalHistory: [
+      {
+        id: 1,
+        action: 'Created',
+        actorName: 'Chioma Okon',
+        actorRole: 'Site Engineer',
+        comments: 'Asset demobilization from Bridge Km 32 requested.',
+        timestamp: '2026-10-02 12:00'
+      },
+      {
+        id: 2,
+        action: 'Approved',
+        actorName: 'John Adebayo',
+        actorRole: 'Managing Director',
+        comments: 'Authorized permanent site reassignment.',
+        timestamp: '2026-10-03 10:00'
+      },
+      {
+        id: 3,
+        action: 'In Transit',
+        actorName: 'Ibrahim Musa',
+        actorRole: 'Procurement Officer',
+        comments: 'Loaded onto Flatbed Lowbed TRK-004 for VI delivery.',
+        timestamp: '2026-10-04 08:15'
+      }
+    ]
   }
 ];
 

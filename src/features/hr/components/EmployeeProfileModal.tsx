@@ -12,27 +12,21 @@ import {
   Stack
 } from '@chakra-ui/react';
 import { useERP } from '../../../context/ERPContext';
-import { Employee, Payslip, AttendanceRecord, LeaveRequest } from '../../../types';
+import { Employee, Payslip } from '../../../types';
 import {
   X,
-  Mail,
-  Phone,
   Briefcase,
-  Building,
   CreditCard,
   Calendar,
   Clock,
   FileText,
   DollarSign,
   ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
   Award,
-  Layers,
   Archive,
-  Download,
   Printer
 } from 'lucide-react';
+import { ERP_MODULES, normalizeRoleName, resolveEffectivePermissions } from '../../../services/rbacService';
 
 interface EmployeeProfileModalProps {
   isOpen: boolean;
@@ -58,8 +52,14 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     salaryAdvances,
     employeeLoans,
     employeeArchives,
+    currentUser,
+    users,
+    roles,
+    modulePermissions,
     loginAsEmployee
   } = useERP();
+
+  const isSuperAdmin = normalizeRoleName(currentUser?.role) === 'Super Admin';
 
   const [activeTab, setActiveTab] = useState<
     'overview' | 'attendance' | 'leaves' | 'payroll' | 'finance' | 'permissions' | 'history'
@@ -154,15 +154,17 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             </Flex>
 
             <Flex gap={2}>
-              <Button
-                size="sm"
-                bg="#1e293b"
-                color="white"
-                _hover={{ bg: '#334155' }}
-                onClick={() => loginAsEmployee(employee)}
-              >
-                <ShieldCheck size={14} /> Impersonate
-              </Button>
+              {isSuperAdmin && (
+                <Button
+                  size="sm"
+                  bg="#1e293b"
+                  color="white"
+                  _hover={{ bg: '#334155' }}
+                  onClick={() => loginAsEmployee(employee)}
+                >
+                  <ShieldCheck size={14} /> Impersonate
+                </Button>
+              )}
               {onEdit && (
                 <Button
                   size="sm"
@@ -668,45 +670,70 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           )}
 
           {/* TAB 6: ERP MODULE PERMISSIONS */}
-          {activeTab === 'permissions' && (
-            <Card.Root bg="white" p={5} borderRadius="14px" border="1px solid #e2e8f0" boxShadow="xs">
-              <Heading size="sm" color="#0f172a" mb={1}>
-                Explicit Staff Module Access (employee_module_access)
-              </Heading>
-              <Text fontSize="xs" color="#64748b" mb={4}>
-                Controls which ERP sub-modules this employee has authorization to access within company #{activeCompany.name}.
-              </Text>
+          {activeTab === 'permissions' && (() => {
+            const linkedUser = users.find(
+              u => u.employeeId === employee.id || (employee.loginEmail && u.email.toLowerCase() === employee.loginEmail.toLowerCase())
+            );
+            const effectiveIdentity = linkedUser || {
+              role: employee.loginRole || employee.role,
+              companyId: employee.companyId || activeCompany.id,
+              status: 'active' as const
+            };
+            const resolved = resolveEffectivePermissions(effectiveIdentity, roles, modulePermissions);
+            return (
+              <Card.Root bg="white" p={5} borderRadius="14px" border="1px solid #e2e8f0" boxShadow="xs">
+                <Heading size="sm" color="#0f172a" mb={1}>
+                  Resolved ERP Module &amp; Action Permissions
+                </Heading>
+                <Text fontSize="xs" color="#64748b" mb={4}>
+                  Effective RBAC permissions for <b>{employee.name}</b> ({normalizeRoleName(effectiveIdentity.role)}) within <b>{activeCompany.name}</b>. Adjust individual overrides in Settings → User &amp; Role Access Control.
+                </Text>
 
-              <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={3}>
-                {[
-                  { key: 'projects', label: 'Projects & Engineering', desc: 'Project budgets, delay notes, QA and tasks' },
-                  { key: 'requisitions', label: 'Requisitions & Dispatch', desc: 'Material requests, multi-level approvals, waybills' },
-                  { key: 'inventory', label: 'Inventory & Warehousing', desc: 'Store items, stock movements, adjustments' },
-                  { key: 'procurement', label: 'Procurement & Suppliers', desc: 'Purchase orders, GRN inspection, vendor management' },
-                  { key: 'hr', label: 'Human Resources & Directory', desc: 'Staff directory, onboarding, attendance, leave' },
-                  { key: 'payroll', label: 'Payroll & Compensation', desc: 'Monthly payroll runs, statutory deductions, payslips' },
-                  { key: 'rmc', label: 'Ready-Mix Concrete (RMC)', desc: 'Mix designs, batch tickets, slump quality' },
-                  { key: 'contracts', label: 'Contract Administration', desc: 'Contract administration, bonds, events log' },
-                  { key: 'accounting', label: 'General Accounting', desc: 'Chart of accounts, general ledger, journals' },
-                  { key: 'portals', label: 'Subcontractor / Client Portals', desc: 'External stakeholder portal management' }
-                ].map(mod => (
-                  <Box
-                    key={mod.key}
-                    p={3.5}
-                    borderRadius="10px"
-                    border="1px solid #e2e8f0"
-                    bg="#f8fafc"
-                  >
-                    <Flex justify="space-between" align="center">
-                      <Text fontWeight="bold" fontSize="xs" color="#0f172a">{mod.label}</Text>
-                      <Badge colorPalette="green" size="sm">Granted</Badge>
-                    </Flex>
-                    <Text fontSize="11px" color="#64748b" mt={1}>{mod.desc}</Text>
-                  </Box>
-                ))}
-              </SimpleGrid>
-            </Card.Root>
-          )}
+                <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={3}>
+                  {ERP_MODULES.map(mod => {
+                    const perm = resolved[mod.key];
+                    const granted = Boolean(perm && (perm.view || perm.manage));
+                    const actionFlags = [
+                      perm?.view ? 'View' : null,
+                      perm?.create ? 'Create' : null,
+                      perm?.edit ? 'Edit' : null,
+                      perm?.delete ? 'Delete' : null,
+                      perm?.approve ? 'Approve' : null,
+                      perm?.export ? 'Export' : null,
+                      perm?.manage ? 'Manage' : null
+                    ].filter(Boolean) as string[];
+                    return (
+                      <Box
+                        key={mod.key}
+                        p={3.5}
+                        borderRadius="10px"
+                        border="1px solid"
+                        borderColor={granted ? '#bbf7d0' : '#e2e8f0'}
+                        bg={granted ? '#f0fdf4' : '#f8fafc'}
+                      >
+                        <Flex justify="space-between" align="center">
+                          <Text fontWeight="bold" fontSize="xs" color="#0f172a">{mod.label}</Text>
+                          <Badge colorPalette={granted ? 'green' : 'gray'} size="sm">
+                            {granted ? 'Granted' : 'Restricted'}
+                          </Badge>
+                        </Flex>
+                        <Text fontSize="11px" color="#64748b" mt={1}>{mod.description}</Text>
+                        {granted && actionFlags.length > 0 && (
+                          <Flex gap={1} wrap="wrap" mt={2}>
+                            {actionFlags.map(flag => (
+                              <Badge key={flag} size="xs" colorPalette="blue" variant="subtle">
+                                {flag}
+                              </Badge>
+                            ))}
+                          </Flex>
+                        )}
+                      </Box>
+                    );
+                  })}
+                </SimpleGrid>
+              </Card.Root>
+            );
+          })()}
 
           {/* TAB 7: HISTORY & ARCHIVE */}
           {activeTab === 'history' && (

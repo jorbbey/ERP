@@ -38,6 +38,7 @@ import {
 
 interface RequisitionCreateModalProps {
   onClose: () => void;
+  defaultProjectId?: number;
 }
 
 interface EditableItemRow {
@@ -57,7 +58,7 @@ interface EditableItemRow {
   isSearchOpen: boolean;
 }
 
-export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ onClose }) => {
+export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ onClose, defaultProjectId }) => {
   const {
     createRequisition,
     projects,
@@ -71,7 +72,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
     updateMandatoryRequisitionOffices
   } = useERP();
 
-  const [projectId, setProjectId] = useState<number>(projects[0]?.id || 1);
+  const [projectId, setProjectId] = useState<number>(defaultProjectId || projects[0]?.id || 1);
   const [priority, setPriority] = useState<'Normal' | 'High' | 'Urgent'>('Normal');
   const [title, setTitle] = useState('');
   const [trade, setTrade] = useState('Reinforcement & Concrete Structures');

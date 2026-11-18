@@ -17,6 +17,7 @@ import {
 import { useERP } from '../../context/ERPContext';
 import { Payslip, PayrollCalculationItem } from '../../types';
 import { PayrollStructureTab } from './components/PayrollStructureTab';
+import { HelpTip } from '../../components/common/InfoTooltip';
 import {
   Wallet,
   Play,
@@ -560,8 +561,12 @@ EMP-004,2026-10,3800,450,850`
       <Card.Root bg="white" borderRadius="16px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
         <Flex direction={{ base: 'column', md: 'row' }} justify="space-between" align={{ md: 'center' }} gap={4}>
           <Box>
-            <Heading size="lg" color="#0f172a" fontWeight="bold">
-              Corporate Accounting & Monthly Payroll
+            <Heading size="lg" color="#0f172a" fontWeight="bold" display="flex" alignItems="center" gap={1.5}>
+              <span>Corporate Accounting & Monthly Payroll</span>
+              <HelpTip
+                title="Payroll & Statutory Engine"
+                text="Calculate monthly gross pay, PAYE income tax, pension contributions, and automatic salary loan/advance deductions for active staff."
+              />
             </Heading>
             <Text fontSize="sm" color="#64748b" mt={1}>
               Statutory tax withholdings (PAYE), pension contributions, loan deductions, CSV batch import, and electronic payslips.
@@ -569,14 +574,20 @@ EMP-004,2026-10,3800,450,850`
           </Box>
 
           <Flex gap={2} align="center" wrap="wrap">
-            <Button size="sm" variant="outline" onClick={handleDownloadTemplate}>
-              <Download size={14} /> CSV Template
-            </Button>
+            <Flex align="center" gap={0.5}>
+              <Button size="sm" variant="outline" onClick={handleDownloadTemplate}>
+                <Download size={14} /> CSV Template
+              </Button>
+              <HelpTip text="Download a sample CSV spreadsheet template for bulk monthly payroll overrides or bonus uploads." />
+            </Flex>
             {canRunPayroll && (
               <>
-                <Button size="sm" variant="outline" colorPalette="blue" onClick={() => setShowImportModal(true)}>
-                  <Upload size={14} /> Import CSV
-                </Button>
+                <Flex align="center" gap={0.5}>
+                  <Button size="sm" variant="outline" colorPalette="blue" onClick={() => setShowImportModal(true)}>
+                    <Upload size={14} /> Import CSV
+                  </Button>
+                  <HelpTip text="Upload a populated CSV file to batch-process attendance bonuses, overtime, or custom deductions." />
+                </Flex>
                 <Flex gap={1} align="center">
                   <NativeSelect.Root size="sm" maxW="150px">
                     <NativeSelect.Field
@@ -592,9 +603,11 @@ EMP-004,2026-10,3800,450,850`
                   <Button size="sm" variant="outline" onClick={() => setShowFormulaModal(true)}>
                     <Sliders size={14} /> Formula & Rates
                   </Button>
+                  <HelpTip text="Configure PAYE tax brackets, employee/employer pension percentages, and NHF deduction formulas." />
                   <Button size="sm" colorPalette="green" onClick={handleRunPayroll} fontWeight="bold">
                     <Play size={14} fill="currentColor" /> Run Payroll
                   </Button>
+                  <HelpTip text="Compute monthly payroll across active staff for the selected period and generate downloadable payslips." />
                 </Flex>
               </>
             )}
@@ -617,6 +630,7 @@ EMP-004,2026-10,3800,450,850`
             onClick={() => setActiveTab('payroll')}
           >
             Payroll Runs & Employee Payslips ({payrollRuns.length} Runs)
+            <HelpTip text="View processed monthly payroll batches, bank disbursement schedules, and individual PDF payslips." size={12} />
           </Box>
           <Box
             as="button"
@@ -630,6 +644,7 @@ EMP-004,2026-10,3800,450,850`
             onClick={() => setActiveTab('ledger')}
           >
             Chart of Accounts & General Ledger ({accountsLedger.length})
+            <HelpTip text="Double-entry corporate ledger accounts linked to salary disbursements, tax payables, and project expenses." size={12} />
           </Box>
           <Box
             as="button"
@@ -643,6 +658,7 @@ EMP-004,2026-10,3800,450,850`
             onClick={() => setActiveTab('structure')}
           >
             Statutory Structure & Allowances
+            <HelpTip text="Define housing, transport, hazard allowances, and statutory payroll deduction rules." size={12} />
           </Box>
         </Flex>
       </Box>

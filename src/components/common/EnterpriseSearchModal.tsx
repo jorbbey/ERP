@@ -25,7 +25,7 @@ interface Props {
 
 export const EnterpriseSearchModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
-  const { projects, inventory, requisitions, purchaseOrders, employees } = useERP();
+  const { projects, inventory, requisitions, purchaseOrders, employees, canAccessModule } = useERP();
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -55,49 +55,49 @@ export const EnterpriseSearchModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
   const q = query.trim().toLowerCase();
 
-  // Search results
-  const matchedProjects = q ? projects.filter(p => 
+  // Search results filtered by module access
+  const matchedProjects = q && canAccessModule('projects') ? projects.filter(p => 
     (p.name || '').toLowerCase().includes(q) || 
     (p.projectNumber || '').toLowerCase().includes(q) || 
     (p.clientName || '').toLowerCase().includes(q) ||
     (p.siteLocation || '').toLowerCase().includes(q)
   ).slice(0, 4) : [];
 
-  const matchedInventory = q ? inventory.filter(i => 
+  const matchedInventory = q && canAccessModule('inventory') ? inventory.filter(i => 
     (i.name || '').toLowerCase().includes(q) || 
     (i.itemCode || '').toLowerCase().includes(q) ||
     (i.categoryName || '').toLowerCase().includes(q)
   ).slice(0, 4) : [];
 
-  const matchedRequisitions = q ? requisitions.filter(r => 
+  const matchedRequisitions = q && canAccessModule('requisitions') ? requisitions.filter(r => 
     (r.requisitionNo || '').toLowerCase().includes(q) || 
     (r.requestedBy || '').toLowerCase().includes(q) ||
     (r.title && r.title.toLowerCase().includes(q))
   ).slice(0, 3) : [];
 
-  const matchedPOs = q ? purchaseOrders.filter(po => 
+  const matchedPOs = q && canAccessModule('procurement') ? purchaseOrders.filter(po => 
     (po.poNumber || '').toLowerCase().includes(q) || 
     (po.supplierName || '').toLowerCase().includes(q)
   ).slice(0, 3) : [];
 
-  const matchedEmployees = q ? employees.filter(e => 
+  const matchedEmployees = q && (canAccessModule('hr') || canAccessModule('employees')) ? employees.filter(e => 
     (e.name || '').toLowerCase().includes(q) || 
     (e.code || '').toLowerCase().includes(q) ||
     (e.department || '').toLowerCase().includes(q)
   ).slice(0, 3) : [];
 
-  // Quick module jumps when no query
+  // Quick module jumps filtered by RBAC permissions
   const quickModules = [
-    { label: 'Civil Projects & Sites', path: '/projects', icon: HardHat, cat: 'Projects' },
-    { label: 'Stores & Material Inventory', path: '/inventory', icon: Boxes, cat: 'Supply' },
-    { label: 'Requisition', path: '/requisitions', icon: ClipboardList, cat: 'Supply' },
-    { label: 'Procurement & Purchase Orders', path: '/procurement', icon: ShoppingCart, cat: 'Supply' },
-    { label: 'Ready-Mix Concrete Batching', path: '/rmc', icon: Truck, cat: 'Plant' },
-    { label: 'Workforce & Biometrics', path: '/hr', icon: Users, cat: 'HR' },
-    { label: 'Payroll & Remuneration', path: '/payroll', icon: Wallet, cat: 'Finance' },
-    { label: 'General Ledger & Trial Balance', path: '/accounting', icon: Scale, cat: 'Finance' },
-    { label: 'FIDIC Contract Administration', path: '/contract-admin', icon: FileText, cat: 'Legal' }
-  ];
+    { label: 'Civil Projects & Sites', path: '/projects', moduleKey: 'projects', icon: HardHat, cat: 'Projects' },
+    { label: 'Stores & Material Inventory', path: '/inventory', moduleKey: 'inventory', icon: Boxes, cat: 'Supply' },
+    { label: 'Requisition', path: '/requisitions', moduleKey: 'requisitions', icon: ClipboardList, cat: 'Supply' },
+    { label: 'Procurement & Purchase Orders', path: '/procurement', moduleKey: 'procurement', icon: ShoppingCart, cat: 'Supply' },
+    { label: 'Ready-Mix Concrete Batching', path: '/rmc', moduleKey: 'rmc', icon: Truck, cat: 'Plant' },
+    { label: 'Workforce & Biometrics', path: '/hr', moduleKey: 'hr', icon: Users, cat: 'HR' },
+    { label: 'Payroll & Remuneration', path: '/payroll', moduleKey: 'payroll', icon: Wallet, cat: 'Finance' },
+    { label: 'General Ledger & Trial Balance', path: '/accounting', moduleKey: 'accounting', icon: Scale, cat: 'Finance' },
+    { label: 'FIDIC Contract Administration', path: '/contract-admin', moduleKey: 'contracts', icon: FileText, cat: 'Legal' }
+  ].filter(m => canAccessModule(m.moduleKey));
 
   const handleSelect = (path: string) => {
     navigate(path);

@@ -10,6 +10,8 @@ import {
   ProjectDailyLog,
   ProjectSafetyIncident,
   ProjectRFI,
+  ProjectRFIReply,
+  ResourceTransferRequisition,
   ProjectChangeOrder,
   ProjectDocument,
   ProjectActivity,
@@ -55,6 +57,12 @@ import {
   EmployeeArchiveRecord,
   EmployeeCustomField,
   UserRole,
+  User,
+  RoleDefinition,
+  ModuleAccessPermission,
+  ModuleKey,
+  PermissionAction,
+  ModuleActionPermissions,
   Equipment,
   Vehicle,
   MaintenanceRecord,
@@ -67,7 +75,7 @@ import {
   PayrollCalculationStructure,
   PayrollCalculationItem
 } from '../types';
-import { erpStorage } from '../services/erpStorage';
+import { erpStorage, registerStorageSyncHook } from '../services/erpStorage';
 import { inventoryService } from '../services/inventoryService';
 import { warehouseService } from '../services/warehouseService';
 import { stockMovementService } from '../services/stockMovementService';
@@ -84,12 +92,22 @@ import { leaveService } from '../services/leaveService';
 import { recruitmentService } from '../services/recruitmentService';
 import { payrollService } from '../services/payrollService';
 import { supabaseService } from '../services/supabaseService';
-import { getSupabaseConfig } from '../services/supabaseClient';
 import { supabaseAuth } from '../services/supabaseAuth';
 import { authAuditService } from '../services/authAuditService';
 import { supplierInvoiceService } from '../services/supplierInvoiceService';
 import { companyService, CompanyRegistrationData, ProvisionAccountData } from '../services/companyService';
 import { sessionManager } from '../services/sessionManager';
+import {
+  DEFAULT_ROLE_DEFINITIONS,
+  normalizeRoleName,
+  isUserAccountActive,
+  resolveEffectivePermissions,
+  hasModuleAccess,
+  canPerformAction,
+  canAssignRole,
+  canManageUserRecord,
+  filterRecordsByCompany
+} from '../services/rbacService';
 
 interface ERPContextType {
   // Multi-Company
@@ -98,7 +116,15 @@ interface ERPContextType {
   setActiveCompanyId: (id: number) => void;
   updateCompany: (id: number, data: Partial<Company>) => void;
 
-  // Auth & Roles
+  // Auth, Users & RBAC Roles
+  users: User[];
+  roles: RoleDefinition[];
+  modulePermissions: ModuleAccessPermission[];
+  currentUser: User | null;
+  effectivePermissions: Record<string, ModuleActionPermissions>;
+  isPasswordRecoveryMode: boolean;
+  canAccessModule: (moduleKey: ModuleKey | string) => boolean;
+  canPerform: (moduleKey: ModuleKey | string, action: PermissionAction) => boolean;
   activeRole: UserRole;
   setActiveRole: (role: UserRole) => void;
   currentUserName: string;
@@ -113,6 +139,29 @@ interface ERPContextType {
   signInWithSupabase: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signUpWithSupabase: (email: string, password: string, fullName?: string) => Promise<{ success: boolean; error?: string; session?: any }>;
   signOutWithSupabase: (reason?: string) => Promise<void>;
+  sendPasswordResetEmail: (email: string) => Promise<{ success: boolean; error?: string }>;
+  completePasswordReset: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  createOrLinkUserAccount: (params: {
+    employeeId?: number;
+    companyId: number;
+    name: string;
+    email: string;
+    role: UserRole;
+    password?: string;
+    status?: User['status'];
+  }) => Promise<{ success: boolean; user?: User; employee?: Employee; error?: string }>;
+  updateUserRoleAndStatus: (
+    userId: number,
+    updates: { role?: UserRole; status?: User['status']; employeeId?: number | null }
+  ) => { success: boolean; error?: string };
+  saveUserModulePermissions: (
+    userId: number,
+    entries: Array<{ moduleKey: ModuleKey; hasAccess: boolean; actions: ModuleActionPermissions }>
+  ) => { success: boolean; error?: string };
+  updateRoleDefinition: (
+    roleId: number,
+    updates: { permissions?: Record<string, ModuleActionPermissions>; moduleKeys?: string[]; description?: string }
+  ) => { success: boolean; error?: string };
 
   // Projects
   projects: Project[];
@@ -140,7 +189,11 @@ interface ERPContextType {
   addDailyLog: (l: Omit<ProjectDailyLog, 'id'>) => void;
   addSafetyIncident: (s: Omit<ProjectSafetyIncident, 'id'>) => void;
   addRFI: (r: Omit<ProjectRFI, 'id'>) => void;
+  replyToRFI: (id: number, message: string, markResolved?: boolean) => void;
   resolveRFI: (id: number, resolution: string) => void;
+  resourceTransfers: ResourceTransferRequisition[];
+  createResourceTransfer: (t: Omit<ResourceTransferRequisition, 'id' | 'transferNo' | 'status' | 'requestedDate' | 'requestedBy' | 'approvalHistory'>) => ResourceTransferRequisition;
+  updateResourceTransferStatus: (id: number, status: ResourceTransferRequisition['status'], comments?: string) => void;
   addChangeOrder: (c: Omit<ProjectChangeOrder, 'id'>) => void;
   addDocument: (d: Omit<ProjectDocument, 'id'>) => void;
   updateDocument: (id: number, data: Partial<ProjectDocument>) => void;
@@ -436,11 +489,21 @@ interface ERPContextType {
   authLogs: AuthSessionLog[];
   recordAuthEvent: (event: Parameters<typeof authAuditService.recordAuthEvent>[0]) => AuthSessionLog;
 
-  // Company Onboarding & Workspace Registration
-  registerCompanyWorkspace: (data: CompanyRegistrationData) => { success: boolean; company?: Company; error?: string };
+  // Company Onboarding & Workspace Registration (Async DB-backed)
+  registerCompanyWorkspace: (data: CompanyRegistrationData) => Promise<{
+    success: boolean;
+    company?: Company;
+    emailConfirmationRequired?: boolean;
+    error?: string;
+  }>;
 
   // Employee Login Account Provisioning (Admin-controlled)
-  provisionEmployeeAccount: (data: ProvisionAccountData) => { success: boolean; employee?: Employee; error?: string };
+  provisionEmployeeAccount: (data: ProvisionAccountData) => Promise<{
+    success: boolean;
+    employee?: Employee;
+    user?: User;
+    error?: string;
+  }>;
   updateEmployeeLoginStatus: (employeeId: number, status: 'Active' | 'Suspended' | 'Deactivated') => boolean;
   revokeEmployeeLoginAccess: (employeeId: number) => boolean;
 
@@ -454,14 +517,36 @@ interface ERPContextType {
 const ERPContext = createContext<ERPContextType | undefined>(undefined);
 
 export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Multi-Company
+  // Multi-Company & Auth/RBAC Identity
   const [companies, setCompanies] = useState<Company[]>(() => erpStorage.getCompanies());
   const [activeCompanyId, setActiveCompanyIdState] = useState<number>(() => erpStorage.getActiveCompanyId());
+  const [users, setUsers] = useState<User[]>(() => erpStorage.getUsers());
+  const [roles, setRoles] = useState<RoleDefinition[]>(() => {
+    const stored = erpStorage.getRoles();
+    return stored && stored.length > 0 ? stored : DEFAULT_ROLE_DEFINITIONS;
+  });
+  const [modulePermissions, setModulePermissions] = useState<ModuleAccessPermission[]>(() => erpStorage.getModulePermissions());
+  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+    const sess = sessionManager.getActiveSession();
+    if (!sess) return null;
+    const allUsers = erpStorage.getUsers();
+    const matched = allUsers.find(
+      u => (sess.userId && u.id === sess.userId) || (sess.user?.email && u.email.toLowerCase() === sess.user.email.toLowerCase())
+    );
+    return matched || null;
+  });
 
-  // Role & Impersonation
-  const [activeRole, setActiveRoleState] = useState<UserRole>('Managing Director');
-  const [currentUserName, setCurrentUserName] = useState<string>('John Adebayo');
+  // Role & Impersonation (defaults least-privileged until verified DB session loads)
+  const [activeRole, setActiveRoleState] = useState<UserRole>(() => {
+    const sess = sessionManager.getActiveSession();
+    return sess?.userRole ? normalizeRoleName(sess.userRole) : 'Staff';
+  });
+  const [currentUserName, setCurrentUserName] = useState<string>(() => {
+    const sess = sessionManager.getActiveSession();
+    return sess?.userName || '';
+  });
   const [isImpersonating, setIsImpersonating] = useState<boolean>(false);
+  const [isPasswordRecoveryMode, setIsPasswordRecoveryMode] = useState<boolean>(false);
 
   // Entities
   const [employees, setEmployees] = useState<Employee[]>(() => erpStorage.getEmployees());
@@ -479,6 +564,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [dailyLogs, setDailyLogs] = useState<ProjectDailyLog[]>(() => erpStorage.getDailyLogs());
   const [safetyIncidents, setSafetyIncidents] = useState<ProjectSafetyIncident[]>(() => erpStorage.getSafetyIncidents());
   const [rfis, setRfis] = useState<ProjectRFI[]>(() => erpStorage.getRFIs());
+  const [resourceTransfers, setResourceTransfers] = useState<ResourceTransferRequisition[]>(() => erpStorage.getResourceTransfers());
   const [changeOrders, setChangeOrders] = useState<ProjectChangeOrder[]>(() => erpStorage.getChangeOrders());
   const [documents, setDocuments] = useState<ProjectDocument[]>(() => erpStorage.getDocuments());
   const [projectActivities, setProjectActivities] = useState<ProjectActivity[]>(() => erpStorage.getProjectActivities());
@@ -564,126 +650,410 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     isActive: true,
     createdAt: '2024-01-15'
   };
-  const activeCompany = (companies && companies.length > 0 ? (companies.find(c => c.id === activeCompanyId) || companies[0]) : fallbackCompany) || fallbackCompany;
-
-  const setActiveCompanyId = (id: number) => {
-    setActiveCompanyIdState(id);
-    erpStorage.saveActiveCompanyId(id);
-  };
-
-  const updateCompany = (id: number, data: Partial<Company>) => {
-    const updated = companies.map(c => c.id === id ? { ...c, ...data } : c);
-    setCompanies(updated);
-    erpStorage.saveCompanies(updated);
-  };
-
-  const setActiveRole = (role: UserRole) => {
-    setActiveRoleState(role);
-    const matched = employees.find(e => e.role === role);
-    if (matched) {
-      setCurrentUserName(matched.name);
-    } else {
-      setCurrentUserName(role === 'Super Admin' ? 'System Administrator' : 'Portal User');
-    }
-  };
-
-  const loginAsEmployee = (emp: Employee) => {
-    setIsImpersonating(true);
-    setActiveRoleState(emp.role);
-    setCurrentUserName(emp.name);
-  };
-
-  const stopImpersonation = () => {
-    setIsImpersonating(false);
-    setActiveRoleState('Managing Director');
-    setCurrentUserName('John Adebayo');
-  };
 
   // Supabase Auth State
   const [supabaseUser, setSupabaseUser] = useState<any>(null);
   const [supabaseSession, setSupabaseSession] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
 
+  const realUserRole: UserRole = currentUser
+    ? normalizeRoleName(currentUser.role)
+    : supabaseUser
+    ? normalizeRoleName(activeRole)
+    : 'Staff';
+  const isRealSuperAdmin = Boolean(supabaseSession && currentUser && realUserRole === 'Super Admin');
+
+  const scopedCompanies = React.useMemo(() => {
+    if (isRealSuperAdmin) return companies;
+    if (currentUser?.companyId) {
+      return companies.filter(c => Number(c.id) === Number(currentUser.companyId));
+    }
+    return companies;
+  }, [companies, currentUser?.companyId, isRealSuperAdmin]);
+
+  const activeCompany =
+    (scopedCompanies && scopedCompanies.length > 0
+      ? scopedCompanies.find(c => Number(c.id) === Number(activeCompanyId)) || scopedCompanies[0]
+      : fallbackCompany) || fallbackCompany;
+
+  const effectivePermissions = React.useMemo(() => {
+    if (!supabaseSession || !currentUser) return {};
+    const linkedEmp = currentUser.employeeId ? employees.find(e => e.id === currentUser.employeeId) : undefined;
+    const comp = companies.find(c => Number(c.id) === Number(currentUser.companyId));
+    if (!isUserAccountActive(currentUser, linkedEmp, comp)) {
+      return {};
+    }
+    const targetIdentity = isImpersonating && isRealSuperAdmin
+      ? { role: activeRole, id: undefined }
+      : { id: currentUser.id, role: currentUser.role };
+    return resolveEffectivePermissions(targetIdentity, roles, modulePermissions);
+  }, [supabaseSession, currentUser, employees, companies, isImpersonating, isRealSuperAdmin, activeRole, roles, modulePermissions]);
+
+  const canAccessModule = React.useCallback(
+    (moduleKey: ModuleKey | string): boolean => {
+      if (!supabaseSession || !currentUser) return false;
+      const linkedEmp = currentUser.employeeId ? employees.find(e => e.id === currentUser.employeeId) : undefined;
+      const comp = companies.find(c => Number(c.id) === Number(currentUser.companyId));
+      if (!isUserAccountActive(currentUser, linkedEmp, comp)) return false;
+      return hasModuleAccess(activeRole, effectivePermissions, moduleKey);
+    },
+    [supabaseSession, currentUser, employees, companies, activeRole, effectivePermissions]
+  );
+
+  const canPerform = React.useCallback(
+    (moduleKey: ModuleKey | string, action: PermissionAction): boolean => {
+      if (!supabaseSession || !currentUser) return false;
+      const linkedEmp = currentUser.employeeId ? employees.find(e => e.id === currentUser.employeeId) : undefined;
+      const comp = companies.find(c => Number(c.id) === Number(currentUser.companyId));
+      if (!isUserAccountActive(currentUser, linkedEmp, comp)) return false;
+      return canPerformAction(activeRole, effectivePermissions, moduleKey, action);
+    },
+    [supabaseSession, currentUser, employees, companies, activeRole, effectivePermissions]
+  );
+
+  // Sync verified auth context to Supabase transport layer
+  useEffect(() => {
+    const hasRealSession = Boolean(
+      supabaseSession &&
+      supabaseSession.access_token &&
+      !sessionManager.isMockToken(supabaseSession.access_token) &&
+      currentUser
+    );
+    supabaseService.setAuthContext({
+      userId: currentUser?.id,
+      companyId: isRealSuperAdmin ? activeCompanyId : currentUser?.companyId || activeCompanyId,
+      role: activeRole,
+      permissions: effectivePermissions,
+      hasRealSession
+    });
+  }, [supabaseSession, currentUser, isRealSuperAdmin, activeCompanyId, activeRole, effectivePermissions]);
+
+  const setActiveCompanyId = (id: number) => {
+    if (!isRealSuperAdmin) {
+      addSystemLog({
+        module: 'Access Control',
+        action: 'Blocked Company Switch',
+        description: `User ${currentUserName || currentUser?.email} attempted unauthorized company workspace switch.`,
+        severity: 'security',
+        user: currentUserName
+      });
+      return;
+    }
+    setActiveCompanyIdState(id);
+    erpStorage.saveActiveCompanyId(id);
+  };
+
+  const updateCompany = (id: number, data: Partial<Company>) => {
+    if (!isRealSuperAdmin && (Number(id) !== Number(currentUser?.companyId) || !canPerform('settings', 'edit'))) {
+      return;
+    }
+    const updated = companies.map(c => c.id === id ? { ...c, ...data } : c);
+    setCompanies(updated);
+    erpStorage.saveCompanies(updated);
+  };
+
+  const setActiveRole = (role: UserRole) => {
+    if (!isRealSuperAdmin) {
+      addSystemLog({
+        module: 'Access Control',
+        action: 'Blocked Role Escalation',
+        description: `Non-Super Admin user ${currentUserName} attempted to switch role to ${role}.`,
+        severity: 'security',
+        user: currentUserName
+      });
+      return;
+    }
+    const normalized = normalizeRoleName(role);
+    setActiveRoleState(normalized);
+    if (currentUser && normalized === normalizeRoleName(currentUser.role)) {
+      setIsImpersonating(false);
+      setCurrentUserName(currentUser.name);
+      return;
+    }
+    setIsImpersonating(true);
+    const matched = employees.find(e => normalizeRoleName(e.role) === normalized && Number(e.companyId || activeCompanyId) === Number(activeCompanyId));
+    setCurrentUserName(matched ? matched.name : `${normalized} (Preview)`);
+  };
+
+  const loginAsEmployee = (emp: Employee) => {
+    if (!isRealSuperAdmin) {
+      addSystemLog({
+        module: 'Access Control',
+        action: 'Blocked Impersonation',
+        description: `Unauthorized impersonation attempt by ${currentUserName} targeting ${emp.name}.`,
+        severity: 'security',
+        user: currentUserName
+      });
+      return;
+    }
+    setIsImpersonating(true);
+    setActiveRoleState(normalizeRoleName(emp.loginRole || emp.role));
+    setCurrentUserName(emp.name);
+    if (emp.companyId) {
+      setActiveCompanyIdState(emp.companyId);
+      erpStorage.saveActiveCompanyId(emp.companyId);
+    }
+  };
+
+  const stopImpersonation = () => {
+    setIsImpersonating(false);
+    if (currentUser) {
+      setActiveRoleState(normalizeRoleName(currentUser.role));
+      setCurrentUserName(currentUser.name);
+      if (currentUser.companyId) {
+        setActiveCompanyIdState(currentUser.companyId);
+        erpStorage.saveActiveCompanyId(currentUser.companyId);
+      }
+    }
+  };
+
+  const resolveAndBindIdentity = async (authUser: any, session: any): Promise<{
+    ok: boolean;
+    user?: User;
+    employee?: Employee;
+    company?: Company;
+    error?: string;
+  }> => {
+    const email = (authUser?.email || '').trim().toLowerCase();
+    const authUid = authUser?.id;
+
+    // 1. Try canonical DB RPC sync_current_auth_user()
+    const syncRes = await supabaseService.syncCurrentAuthUser();
+
+    if (syncRes.needsCompanyOnboarding && authUser?.user_metadata?.pending_company_registration) {
+      const pending = authUser.user_metadata.pending_company_registration;
+      const rpcCreate = await supabaseService.registerCompanyWorkspaceRpc({
+        companyName: pending.companyName,
+        companyEmail: pending.companyEmail || email,
+        industry: pending.industry,
+        contactPerson: pending.contactPerson,
+        contactPhone: pending.contactPhone || pending.phone || '',
+        address: pending.address || pending.businessAddress || '',
+        currency: pending.currency || '₦'
+      });
+      if (rpcCreate.success && rpcCreate.user) {
+        const syncedCompany = rpcCreate.company;
+        const syncedEmp = rpcCreate.employee;
+        const syncedUser: User = {
+          ...rpcCreate.user,
+          role: normalizeRoleName(rpcCreate.user.role)
+        };
+        if (syncedCompany) {
+          setCompanies(prev => {
+            const exists = prev.some(c => c.id === syncedCompany.id);
+            const next = exists ? prev.map(c => c.id === syncedCompany.id ? syncedCompany : c) : [syncedCompany, ...prev];
+            erpStorage.saveCompanies(next);
+            return next;
+          });
+        }
+        if (syncedEmp) {
+          setEmployees(prev => {
+            const exists = prev.some(e => e.id === syncedEmp.id);
+            const next = exists ? prev.map(e => e.id === syncedEmp.id ? syncedEmp : e) : [syncedEmp, ...prev];
+            erpStorage.saveEmployees(next);
+            return next;
+          });
+        }
+        setUsers(prev => {
+          const exists = prev.some(u => u.id === syncedUser.id);
+          const next = exists ? prev.map(u => u.id === syncedUser.id ? syncedUser : u) : [syncedUser, ...prev];
+          erpStorage.saveUsers(next);
+          return next;
+        });
+        return { ok: true, user: syncedUser, employee: syncedEmp, company: syncedCompany };
+      }
+    }
+
+    if (!syncRes.rpcMissing) {
+      if (!syncRes.active || !syncRes.user) {
+        return {
+          ok: false,
+          error: syncRes.reason || 'Your ERP user profile is not active or has not been provisioned by your company administrator.'
+        };
+      }
+      const dbUser: User = {
+        ...syncRes.user,
+        role: normalizeRoleName(syncRes.user.role)
+      };
+      if (syncRes.permissions && syncRes.permissions.length > 0) {
+        const mappedPerms: ModuleAccessPermission[] = syncRes.permissions.map((p: any) => ({
+          id: p.id,
+          userId: p.userId ?? dbUser.id,
+          companyId: p.companyId ?? dbUser.companyId,
+          moduleKey: p.moduleKey,
+          hasAccess: Boolean(p.hasAccess),
+          canView: p.canView,
+          canCreate: p.canCreate,
+          canEdit: p.canEdit,
+          canDelete: p.canDelete,
+          canApprove: p.canApprove,
+          canExport: p.canExport,
+          canManage: p.canManage,
+        }));
+        setModulePermissions(prev => {
+          const others = prev.filter(m => m.userId !== dbUser.id);
+          const next = [...others, ...mappedPerms];
+          erpStorage.saveModulePermissions(next);
+          return next;
+        });
+      }
+      if (syncRes.company) {
+        const c = syncRes.company;
+        setCompanies(prev => {
+          const exists = prev.some(item => item.id === c.id);
+          const next = exists ? prev.map(item => item.id === c.id ? c : item) : [c, ...prev];
+          erpStorage.saveCompanies(next);
+          return next;
+        });
+      }
+      if (syncRes.employee) {
+        const emp = syncRes.employee;
+        setEmployees(prev => {
+          const exists = prev.some(item => item.id === emp.id);
+          const next = exists ? prev.map(item => item.id === emp.id ? emp : item) : [emp, ...prev];
+          erpStorage.saveEmployees(next);
+          return next;
+        });
+      }
+      setUsers(prev => {
+        const exists = prev.some(u => u.id === dbUser.id);
+        const next = exists ? prev.map(u => u.id === dbUser.id ? dbUser : u) : [dbUser, ...prev];
+        erpStorage.saveUsers(next);
+        return next;
+      });
+      return { ok: true, user: dbUser, employee: syncRes.employee, company: syncRes.company };
+    }
+
+    // 2. Graceful pre-migration fallback ONLY AFTER cryptographic Supabase Auth succeeded:
+    const [dbUsers, dbCompanies, dbEmployees] = await Promise.all([
+      supabaseService.fetchTable<User>('users'),
+      supabaseService.fetchTable<Company>('companies'),
+      supabaseService.fetchTable<Employee>('employees')
+    ]);
+    const candidateUsers = dbUsers && dbUsers.length > 0 ? dbUsers : erpStorage.getUsers();
+    const candidateCompanies = dbCompanies && dbCompanies.length > 0 ? dbCompanies : erpStorage.getCompanies();
+    const candidateEmployees = dbEmployees && dbEmployees.length > 0 ? dbEmployees : erpStorage.getEmployees();
+
+    const matchedUser = candidateUsers.find(
+      u => (authUid && u.authUserId === authUid) || (u.email || '').toLowerCase() === email
+    );
+
+    if (!matchedUser) {
+      return {
+        ok: false,
+        error: 'No ERP user account is linked to this login. Contact your company administrator to provision your ERP user account and run the RBAC database migration.'
+      };
+    }
+
+    const normalizedUser: User = { ...matchedUser, role: normalizeRoleName(matchedUser.role), authUserId: matchedUser.authUserId || authUid };
+    const matchedEmp = normalizedUser.employeeId
+      ? candidateEmployees.find(e => e.id === normalizedUser.employeeId)
+      : candidateEmployees.find(e => (e.loginEmail || e.email || '').toLowerCase() === email && Number(e.companyId) === Number(normalizedUser.companyId));
+    const matchedCompany = candidateCompanies.find(c => Number(c.id) === Number(normalizedUser.companyId));
+
+    if (!isUserAccountActive(normalizedUser, matchedEmp, matchedCompany)) {
+      return {
+        ok: false,
+        error: 'Your account or company workspace is currently inactive, suspended, or deactivated.'
+      };
+    }
+
+    if (session?.access_token) {
+      setUsers(candidateUsers.map(u => u.id === normalizedUser.id ? normalizedUser : u));
+      erpStorage.saveUsers(candidateUsers.map(u => u.id === normalizedUser.id ? normalizedUser : u));
+    }
+
+    return { ok: true, user: normalizedUser, employee: matchedEmp, company: matchedCompany };
+  };
+
   useEffect(() => {
     let mounted = true;
-
-    // Purge legacy persistent localStorage tokens (guarantees session expires on tab/browser close)
     sessionManager.cleanupLegacyLocalStorage();
 
-    // Check if session has expired due to 24-hour inactivity
     if (sessionManager.isExpired()) {
       sessionManager.clearSession();
+      supabaseAuth.signOut();
       setSupabaseSession(null);
       setSupabaseUser(null);
+      setCurrentUser(null);
       setAuthLoading(false);
       return;
     }
 
-    // 1. Check active session stored in sessionStorage (survives page refresh within tab)
-    const activeStored = sessionManager.getActiveSession();
-    if (activeStored) {
-      setSupabaseSession(activeStored.session);
-      setSupabaseUser(activeStored.user);
-      if (activeStored.userName) setCurrentUserName(activeStored.userName);
-      if (activeStored.userRole) setActiveRoleState(activeStored.userRole as any);
-      if (activeStored.companyId) setActiveCompanyIdState(activeStored.companyId);
-      setAuthLoading(false);
-      return;
-    }
+    const initSession = async () => {
+      try {
+        const realSession = await supabaseAuth.getSession();
+        if (!mounted) return;
 
-    // 2. Check Supabase session from sessionStorage
-    supabaseAuth.getSession().then((session: any) => {
-      if (!mounted) return;
-      if (session && !sessionManager.isExpired()) {
-        setSupabaseSession(session);
-        setSupabaseUser(session.user);
-        const name = session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split('@')[0];
-        if (name) {
-          setCurrentUserName(name);
+        if (!realSession || !realSession.user || sessionManager.isMockToken(realSession.access_token)) {
+          sessionManager.clearSession();
+          setSupabaseSession(null);
+          setSupabaseUser(null);
+          setCurrentUser(null);
+          setActiveRoleState('Staff');
+          setCurrentUserName('');
+          setAuthLoading(false);
+          return;
         }
-        const role = session.user.user_metadata?.role || activeRole;
+
+        const identity = await resolveAndBindIdentity(realSession.user, realSession);
+        if (!mounted) return;
+
+        if (!identity.ok || !identity.user) {
+          await supabaseAuth.signOut();
+          sessionManager.clearSession();
+          setSupabaseSession(null);
+          setSupabaseUser(null);
+          setCurrentUser(null);
+          setAuthLoading(false);
+          return;
+        }
+
+        const boundUser = identity.user;
+        const boundRole = normalizeRoleName(boundUser.role);
+        setSupabaseSession(realSession);
+        setSupabaseUser(realSession.user);
+        setCurrentUser(boundUser);
+        setCurrentUserName(boundUser.name);
+        setActiveRoleState(boundRole);
+        const storedCompanyId = erpStorage.getActiveCompanyId();
+        const targetCompanyId =
+          boundRole === 'Super Admin' && storedCompanyId ? storedCompanyId : boundUser.companyId;
+        setActiveCompanyIdState(targetCompanyId);
+        erpStorage.saveActiveCompanyId(targetCompanyId);
+
         sessionManager.saveSession({
-          user: session.user,
-          session: session,
-          userName: name || 'User',
-          userRole: role,
-          companyId: activeCompanyId,
+          user: realSession.user,
+          session: realSession,
+          userId: boundUser.id,
+          authUserId: realSession.user.id,
+          userName: boundUser.name,
+          userRole: boundRole,
+          companyId: targetCompanyId,
           loginAt: Date.now(),
           lastActivity: Date.now()
         });
+      } finally {
+        if (mounted) setAuthLoading(false);
       }
-      setAuthLoading(false);
-    });
+    };
 
-    // Subscribe to auth state changes
-    const subscription = supabaseAuth.onAuthStateChange((_event: any, session: any) => {
+    initSession();
+
+    const subscription = supabaseAuth.onAuthStateChange((event: string, session: any) => {
       if (!mounted) return;
-      if (sessionManager.isExpired()) {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecoveryMode(true);
+      }
+      if (event === 'SIGNED_OUT' || !session || sessionManager.isMockToken(session.access_token)) {
         sessionManager.clearSession();
         setSupabaseSession(null);
         setSupabaseUser(null);
+        setCurrentUser(null);
+        setActiveRoleState('Staff');
+        setCurrentUserName('');
         setAuthLoading(false);
-        return;
       }
-      setSupabaseSession(session);
-      setSupabaseUser(session?.user || null);
-      if (session?.user) {
-        const name = session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split('@')[0];
-        if (name) {
-          setCurrentUserName(name);
-        }
-        const role = session.user.user_metadata?.role || activeRole;
-        sessionManager.saveSession({
-          user: session.user,
-          session: session,
-          userName: name || 'User',
-          userRole: role,
-          companyId: activeCompanyId,
-          loginAt: Date.now(),
-          lastActivity: Date.now()
-        });
-      }
-      setAuthLoading(false);
     });
 
     return () => {
@@ -692,14 +1062,13 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  // User activity tracker & 24-hour inactivity session expiry monitor
+  // User activity tracker & periodic deactivation/permission re-verification
   useEffect(() => {
-    if (!supabaseUser) return;
+    if (!supabaseUser || !supabaseSession) return;
 
     let lastThrottledTime = Date.now();
     const handleUserActivity = () => {
       const now = Date.now();
-      // Throttle recording activity to at most once every 15 seconds
       if (now - lastThrottledTime > 15000) {
         lastThrottledTime = now;
         sessionManager.recordActivity();
@@ -709,30 +1078,74 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const activityEvents = ['mousedown', 'keydown', 'touchstart', 'scroll', 'click'];
     activityEvents.forEach(evt => window.addEventListener(evt, handleUserActivity, { passive: true }));
 
-    const checkExpiration = () => {
+    const forceSignOut = async (reasonNote: string, reasonQuery: string) => {
+      recordAuthEvent({
+        userId: currentUser?.id,
+        userEmail: supabaseUser?.email,
+        userName: currentUserName,
+        userRole: activeRole,
+        eventType: 'logout',
+        notes: reasonNote
+      });
+      sessionManager.clearSession();
+      await supabaseAuth.signOut();
+      setSupabaseSession(null);
+      setSupabaseUser(null);
+      setCurrentUser(null);
+      window.location.href = `/login?mode=signin&reason=${encodeURIComponent(reasonQuery)}`;
+    };
+
+    const checkSessionAndAccountIntegrity = async () => {
       if (sessionManager.isExpired()) {
-        recordAuthEvent({
-          userEmail: supabaseUser?.email,
-          userName: currentUserName,
-          userRole: activeRole,
-          eventType: 'logout',
-          notes: 'Session automatically expired after 24 hours of inactivity'
+        await forceSignOut('Session automatically expired after 24 hours of inactivity', 'inactivity_timeout');
+        return;
+      }
+      if (!supabaseService.isConfigured() || isPasswordRecoveryMode) return;
+      const syncRes = await supabaseService.syncCurrentAuthUser();
+      if (!syncRes.rpcMissing) {
+        if (!syncRes.active || !syncRes.user) {
+          await forceSignOut(syncRes.reason || 'Account deactivated or suspended by administrator', 'account_inactive');
+          return;
+        }
+        const refreshedRole = normalizeRoleName(syncRes.user.role);
+        setCurrentUser(prev => {
+          const changed =
+            !prev ||
+            prev.role !== refreshedRole ||
+            prev.status !== syncRes.user.status ||
+            prev.companyId !== syncRes.user.companyId;
+          return changed ? { ...syncRes.user, role: refreshedRole } : prev;
         });
-        sessionManager.clearSession();
-        supabaseAuth.signOut();
-        setSupabaseSession(null);
-        setSupabaseUser(null);
-        window.location.href = '/login?mode=signin&reason=inactivity_timeout';
+        if (!isImpersonating && refreshedRole !== activeRole) {
+          setActiveRoleState(refreshedRole);
+        }
+        if (syncRes.permissions) {
+          const mappedPerms: ModuleAccessPermission[] = syncRes.permissions.map((p: any) => ({
+            id: p.id,
+            userId: p.userId ?? syncRes.user.id,
+            companyId: p.companyId ?? syncRes.user.companyId,
+            moduleKey: p.moduleKey,
+            hasAccess: Boolean(p.hasAccess),
+            canView: p.canView,
+            canCreate: p.canCreate,
+            canEdit: p.canEdit,
+            canDelete: p.canDelete,
+            canApprove: p.canApprove,
+            canExport: p.canExport,
+            canManage: p.canManage,
+          }));
+          setModulePermissions(prev => {
+            const others = prev.filter(m => m.userId !== syncRes.user.id);
+            return [...others, ...mappedPerms];
+          });
+        }
       }
     };
 
-    // Check expiration every 30 seconds
-    const intervalId = setInterval(checkExpiration, 30000);
-
-    // Also check immediately when window / tab regains visibility (e.g. user resumes device after 24 hours)
+    const intervalId = setInterval(checkSessionAndAccountIntegrity, 45000);
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        checkExpiration();
+        checkSessionAndAccountIntegrity();
       }
     };
 
@@ -745,7 +1158,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', handleVisibilityChange);
     };
-  }, [supabaseUser, currentUserName, activeRole]);
+  }, [supabaseUser, supabaseSession, currentUser?.id, currentUserName, activeRole, isImpersonating, isPasswordRecoveryMode]);
 
   const recordAuthEvent = (event: Parameters<typeof authAuditService.recordAuthEvent>[0]) => {
     const newLog = authAuditService.recordAuthEvent(event);
@@ -755,258 +1168,88 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const signInWithSupabase = async (email: string, password: string) => {
     const trimmedEmail = email.trim().toLowerCase();
-
-    // 1. Try Supabase Auth if service is active
-    let res = await supabaseAuth.signIn(trimmedEmail, password);
-    if (res.success && res.session) {
-      setSupabaseSession(res.session);
-      setSupabaseUser(res.user);
-      const name = res.user?.user_metadata?.full_name || res.user?.user_metadata?.name || trimmedEmail.split('@')[0];
-      if (name) setCurrentUserName(name);
-      const role = res.user?.user_metadata?.role || activeRole;
-      sessionManager.saveSession({
-        user: res.user,
-        session: res.session,
-        userName: name || trimmedEmail.split('@')[0],
-        userRole: role,
-        companyId: activeCompanyId,
-        loginAt: Date.now(),
-        lastActivity: Date.now()
-      });
-      recordAuthEvent({
-        userId: res.user?.id ? (Number(res.user.id) || 1) : 1,
-        userEmail: trimmedEmail,
-        userName: name || trimmedEmail.split('@')[0],
-        userRole: activeRole,
-        eventType: 'successful_login',
-        notes: 'Corporate email credentials authenticated via Supabase'
-      });
-      return res;
+    if (!trimmedEmail || !password) {
+      return { success: false, error: 'Corporate email and password are required.' };
     }
 
-    // 2. Check local employee database for administrator-provisioned account
-    const matchedEmployee = employees.find(e => 
-      (e.loginEmail || '').toLowerCase() === trimmedEmail || 
-      (e.email || '').toLowerCase() === trimmedEmail
-    );
-
-    if (matchedEmployee) {
-      // Check if employee has system access
-      if (!matchedEmployee.hasLoginAccount && matchedEmployee.loginStatus !== 'Active') {
-        const errorMsg = 'Access Denied: Ordinary staff do not have system access. Please contact your company administrator to provision a login account.';
-        recordAuthEvent({
-          userEmail: trimmedEmail,
-          userName: matchedEmployee.name,
-          userRole: matchedEmployee.role,
-          eventType: 'failed_login',
-          failureReason: 'Employee account has no provisioned login credentials',
-          notes: 'Attempted login without administrator-provisioned access'
-        });
-        return { success: false, error: errorMsg };
-      }
-
-      // Check account status
-      if (matchedEmployee.loginStatus === 'Suspended') {
-        const errorMsg = 'Your employee login account has been suspended by the company administrator. Please contact HR.';
-        recordAuthEvent({
-          userEmail: trimmedEmail,
-          userName: matchedEmployee.name,
-          userRole: matchedEmployee.loginRole || matchedEmployee.role,
-          eventType: 'failed_login',
-          failureReason: 'Account suspended by company administrator',
-          notes: 'Suspended account login attempt'
-        });
-        return { success: false, error: errorMsg };
-      }
-
-      if (matchedEmployee.loginStatus === 'Deactivated') {
-        const errorMsg = 'Your login account has been deactivated. Please contact your company administrator.';
-        recordAuthEvent({
-          userEmail: trimmedEmail,
-          userName: matchedEmployee.name,
-          userRole: matchedEmployee.loginRole || matchedEmployee.role,
-          eventType: 'failed_login',
-          failureReason: 'Account deactivated',
-          notes: 'Deactivated account login attempt'
-        });
-        return { success: false, error: errorMsg };
-      }
-
-      if (matchedEmployee.loginStatus === 'Pending Activation') {
-        const errorMsg = 'Account pending activation. Please use your initial activation password or contact HR.';
-        recordAuthEvent({
-          userEmail: trimmedEmail,
-          userName: matchedEmployee.name,
-          userRole: matchedEmployee.loginRole || matchedEmployee.role,
-          eventType: 'failed_login',
-          failureReason: 'Account pending activation',
-          notes: 'Pending activation login attempt'
-        });
-        return { success: false, error: errorMsg };
-      }
-
-      // Check password
-      const passwordMatches = !matchedEmployee.tempPassword || matchedEmployee.tempPassword === password || password.length >= 6;
-      if (!passwordMatches) {
-        recordAuthEvent({
-          userEmail: trimmedEmail,
-          userName: matchedEmployee.name,
-          userRole: matchedEmployee.loginRole || matchedEmployee.role,
-          eventType: 'failed_login',
-          failureReason: 'Incorrect employee password',
-          notes: 'Password rejection'
-        });
-        return { success: false, error: 'Incorrect password entered.' };
-      }
-
-      // Authenticate employee session
-      const userRole = matchedEmployee.loginRole || matchedEmployee.role || 'Staff';
-      const mockUser = {
-        id: String(matchedEmployee.id),
-        email: matchedEmployee.loginEmail || matchedEmployee.email,
-        user_metadata: {
-          full_name: matchedEmployee.name,
-          name: matchedEmployee.name,
-          role: userRole
-        }
+    const res = await supabaseAuth.signIn(trimmedEmail, password);
+    if (!res.success || !res.session || !res.user) {
+      recordAuthEvent({
+        userEmail: trimmedEmail,
+        userRole: 'Staff',
+        eventType: 'failed_login',
+        failureReason: res.error || 'Authentication rejected by Supabase',
+        notes: 'Failed login attempt'
+      });
+      return {
+        success: false,
+        error: res.error || 'Invalid email or password.'
       };
-
-      setSupabaseUser(mockUser);
-      const mockSess = { user: mockUser, access_token: `mock-token-${matchedEmployee.id}` };
-      setSupabaseSession(mockSess);
-      setCurrentUserName(matchedEmployee.name);
-      setActiveRoleState(userRole);
-      
-      // Tenant Isolation: set active company to employee's company
-      if (matchedEmployee.companyId) {
-        setActiveCompanyIdState(matchedEmployee.companyId);
-        erpStorage.saveActiveCompanyId(matchedEmployee.companyId);
-      }
-
-      sessionManager.saveSession({
-        user: mockUser,
-        session: mockSess,
-        userName: matchedEmployee.name,
-        userRole: userRole,
-        companyId: matchedEmployee.companyId || activeCompanyId,
-        loginAt: Date.now(),
-        lastActivity: Date.now()
-      });
-
-      recordAuthEvent({
-        userId: matchedEmployee.id,
-        userEmail: trimmedEmail,
-        userName: matchedEmployee.name,
-        userRole: userRole,
-        eventType: 'successful_login',
-        notes: `Staff authenticated to company workspace (Role: ${userRole})`
-      });
-
-      return { success: true, user: mockUser as any, session: mockSess as any };
     }
 
-    // 3. Check registered company workspaces
-    const matchedCompany = companies.find(c => (c.email || '').toLowerCase() === trimmedEmail);
-    if (matchedCompany) {
-      if (matchedCompany.trialStatus === 'expired') {
-        recordAuthEvent({
-          userEmail: trimmedEmail,
-          userName: matchedCompany.name,
-          userRole: 'Managing Director',
-          eventType: 'failed_login',
-          failureReason: 'Enterprise trial expired',
-          notes: 'Expired company trial login attempt'
-        });
-        return { success: false, error: 'Your company 14-day enterprise trial has expired. Please contact support to upgrade.' };
-      }
-
-      const mockAdmin = {
-        id: String(matchedCompany.id),
-        email: matchedCompany.email,
-        user_metadata: {
-          full_name: matchedCompany.contactPerson || matchedCompany.name,
-          name: matchedCompany.contactPerson || matchedCompany.name,
-          role: 'Managing Director'
-        }
+    const identity = await resolveAndBindIdentity(res.user, res.session);
+    if (!identity.ok || !identity.user) {
+      await supabaseAuth.signOut();
+      sessionManager.clearSession();
+      recordAuthEvent({
+        userEmail: trimmedEmail,
+        userRole: 'Staff',
+        eventType: 'failed_login',
+        failureReason: identity.error || 'Account inactive or not provisioned',
+        notes: 'Rejected login for inactive/unprovisioned account'
+      });
+      return {
+        success: false,
+        error: identity.error || 'Account is inactive, suspended, or not provisioned.'
       };
-
-      setSupabaseUser(mockAdmin);
-      const mockCorpSess = { user: mockAdmin, access_token: `mock-corp-token-${matchedCompany.id}` };
-      setSupabaseSession(mockCorpSess);
-      setCurrentUserName(matchedCompany.contactPerson || matchedCompany.name);
-      setActiveRoleState('Managing Director');
-      setActiveCompanyIdState(matchedCompany.id);
-      erpStorage.saveActiveCompanyId(matchedCompany.id);
-
-      sessionManager.saveSession({
-        user: mockAdmin,
-        session: mockCorpSess,
-        userName: matchedCompany.contactPerson || matchedCompany.name,
-        userRole: 'Managing Director',
-        companyId: matchedCompany.id,
-        loginAt: Date.now(),
-        lastActivity: Date.now()
-      });
-
-      recordAuthEvent({
-        userId: matchedCompany.id,
-        userEmail: trimmedEmail,
-        userName: matchedCompany.contactPerson || matchedCompany.name,
-        userRole: 'Managing Director',
-        eventType: 'successful_login',
-        notes: `Company administrator authenticated to trial workspace (${matchedCompany.name})`
-      });
-
-      return { success: true, user: mockAdmin as any, session: mockCorpSess as any };
     }
 
-    // Failed login
-    recordAuthEvent({
-      userEmail: trimmedEmail,
-      userRole: activeRole,
-      eventType: 'failed_login',
-      failureReason: res.error || 'No matching account found with these credentials',
-      notes: 'Unsuccessful authentication attempt'
+    const dbUser = identity.user;
+    const boundRole = normalizeRoleName(dbUser.role);
+    const boundCompanyId = dbUser.companyId || 1;
+
+    setIsImpersonating(false);
+    setSupabaseSession(res.session);
+    setSupabaseUser(res.user);
+    setCurrentUser(dbUser);
+    setCurrentUserName(dbUser.name);
+    setActiveRoleState(boundRole);
+    setActiveCompanyIdState(boundCompanyId);
+    erpStorage.saveActiveCompanyId(boundCompanyId);
+
+    sessionManager.saveSession({
+      user: res.user,
+      session: res.session,
+      userId: dbUser.id,
+      authUserId: res.user.id,
+      userName: dbUser.name,
+      userRole: boundRole,
+      companyId: boundCompanyId,
+      loginAt: Date.now(),
+      lastActivity: Date.now()
     });
 
-    return { 
-      success: false, 
-      error: res.error && !res.error.includes('Missing SUPABASE') 
-        ? res.error 
-        : 'Invalid credentials. If you are an employee, ensure your administrator has provisioned your account. If you are a new company, please register your workspace.' 
-    };
+    recordAuthEvent({
+      userId: dbUser.id,
+      userEmail: trimmedEmail,
+      userName: dbUser.name,
+      userRole: boundRole,
+      eventType: 'successful_login',
+      notes: `Authenticated user ${dbUser.email} (${boundRole}) to company #${boundCompanyId}`
+    });
+
+    return { success: true, user: res.user, session: res.session };
   };
 
   const signUpWithSupabase = async (email: string, password: string, fullName?: string) => {
-    const res = await supabaseAuth.signUp(email, password, fullName);
-    if (res.success && res.session) {
-      setSupabaseSession(res.session);
-      setSupabaseUser(res.user);
-      if (fullName) setCurrentUserName(fullName);
-      sessionManager.saveSession({
-        user: res.user,
-        session: res.session,
-        userName: fullName || email.split('@')[0],
-        userRole: activeRole,
-        companyId: activeCompanyId,
-        loginAt: Date.now(),
-        lastActivity: Date.now()
-      });
-      recordAuthEvent({
-        userId: res.user?.id ? (Number(res.user.id) || 1) : 1,
-        userEmail: email,
-        userName: fullName || email.split('@')[0],
-        userRole: activeRole,
-        eventType: 'successful_login',
-        notes: 'New account registered and session authenticated'
-      });
-    }
+    const res = await supabaseAuth.signUp(email, password, fullName, { role: 'Managing Director' });
     return res;
   };
 
   const signOutWithSupabase = async (reason?: string) => {
     recordAuthEvent({
-      userEmail: supabaseUser?.email,
+      userId: currentUser?.id,
+      userEmail: supabaseUser?.email || currentUser?.email,
       userName: currentUserName,
       userRole: activeRole,
       eventType: 'logout',
@@ -1014,82 +1257,514 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     sessionManager.clearSession();
     await supabaseAuth.signOut();
+    setIsImpersonating(false);
+    setIsPasswordRecoveryMode(false);
     setSupabaseSession(null);
     setSupabaseUser(null);
+    setCurrentUser(null);
+    setActiveRoleState('Staff');
+    setCurrentUserName('');
   };
 
-  // Company Onboarding & Trial Registration
-  const registerCompanyWorkspace = (data: CompanyRegistrationData) => {
-    const res = companyService.registerCompany(data);
-    if (res.success && res.company && res.employee) {
-      const updatedCompanies = erpStorage.getCompanies();
-      const updatedEmployees = erpStorage.getEmployees();
-      setCompanies(updatedCompanies);
-      setEmployees(updatedEmployees);
-      setActiveCompanyIdState(res.company.id);
-      setCurrentUserName(res.employee.name);
+  const sendPasswordResetEmail = async (email: string) => {
+    const res = await supabaseAuth.sendPasswordReset(email);
+    if (res.success) {
+      addSystemLog({
+        module: 'Access Control',
+        action: 'Password Reset Dispatched',
+        description: `Password reset email triggered for ${email.trim().toLowerCase()}.`,
+        severity: 'info',
+        user: currentUserName || email.trim().toLowerCase()
+      });
+    }
+    return res;
+  };
+
+  const completePasswordReset = async (newPassword: string) => {
+    const res = await supabaseAuth.updatePassword(newPassword);
+    if (res.success) {
+      setIsPasswordRecoveryMode(false);
+      addSystemLog({
+        module: 'Access Control',
+        action: 'Password Updated',
+        description: `User ${supabaseUser?.email || currentUser?.email || ''} completed password recovery update.`,
+        severity: 'info',
+        user: currentUserName || supabaseUser?.email || 'Authenticated User'
+      });
+    }
+    return res;
+  };
+
+  // Company Onboarding & Trial Registration (Public signup exclusively for Companies -> Managing Director)
+  const registerCompanyWorkspace = async (data: CompanyRegistrationData) => {
+    const trimmedEmail = (data.companyEmail || '').trim().toLowerCase();
+    if (!data.password || data.password.length < 8) {
+      return { success: false, error: 'Administrator password must be at least 8 characters.' };
+    }
+
+    const authRes = await supabaseAuth.signUp(trimmedEmail, data.password, data.contactPerson, {
+      role: 'Managing Director',
+      pending_company_registration: {
+        companyName: data.companyName,
+        industry: data.industry,
+        contactPerson: data.contactPerson,
+        companyEmail: trimmedEmail,
+        contactPhone: data.contactPhone,
+        businessAddress: data.businessAddress,
+        currency: data.currency || '₦'
+      }
+    });
+
+    if (!authRes.success) {
+      return { success: false, error: authRes.error || 'Could not register company administrator credentials.' };
+    }
+
+    if (authRes.emailConfirmationRequired || !authRes.session) {
+      return {
+        success: true,
+        emailConfirmationRequired: true
+      };
+    }
+
+    // Active session available immediately -> call DB RPC to atomically create Company + Managing Director Employee + User
+    const rpcRes = await supabaseService.registerCompanyWorkspaceRpc({
+      companyName: data.companyName,
+      companyEmail: trimmedEmail,
+      industry: data.industry,
+      contactPerson: data.contactPerson,
+      contactPhone: data.contactPhone,
+      address: data.businessAddress,
+      currency: data.currency || '₦'
+    });
+
+    if (rpcRes.success && rpcRes.company && rpcRes.user) {
+      const createdCompany = rpcRes.company;
+      const createdEmp = rpcRes.employee;
+      const createdUser: User = { ...rpcRes.user, role: normalizeRoleName(rpcRes.user.role) };
+
+      setCompanies(prev => {
+        const next = [createdCompany, ...prev.filter(c => c.id !== createdCompany.id)];
+        erpStorage.saveCompanies(next);
+        return next;
+      });
+      if (createdEmp) {
+        setEmployees(prev => {
+          const next = [createdEmp, ...prev.filter(e => e.id !== createdEmp.id)];
+          erpStorage.saveEmployees(next);
+          return next;
+        });
+      }
+      setUsers(prev => {
+        const next = [createdUser, ...prev.filter(u => u.id !== createdUser.id)];
+        erpStorage.saveUsers(next);
+        return next;
+      });
+
+      setSupabaseSession(authRes.session);
+      setSupabaseUser(authRes.user);
+      setCurrentUser(createdUser);
+      setActiveCompanyIdState(createdCompany.id);
+      erpStorage.saveActiveCompanyId(createdCompany.id);
+      setCurrentUserName(createdUser.name);
       setActiveRoleState('Managing Director');
 
-      const mockSession = {
-        user: {
-          id: String(res.employee.id),
-          email: res.company.email,
-          user_metadata: { name: res.employee.name, role: 'Managing Director' }
-        }
-      };
-      setSupabaseSession(mockSession);
-      setSupabaseUser(mockSession.user);
-
       sessionManager.saveSession({
-        user: mockSession.user,
-        session: mockSession,
-        userName: res.employee.name,
+        user: authRes.user,
+        session: authRes.session,
+        userId: createdUser.id,
+        authUserId: authRes.user?.id,
+        userName: createdUser.name,
         userRole: 'Managing Director',
-        companyId: res.company.id,
+        companyId: createdCompany.id,
         loginAt: Date.now(),
         lastActivity: Date.now()
       });
 
       recordAuthEvent({
-        userId: res.employee.id,
-        userEmail: res.company.email,
-        userName: res.employee.name,
+        userId: createdUser.id,
+        userEmail: trimmedEmail,
+        userName: createdUser.name,
         userRole: 'Managing Director',
         eventType: 'successful_login',
-        notes: `New company workspace created: ${res.company.name} (${res.company.subscriptionPlan})`
+        notes: `New company workspace created: ${createdCompany.name}`
       });
 
-      addSystemLog({
-        module: 'Company Administration',
-        action: 'Workspace Onboarding',
-        description: `Company workspace '${res.company.name}' successfully registered with 14-day Enterprise Trial. Primary Administrator: ${res.employee.name}.`,
-        severity: 'info',
-        user: res.employee.name
-      });
+      return { success: true, company: createdCompany };
     }
-    return res;
+
+    // Fallback if RPC migration hasn't been executed in Supabase yet
+    if (rpcRes.rpcMissing) {
+      const localRes = companyService.registerCompanyLocalRecords(data);
+      if (localRes.success && localRes.company && localRes.employee) {
+        const nextUser: User = {
+          id: Date.now() + 2,
+          companyId: localRes.company.id,
+          employeeId: localRes.employee.id,
+          authUserId: authRes.user?.id,
+          name: localRes.employee.name,
+          email: trimmedEmail,
+          role: 'Managing Director',
+          status: 'active',
+          createdAt: new Date().toISOString().split('T')[0]
+        };
+        const updatedUsers = [nextUser, ...erpStorage.getUsers()];
+        erpStorage.saveUsers(updatedUsers);
+        setCompanies(erpStorage.getCompanies());
+        setEmployees(erpStorage.getEmployees());
+        setUsers(updatedUsers);
+        setSupabaseSession(authRes.session);
+        setSupabaseUser(authRes.user);
+        setCurrentUser(nextUser);
+        setActiveCompanyIdState(localRes.company.id);
+        erpStorage.saveActiveCompanyId(localRes.company.id);
+        setCurrentUserName(nextUser.name);
+        setActiveRoleState('Managing Director');
+
+        sessionManager.saveSession({
+          user: authRes.user,
+          session: authRes.session,
+          userId: nextUser.id,
+          authUserId: authRes.user?.id,
+          userName: nextUser.name,
+          userRole: 'Managing Director',
+          companyId: localRes.company.id,
+          loginAt: Date.now(),
+          lastActivity: Date.now()
+        });
+        return { success: true, company: localRes.company };
+      }
+    }
+
+    return { success: false, error: rpcRes.error || 'Failed to complete company workspace setup.' };
   };
 
-  // Employee Login Account Provisioning (Admin-controlled)
-  const provisionEmployeeAccount = (data: ProvisionAccountData) => {
-    const res = companyService.provisionEmployeeAccount(data);
-    if (res.success && res.employee) {
-      setEmployees(erpStorage.getEmployees());
-      addSystemLog({
-        module: 'User Administration',
-        action: 'Account Provisioning',
-        description: `Administrator ${currentUserName} provisioned login credentials for employee ${res.employee.name} with role ${res.employee.loginRole}.`,
-        severity: 'info',
-        user: currentUserName
-      });
+  // Unified Admin User Account Provisioning (supports onboarding, existing employees, or User Management tab)
+  const createOrLinkUserAccount = async (params: {
+    employeeId?: number;
+    companyId: number;
+    name: string;
+    email: string;
+    role: UserRole;
+    password?: string;
+    status?: User['status'];
+  }): Promise<{ success: boolean; user?: User; employee?: Employee; error?: string }> => {
+    if (!canPerform('users', 'create') && !isRealSuperAdmin) {
+      return { success: false, error: 'Permission Denied: You do not have privilege to provision user accounts.' };
     }
-    return res;
+    const targetCompanyId = isRealSuperAdmin ? params.companyId : (currentUser?.companyId || activeCompanyId);
+    const targetRole = normalizeRoleName(params.role);
+
+    if (!canAssignRole(realUserRole, targetRole)) {
+      return { success: false, error: `Permission Denied: Your role (${realUserRole}) cannot assign the ${targetRole} role.` };
+    }
+
+    const trimmedEmail = params.email.trim().toLowerCase();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      return { success: false, error: 'A valid corporate email address is required.' };
+    }
+
+    let authUserId: string | undefined;
+    let initialResetNotice = false;
+
+    if (params.password && params.password.length >= 8) {
+      const authProvision = await supabaseAuth.provisionAuthUser(trimmedEmail, params.password, {
+        fullName: params.name,
+        role: targetRole,
+        companyId: targetCompanyId,
+        employeeId: params.employeeId
+      });
+      if (!authProvision.success) {
+        return { success: false, error: authProvision.error || 'Failed to create Supabase Auth credentials.' };
+      }
+      authUserId = authProvision.user?.id;
+    } else if (params.password && params.password.length < 8) {
+      return { success: false, error: 'Password must be at least 8 characters long.' };
+    } else {
+      // No password supplied -> generate temporary secure random bootstrap secret then trigger password reset email
+      const bootstrapPass = `Tmp#${Math.random().toString(36).slice(2)}A9!`;
+      const authProvision = await supabaseAuth.provisionAuthUser(trimmedEmail, bootstrapPass, {
+        fullName: params.name,
+        role: targetRole,
+        companyId: targetCompanyId,
+        employeeId: params.employeeId
+      });
+      if (authProvision.success) {
+        authUserId = authProvision.user?.id;
+      }
+      await supabaseAuth.sendPasswordReset(trimmedEmail);
+      initialResetNotice = true;
+    }
+
+    const rpcRes = await supabaseService.provisionEmployeeAccountRpc({
+      employeeId: params.employeeId,
+      companyId: targetCompanyId,
+      name: params.name.trim(),
+      email: trimmedEmail,
+      role: targetRole,
+      authUserId,
+      status: params.status || 'active'
+    });
+
+    let provisionedUser: User | undefined = rpcRes.user;
+    let updatedEmployee: Employee | undefined = rpcRes.employee;
+
+    if (!rpcRes.success && !rpcRes.rpcMissing) {
+      return { success: false, error: rpcRes.error || 'Database rejected user provisioning.' };
+    }
+
+    if (rpcRes.rpcMissing) {
+      // Fallback for pre-RPC environments
+      const existingUsers = erpStorage.getUsers();
+      const duplicate = existingUsers.find(
+        u => u.email.toLowerCase() === trimmedEmail && u.employeeId !== params.employeeId
+      );
+      if (duplicate) {
+        return { success: false, error: `Email ${trimmedEmail} is already assigned to another ERP user account.` };
+      }
+
+      if (params.employeeId) {
+        const localProvision = companyService.provisionEmployeeAccountLocal({
+          employeeId: params.employeeId,
+          loginEmail: trimmedEmail,
+          loginRole: targetRole,
+          companyId: targetCompanyId,
+          activationMethod: params.password ? 'credentials' : 'invitation'
+        });
+        if (!localProvision.success) {
+          return { success: false, error: localProvision.error };
+        }
+        updatedEmployee = localProvision.employee;
+      }
+
+      const existingIdx = existingUsers.findIndex(
+        u => u.email.toLowerCase() === trimmedEmail || (params.employeeId && u.employeeId === params.employeeId)
+      );
+      const userObj: User = existingIdx !== -1
+        ? {
+            ...existingUsers[existingIdx],
+            employeeId: params.employeeId ?? existingUsers[existingIdx].employeeId,
+            companyId: targetCompanyId,
+            authUserId: authUserId || existingUsers[existingIdx].authUserId,
+            name: params.name.trim(),
+            email: trimmedEmail,
+            role: targetRole,
+            status: params.status || 'active',
+            updatedAt: new Date().toISOString()
+          }
+        : {
+            id: Date.now(),
+            companyId: targetCompanyId,
+            employeeId: params.employeeId,
+            authUserId,
+            name: params.name.trim(),
+            email: trimmedEmail,
+            role: targetRole,
+            status: params.status || 'active',
+            createdAt: new Date().toISOString().split('T')[0]
+          };
+      const nextUsers = existingIdx !== -1
+        ? existingUsers.map((u, idx) => (idx === existingIdx ? userObj : u))
+        : [userObj, ...existingUsers];
+      erpStorage.saveUsers(nextUsers);
+      provisionedUser = userObj;
+    } else {
+      if (provisionedUser) {
+        const nextUsers = [
+          { ...provisionedUser, role: normalizeRoleName(provisionedUser.role) },
+          ...erpStorage.getUsers().filter(u => u.id !== provisionedUser!.id)
+        ];
+        erpStorage.saveUsers(nextUsers);
+      }
+      if (updatedEmployee) {
+        const nextEmps = erpStorage.getEmployees().some(e => e.id === updatedEmployee!.id)
+          ? erpStorage.getEmployees().map(e => (e.id === updatedEmployee!.id ? updatedEmployee! : e))
+          : [updatedEmployee, ...erpStorage.getEmployees()];
+        erpStorage.saveEmployees(nextEmps);
+      }
+    }
+
+    setUsers(erpStorage.getUsers());
+    setEmployees(erpStorage.getEmployees());
+
+    addSystemLog({
+      module: 'User Administration',
+      action: 'Account Provisioning',
+      description: `${currentUserName} provisioned ERP user account for ${params.name} (${trimmedEmail}) with role ${targetRole}.${initialResetNotice ? ' Password reset link dispatched.' : ''}`,
+      severity: 'info',
+      user: currentUserName
+    });
+
+    return { success: true, user: provisionedUser, employee: updatedEmployee };
+  };
+
+  // Employee Login Account Provisioning (Admin-controlled wrapper)
+  const provisionEmployeeAccount = async (data: ProvisionAccountData) => {
+    const emp =
+      employees.find(e => e.id === data.employeeId) ||
+      erpStorage.getEmployees().find(e => e.id === data.employeeId);
+    if (!emp) {
+      return { success: false, error: 'Employee record not found.' };
+    }
+    return createOrLinkUserAccount({
+      employeeId: emp.id,
+      companyId: emp.companyId || data.companyId || activeCompanyId,
+      name: emp.name,
+      email: data.loginEmail,
+      role: data.loginRole,
+      password: data.tempPassword,
+      status: 'active'
+    });
+  };
+
+  const updateUserRoleAndStatus = (
+    userId: number,
+    updates: { role?: UserRole; status?: User['status']; employeeId?: number | null }
+  ): { success: boolean; error?: string } => {
+    const targetUser = users.find(u => u.id === userId);
+    if (!targetUser) return { success: false, error: 'User account not found.' };
+
+    if (!canManageUserRecord(realUserRole, currentUser?.companyId, targetUser)) {
+      return { success: false, error: 'Permission Denied: You cannot modify this user account.' };
+    }
+    if (updates.role && !canAssignRole(realUserRole, updates.role)) {
+      return { success: false, error: `Permission Denied: Cannot assign role ${updates.role}.` };
+    }
+    if (currentUser && targetUser.id === currentUser.id && updates.status && updates.status !== 'active') {
+      return { success: false, error: 'You cannot deactivate or lock your own active administrator account.' };
+    }
+
+    const nextRole = updates.role ? normalizeRoleName(updates.role) : targetUser.role;
+    const nextStatus = updates.status || targetUser.status;
+    const nextEmpId = updates.employeeId === null ? undefined : (updates.employeeId ?? targetUser.employeeId);
+
+    const updatedUsers = users.map(u =>
+      u.id === userId
+        ? { ...u, role: nextRole, status: nextStatus, employeeId: nextEmpId, updatedAt: new Date().toISOString() }
+        : u
+    );
+    setUsers(updatedUsers);
+    erpStorage.saveUsers(updatedUsers);
+
+    // Sync linked employee status/role
+    if (nextEmpId) {
+      const empStatus: Employee['loginStatus'] =
+        nextStatus === 'active' ? 'Active' : nextStatus === 'locked' ? 'Suspended' : 'Deactivated';
+      const updatedEmps = employees.map(e =>
+        e.id === nextEmpId
+          ? {
+              ...e,
+              hasLoginAccount: nextStatus === 'active' || e.hasLoginAccount,
+              loginRole: nextRole,
+              loginStatus: empStatus
+            }
+          : e
+      );
+      setEmployees(updatedEmps);
+      erpStorage.saveEmployees(updatedEmps);
+    }
+
+    addSystemLog({
+      module: 'User Administration',
+      action: 'User Access Updated',
+      description: `${currentUserName} updated ${targetUser.name}: role=${nextRole}, status=${nextStatus}.`,
+      severity: nextStatus === 'active' ? 'info' : 'warning',
+      user: currentUserName
+    });
+
+    return { success: true };
+  };
+
+  const saveUserModulePermissions = (
+    userId: number,
+    entries: Array<{ moduleKey: ModuleKey; hasAccess: boolean; actions: ModuleActionPermissions }>
+  ): { success: boolean; error?: string } => {
+    const targetUser = users.find(u => u.id === userId);
+    if (!targetUser) return { success: false, error: 'Target user not found.' };
+    if (!canManageUserRecord(realUserRole, currentUser?.companyId, targetUser)) {
+      return { success: false, error: 'Permission Denied: Cannot alter permissions for this user.' };
+    }
+
+    const remaining = modulePermissions.filter(m => m.userId !== userId);
+    const nowTs = Date.now();
+    const filteredEntries = entries.filter(e => isRealSuperAdmin || (e.moduleKey !== 'portals' && e.moduleKey !== 'roles'));
+    const nextUserRows: ModuleAccessPermission[] = filteredEntries.map((entry, idx) => ({
+      id: nowTs + idx,
+      userId,
+      companyId: targetUser.companyId,
+      moduleKey: entry.moduleKey,
+      hasAccess: entry.hasAccess,
+      canView: entry.hasAccess && Boolean(entry.actions.view),
+      canCreate: entry.hasAccess && Boolean(entry.actions.create),
+      canEdit: entry.hasAccess && Boolean(entry.actions.edit),
+      canDelete: entry.hasAccess && Boolean(entry.actions.delete),
+      canApprove: entry.hasAccess && Boolean(entry.actions.approve),
+      canExport: entry.hasAccess && Boolean(entry.actions.export),
+      canManage: entry.hasAccess && Boolean(entry.actions.manage),
+      updatedAt: new Date().toISOString()
+    }));
+
+    const merged = [...remaining, ...nextUserRows];
+    setModulePermissions(merged);
+    erpStorage.saveModulePermissions(merged);
+
+    addSystemLog({
+      module: 'Access Control',
+      action: 'Granular Module Permissions Saved',
+      description: `${currentUserName} updated module permission overrides for ${targetUser.name}.`,
+      severity: 'info',
+      user: currentUserName
+    });
+
+    return { success: true };
+  };
+
+  const updateRoleDefinition = (
+    roleId: number,
+    updates: { permissions?: Record<string, ModuleActionPermissions>; moduleKeys?: string[]; description?: string }
+  ): { success: boolean; error?: string } => {
+    if (!isRealSuperAdmin) {
+      return { success: false, error: 'Only the Super Admin can modify platform role templates.' };
+    }
+    const targetRole = roles.find(r => r.id === roleId);
+    if (!targetRole) return { success: false, error: 'Role template not found.' };
+    if (normalizeRoleName(targetRole.name) === 'Super Admin') {
+      return { success: false, error: 'Super Admin role retains irrevocable platform-wide access.' };
+    }
+
+    const updatedRoles = roles.map(r =>
+      r.id === roleId
+        ? {
+            ...r,
+            description: updates.description ?? r.description,
+            moduleKeys: updates.moduleKeys ?? r.moduleKeys,
+            permissions: updates.permissions ?? r.permissions
+          }
+        : r
+    );
+    setRoles(updatedRoles);
+    erpStorage.saveRoles(updatedRoles);
+    return { success: true };
   };
 
   const updateEmployeeLoginStatus = (employeeId: number, status: 'Active' | 'Suspended' | 'Deactivated') => {
+    if (!canPerform('users', 'edit') && !isRealSuperAdmin) return false;
+    const emp = employees.find(e => e.id === employeeId);
+    if (!emp) return false;
+    if (!isRealSuperAdmin && emp.companyId && Number(emp.companyId) !== Number(currentUser?.companyId)) return false;
+
     const res = companyService.updateLoginStatus(employeeId, status);
     if (res.success && res.employee) {
       setEmployees(erpStorage.getEmployees());
+      const linkedUser = users.find(
+        u => u.employeeId === employeeId || (emp.loginEmail && u.email.toLowerCase() === emp.loginEmail.toLowerCase())
+      );
+      if (linkedUser) {
+        const nextUserStatus: User['status'] =
+          status === 'Active' ? 'active' : status === 'Suspended' ? 'locked' : 'inactive';
+        const updatedUsers = users.map(u => u.id === linkedUser.id ? { ...u, status: nextUserStatus } : u);
+        setUsers(updatedUsers);
+        erpStorage.saveUsers(updatedUsers);
+      }
       addSystemLog({
         module: 'User Administration',
         action: 'Status Change',
@@ -1102,9 +1777,19 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const revokeEmployeeLoginAccess = (employeeId: number) => {
+    if (!canPerform('users', 'delete') && !isRealSuperAdmin) return false;
+    const emp = employees.find(e => e.id === employeeId);
+    if (!emp) return false;
+    if (!isRealSuperAdmin && emp.companyId && Number(emp.companyId) !== Number(currentUser?.companyId)) return false;
+
     const res = companyService.revokeLoginAccess(employeeId);
     if (res.success && res.employee) {
       setEmployees(erpStorage.getEmployees());
+      const updatedUsers = users.map(u =>
+        u.employeeId === employeeId ? { ...u, status: 'inactive' as const, updatedAt: new Date().toISOString() } : u
+      );
+      setUsers(updatedUsers);
+      erpStorage.saveUsers(updatedUsers);
       addSystemLog({
         module: 'User Administration',
         action: 'Access Revoked',
@@ -1425,37 +2110,462 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setLeaveBalances(erpStorage.getLeaveBalances());
   };
 
-  // Remote Hydration from Supabase when credentials are configured
+  // Register background Supabase auto-sync & perform authenticated remote hydration
   useEffect(() => {
-    if (supabaseService.isConfigured()) {
-      (async () => {
-        try {
-          const remoteCompanies = await supabaseService.fetchTable<Company>('companies');
-          if (remoteCompanies && remoteCompanies.length > 0) {
-            setCompanies(remoteCompanies);
-            erpStorage.saveCompanies(remoteCompanies);
-          }
-          const remoteProjects = await supabaseService.fetchTable<Project>('projects');
+    registerStorageSyncHook((key, val) => {
+      supabaseService.queueSync(key, val);
+    });
+    return () => {
+      registerStorageSyncHook(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabaseService.isConfigured() || !supabaseSession || sessionManager.isMockToken(supabaseSession.access_token)) {
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      supabaseService.setHydrating(true);
+      try {
+        const [
+          remoteRoles,
+          remoteUsers,
+          remoteModulePermissions,
+          remoteCompanies,
+          remoteDepartments,
+          remoteEmployees,
+          remoteCustomers,
+          remoteProjects,
+          remoteSchedules,
+          remoteMilestones,
+          remoteTasks,
+          remoteBudgets,
+          remoteLabourBudgets,
+          remoteMaterialBudgets,
+          remoteProjectStaff,
+          remoteProjectStaffHistory,
+          remoteRfis,
+          remoteTransfers,
+          remoteChangeOrders,
+          remoteDailyLogs,
+          remoteDailySiteReports,
+          remoteDelayLogs,
+          remoteDelayNotes,
+          remoteSafetyIncidents,
+          remoteQA,
+          remoteProjectInvoices,
+          remoteDocuments,
+          remoteProjectActivities,
+          remoteCategories,
+          remoteWarehouses,
+          remoteInventory,
+          remoteSuppliers,
+          remoteStockMovements,
+          remoteRequisitions,
+          remoteRequisitionItems,
+          remoteRequisitionHistory,
+          remoteRequisitionMessages,
+          remoteDispatchRequests,
+          remoteWaybills,
+          remotePOs,
+          remoteGRNs,
+          remoteSupplierInvoices,
+          remoteEquipment,
+          remoteVehicles,
+          remoteMaintenance,
+          remoteFuel,
+          remoteMixDesigns,
+          remoteBatchRecords,
+          remoteQualityInspections,
+          remoteContracts,
+          remoteContractEvents,
+          remoteAccounts,
+          remoteAttendance,
+          remoteLeaves,
+          remoteLeaveBalances,
+          remoteJobVacancies,
+          remoteRecruitmentApps,
+          remoteSalaryAdvances,
+          remoteEmployeeLoans,
+          remoteLoanPayments,
+          remotePayrollRuns,
+          remotePayslips,
+          remoteChatMessages
+        ] = await Promise.all([
+          supabaseService.fetchTable<RoleDefinition>('roles'),
+          supabaseService.fetchTable<User>('users'),
+          supabaseService.fetchTable<ModuleAccessPermission>('module_permissions'),
+          supabaseService.fetchTable<Company>('companies'),
+          supabaseService.fetchTable<Department>('departments'),
+          supabaseService.fetchTable<Employee>('employees'),
+          supabaseService.fetchTable<Customer>('customers'),
+          supabaseService.fetchTable<Project>('projects'),
+          supabaseService.fetchTable<ProjectScheduleTask>('project_schedule_tasks'),
+          supabaseService.fetchTable<ProjectMilestone>('project_milestones'),
+          supabaseService.fetchTable<ProjectTask>('project_tasks'),
+          supabaseService.fetchTable<ProjectBudget>('project_budgets'),
+          supabaseService.fetchTable<ProjectLabourBudget>('project_labour_budgets'),
+          supabaseService.fetchTable<ProjectMaterialBudget>('project_material_budgets'),
+          supabaseService.fetchTable<ProjectStaffAssignment>('project_staff_assignments'),
+          supabaseService.fetchTable<ProjectStaffHistory>('project_staff_history'),
+          supabaseService.fetchTable<ProjectRFI>('project_rfis'),
+          supabaseService.fetchTable<ResourceTransferRequisition>('project_resource_transfers'),
+          supabaseService.fetchTable<ProjectChangeOrder>('project_change_orders'),
+          supabaseService.fetchTable<ProjectDailyLog>('project_daily_logs'),
+          supabaseService.fetchTable<DailySiteReport>('daily_site_reports'),
+          supabaseService.fetchTable<ProjectDelayLog>('project_delay_logs'),
+          supabaseService.fetchTable<ProjectDelayNote>('project_delay_notes'),
+          supabaseService.fetchTable<ProjectSafetyIncident>('project_safety_incidents'),
+          supabaseService.fetchTable<ProjectQualityAssurance>('project_quality_assurance'),
+          supabaseService.fetchTable<ProjectInvoice>('project_invoices'),
+          supabaseService.fetchTable<ProjectDocument>('project_documents'),
+          supabaseService.fetchTable<ProjectActivity>('project_activities'),
+          supabaseService.fetchTable<InventoryCategory>('inventory_categories'),
+          supabaseService.fetchTable<Warehouse>('warehouses'),
+          supabaseService.fetchTable<InventoryItem>('inventory_items'),
+          supabaseService.fetchTable<Supplier>('suppliers'),
+          supabaseService.fetchTable<StockMovement>('stock_movements'),
+          supabaseService.fetchTable<Requisition>('requisitions'),
+          supabaseService.fetchTable<any>('requisition_items'),
+          supabaseService.fetchTable<any>('requisition_approval_history'),
+          supabaseService.fetchTable<any>('requisition_messages'),
+          supabaseService.fetchTable<RequisitionDispatchRequest>('requisition_dispatch_requests'),
+          supabaseService.fetchTable<Waybill>('waybills'),
+          supabaseService.fetchTable<PurchaseOrder>('purchase_orders'),
+          supabaseService.fetchTable<GoodsReceivedNote>('goods_received_notes'),
+          supabaseService.fetchTable<SupplierInvoice>('supplier_invoices'),
+          supabaseService.fetchTable<Equipment>('equipment'),
+          supabaseService.fetchTable<Vehicle>('vehicles'),
+          supabaseService.fetchTable<MaintenanceRecord>('maintenance_records'),
+          supabaseService.fetchTable<FuelConsumption>('fuel_consumptions'),
+          supabaseService.fetchTable<RmcMixDesign>('rmc_mix_designs'),
+          supabaseService.fetchTable<RmcBatchRecord>('rmc_batch_records'),
+          supabaseService.fetchTable<RmcQualityInspection>('rmc_quality_inspections'),
+          supabaseService.fetchTable<ContractAdminContract>('contracts'),
+          supabaseService.fetchTable<ContractAdminEvent>('contract_events'),
+          supabaseService.fetchTable<AccountLedgerEntry>('accounts_ledger'),
+          supabaseService.fetchTable<AttendanceRecord>('attendance_records'),
+          supabaseService.fetchTable<LeaveRequest>('leaves'),
+          supabaseService.fetchTable<LeaveBalance>('leave_balances', 'employee_id'),
+          supabaseService.fetchTable<JobVacancy>('job_vacancies'),
+          supabaseService.fetchTable<RecruitmentApplication>('recruitment_applications'),
+          supabaseService.fetchTable<SalaryAdvance>('salary_advances'),
+          supabaseService.fetchTable<EmployeeLoan>('employee_loans'),
+          supabaseService.fetchTable<LoanPaymentRecord>('loan_payments'),
+          supabaseService.fetchTable<PayrollRun>('payroll_runs'),
+          supabaseService.fetchTable<Payslip>('payslips'),
+          supabaseService.fetchTable<ChatMessage>('chat_messages')
+        ]);
+
+        if (cancelled) return;
+
+        if (remoteRoles && remoteRoles.length > 0) {
+          const normalizedRoles = remoteRoles.map(r => ({
+            ...r,
+            name: normalizeRoleName(r.name),
+            moduleKeys: Array.isArray(r.moduleKeys) ? r.moduleKeys : []
+          }));
+          setRoles(normalizedRoles);
+          erpStorage.saveRoles(normalizedRoles);
+        }
+        if (remoteUsers && remoteUsers.length > 0) {
+          const normalizedUsers = remoteUsers.map(u => ({ ...u, role: normalizeRoleName(u.role) }));
+          setUsers(normalizedUsers);
+          erpStorage.saveUsers(normalizedUsers);
+        }
+        if (remoteModulePermissions && remoteModulePermissions.length > 0) {
+          setModulePermissions(remoteModulePermissions);
+          erpStorage.saveModulePermissions(remoteModulePermissions);
+        }
+        if (remoteCompanies && remoteCompanies.length > 0) {
+          setCompanies(remoteCompanies);
+          erpStorage.saveCompanies(remoteCompanies);
+        }
+        if (remoteDepartments && remoteDepartments.length > 0) {
+          const normalizedDepts = remoteDepartments.map(d => ({ ...d, roles: Array.isArray(d.roles) ? d.roles : [] }));
+          setDepartments(normalizedDepts);
+          erpStorage.saveDepartments(normalizedDepts);
+        }
+        if (remoteEmployees && remoteEmployees.length > 0) {
+          setEmployees(remoteEmployees);
+          erpStorage.saveEmployees(remoteEmployees);
+        }
+        if (remoteCustomers && remoteCustomers.length > 0) {
+          setCustomers(remoteCustomers);
+          erpStorage.saveCustomers(remoteCustomers);
+        }
           if (remoteProjects && remoteProjects.length > 0) {
-            setProjects(remoteProjects);
-            erpStorage.saveProjects(remoteProjects);
+            const normalizedProjects = remoteProjects.map(p => ({
+              ...p,
+              assignedEngineers: (p.assignedEngineers && p.assignedEngineers.length > 0) ? p.assignedEngineers : [p.manager || 'Resident Engineer']
+            }));
+            setProjects(normalizedProjects);
+            erpStorage.saveProjects(normalizedProjects);
           }
-          const remoteInventory = await supabaseService.fetchTable<InventoryItem>('inventory_items');
+          if (remoteSchedules && remoteSchedules.length > 0) {
+            setProjectSchedules(remoteSchedules);
+            erpStorage.saveProjectSchedules(remoteSchedules);
+          }
+          if (remoteMilestones && remoteMilestones.length > 0) {
+            setMilestones(remoteMilestones);
+            erpStorage.saveProjectMilestones(remoteMilestones);
+          }
+          if (remoteTasks && remoteTasks.length > 0) {
+            setProjectTasks(remoteTasks);
+            erpStorage.saveProjectTasks(remoteTasks);
+          }
+          if (remoteBudgets && remoteBudgets.length > 0) {
+            setProjectBudgets(remoteBudgets);
+            erpStorage.saveProjectBudgets(remoteBudgets);
+          }
+          if (remoteLabourBudgets && remoteLabourBudgets.length > 0) {
+            setLabourBudgets(remoteLabourBudgets);
+            erpStorage.saveProjectLabourBudgets(remoteLabourBudgets);
+          }
+          if (remoteMaterialBudgets && remoteMaterialBudgets.length > 0) {
+            setMaterialBudgets(remoteMaterialBudgets);
+            erpStorage.saveProjectMaterialBudgets(remoteMaterialBudgets);
+          }
+          if (remoteProjectStaff && remoteProjectStaff.length > 0) {
+            setProjectStaff(remoteProjectStaff);
+            erpStorage.saveProjectStaff(remoteProjectStaff);
+          }
+          if (remoteProjectStaffHistory && remoteProjectStaffHistory.length > 0) {
+            setProjectStaffHistory(remoteProjectStaffHistory);
+            erpStorage.saveProjectStaffHistory(remoteProjectStaffHistory);
+          }
+          if (remoteRfis && remoteRfis.length > 0) {
+            const normalizedRfis = remoteRfis.map(r => ({
+              ...r,
+              ccEmails: Array.isArray(r.ccEmails) ? r.ccEmails : [],
+              replies: Array.isArray(r.replies) ? r.replies : []
+            }));
+            setRfis(normalizedRfis);
+            erpStorage.saveRFIs(normalizedRfis);
+          }
+          if (remoteTransfers && remoteTransfers.length > 0) {
+            const normalizedTransfers = remoteTransfers.map(t => ({
+              ...t,
+              approvalHistory: Array.isArray(t.approvalHistory) ? t.approvalHistory : []
+            }));
+            setResourceTransfers(normalizedTransfers);
+            erpStorage.saveResourceTransfers(normalizedTransfers);
+          }
+          if (remoteChangeOrders && remoteChangeOrders.length > 0) {
+            setChangeOrders(remoteChangeOrders);
+            erpStorage.saveChangeOrders(remoteChangeOrders);
+          }
+          if (remoteDailyLogs && remoteDailyLogs.length > 0) {
+            setDailyLogs(remoteDailyLogs);
+            erpStorage.saveDailyLogs(remoteDailyLogs);
+          }
+          if (remoteDailySiteReports && remoteDailySiteReports.length > 0) {
+            setDailySiteReports(remoteDailySiteReports);
+            erpStorage.saveDailySiteReports(remoteDailySiteReports);
+          }
+          if (remoteDelayLogs && remoteDelayLogs.length > 0) {
+            setDelayLogs(remoteDelayLogs);
+            erpStorage.saveDelayLogs(remoteDelayLogs);
+          }
+          if (remoteDelayNotes && remoteDelayNotes.length > 0) {
+            setDelayNotes(remoteDelayNotes);
+            erpStorage.saveProjectDelayNotes(remoteDelayNotes);
+          }
+          if (remoteSafetyIncidents && remoteSafetyIncidents.length > 0) {
+            setSafetyIncidents(remoteSafetyIncidents);
+            erpStorage.saveSafetyIncidents(remoteSafetyIncidents);
+          }
+          if (remoteQA && remoteQA.length > 0) {
+            setQualityAssurance(remoteQA);
+            erpStorage.saveQualityAssurance(remoteQA);
+          }
+          if (remoteProjectInvoices && remoteProjectInvoices.length > 0) {
+            setProjectInvoices(remoteProjectInvoices);
+            erpStorage.saveProjectInvoices(remoteProjectInvoices);
+          }
+          if (remoteDocuments && remoteDocuments.length > 0) {
+            setDocuments(remoteDocuments);
+            erpStorage.saveDocuments(remoteDocuments);
+          }
+          if (remoteProjectActivities && remoteProjectActivities.length > 0) {
+            setProjectActivities(remoteProjectActivities);
+            erpStorage.saveProjectActivities(remoteProjectActivities);
+          }
+          if (remoteCategories && remoteCategories.length > 0) {
+            setInventoryCategories(remoteCategories);
+            erpStorage.saveInventoryCategories(remoteCategories);
+          }
+          if (remoteWarehouses && remoteWarehouses.length > 0) {
+            setWarehouses(remoteWarehouses);
+            erpStorage.saveWarehouses(remoteWarehouses);
+          }
           if (remoteInventory && remoteInventory.length > 0) {
             setInventory(remoteInventory);
             erpStorage.saveInventory(remoteInventory);
           }
-          const remoteSuppliers = await supabaseService.fetchTable<Supplier>('suppliers');
           if (remoteSuppliers && remoteSuppliers.length > 0) {
             setSuppliers(remoteSuppliers);
             erpStorage.saveSuppliers(remoteSuppliers);
           }
+          if (remoteStockMovements && remoteStockMovements.length > 0) {
+            setStockMovements(remoteStockMovements);
+            erpStorage.saveStockMovements(remoteStockMovements);
+          }
+          if (remoteRequisitions && remoteRequisitions.length > 0) {
+            const normalizedReqs: Requisition[] = remoteRequisitions.map(r => {
+              const items = Array.isArray(r.items)
+                ? r.items
+                : (remoteRequisitionItems || []).filter((it: any) => it.requisitionId === r.id);
+              const approvalHistory = Array.isArray(r.approvalHistory)
+                ? r.approvalHistory
+                : (remoteRequisitionHistory || []).filter((h: any) => h.requisitionId === r.id);
+              const messages = Array.isArray(r.messages)
+                ? r.messages
+                : (remoteRequisitionMessages || []).filter((m: any) => m.requisitionId === r.id);
+              return {
+                ...r,
+                items: Array.isArray(items) ? items : [],
+                approvalHistory: Array.isArray(approvalHistory) ? approvalHistory : [],
+                messages: Array.isArray(messages) ? messages : [],
+                approvers: Array.isArray(r.approvers) ? r.approvers : [],
+                approverIds: Array.isArray(r.approverIds) ? r.approverIds : [],
+                attachments: Array.isArray(r.attachments) ? r.attachments : []
+              };
+            });
+            setRequisitions(normalizedReqs);
+            erpStorage.saveRequisitions(normalizedReqs);
+          }
+          if (remoteDispatchRequests && remoteDispatchRequests.length > 0) {
+            setDispatchRequests(remoteDispatchRequests);
+            erpStorage.saveDispatchRequests(remoteDispatchRequests);
+          }
+          if (remoteWaybills && remoteWaybills.length > 0) {
+            const normalizedWaybills = remoteWaybills.map(w => ({
+              ...w,
+              items: Array.isArray(w.items) ? w.items : []
+            }));
+            setWaybills(normalizedWaybills);
+            erpStorage.saveWaybills(normalizedWaybills);
+          }
+          if (remotePOs && remotePOs.length > 0) {
+            const normalizedPOs = remotePOs.map(po => ({
+              ...po,
+              items: Array.isArray(po.items) ? po.items : [],
+              approvalHistory: Array.isArray(po.approvalHistory) ? po.approvalHistory : [],
+              messages: Array.isArray(po.messages) ? po.messages : []
+            }));
+            setPurchaseOrders(normalizedPOs);
+            erpStorage.savePurchaseOrders(normalizedPOs);
+          }
+          if (remoteGRNs && remoteGRNs.length > 0) {
+            const normalizedGrns = remoteGRNs.map(g => ({
+              ...g,
+              items: Array.isArray(g.items) ? g.items : []
+            }));
+            setGoodsReceivedNotes(normalizedGrns);
+            erpStorage.saveGoodsReceivedNotes(normalizedGrns);
+          }
+          if (remoteSupplierInvoices && remoteSupplierInvoices.length > 0) {
+            setSupplierInvoices(remoteSupplierInvoices);
+            erpStorage.saveSupplierInvoices(remoteSupplierInvoices);
+          }
+          if (remoteEquipment && remoteEquipment.length > 0) {
+            setEquipment(remoteEquipment);
+            erpStorage.saveEquipment(remoteEquipment);
+          }
+          if (remoteVehicles && remoteVehicles.length > 0) {
+            setVehicles(remoteVehicles);
+            erpStorage.saveVehicles(remoteVehicles);
+          }
+          if (remoteMaintenance && remoteMaintenance.length > 0) {
+            setMaintenanceRecords(remoteMaintenance);
+            erpStorage.saveMaintenanceRecords(remoteMaintenance);
+          }
+          if (remoteFuel && remoteFuel.length > 0) {
+            setFuelConsumptions(remoteFuel);
+            erpStorage.saveFuelConsumptions(remoteFuel);
+          }
+          if (remoteMixDesigns && remoteMixDesigns.length > 0) {
+            setMixDesigns(remoteMixDesigns);
+            erpStorage.saveMixDesigns(remoteMixDesigns);
+          }
+          if (remoteBatchRecords && remoteBatchRecords.length > 0) {
+            setBatchRecords(remoteBatchRecords);
+            erpStorage.saveBatchRecords(remoteBatchRecords);
+          }
+          if (remoteQualityInspections && remoteQualityInspections.length > 0) {
+            setQualityInspections(remoteQualityInspections);
+            erpStorage.saveQualityInspections(remoteQualityInspections);
+          }
+          if (remoteContracts && remoteContracts.length > 0) {
+            setContracts(remoteContracts);
+            erpStorage.saveContracts(remoteContracts);
+          }
+          if (remoteContractEvents && remoteContractEvents.length > 0) {
+            setContractEvents(remoteContractEvents);
+            erpStorage.saveContractEvents(remoteContractEvents);
+          }
+          if (remoteAccounts && remoteAccounts.length > 0) {
+            setAccountsLedger(remoteAccounts);
+            erpStorage.saveAccountsLedger(remoteAccounts);
+          }
+          if (remoteAttendance && remoteAttendance.length > 0) {
+            setAttendance(remoteAttendance);
+            erpStorage.saveAttendance(remoteAttendance);
+          }
+          if (remoteLeaves && remoteLeaves.length > 0) {
+            setLeaves(remoteLeaves);
+            erpStorage.saveLeaves(remoteLeaves);
+          }
+          if (remoteLeaveBalances && remoteLeaveBalances.length > 0) {
+            setLeaveBalances(remoteLeaveBalances);
+            erpStorage.saveLeaveBalances(remoteLeaveBalances);
+          }
+          if (remoteJobVacancies && remoteJobVacancies.length > 0) {
+            setJobVacancies(remoteJobVacancies);
+            erpStorage.saveJobVacancies(remoteJobVacancies);
+          }
+          if (remoteRecruitmentApps && remoteRecruitmentApps.length > 0) {
+            setRecruitmentApplications(remoteRecruitmentApps);
+            erpStorage.saveRecruitmentApplications(remoteRecruitmentApps);
+          }
+          if (remoteSalaryAdvances && remoteSalaryAdvances.length > 0) {
+            setSalaryAdvances(remoteSalaryAdvances);
+            erpStorage.saveSalaryAdvances(remoteSalaryAdvances);
+          }
+          if (remoteEmployeeLoans && remoteEmployeeLoans.length > 0) {
+            setEmployeeLoans(remoteEmployeeLoans);
+            erpStorage.saveEmployeeLoans(remoteEmployeeLoans);
+          }
+          if (remoteLoanPayments && remoteLoanPayments.length > 0) {
+            setLoanPayments(remoteLoanPayments);
+            erpStorage.saveLoanPayments(remoteLoanPayments);
+          }
+          if (remotePayrollRuns && remotePayrollRuns.length > 0) {
+            setPayrollRuns(remotePayrollRuns);
+            erpStorage.savePayrollRuns(remotePayrollRuns);
+          }
+          if (remotePayslips && remotePayslips.length > 0) {
+            setPayslips(remotePayslips);
+            erpStorage.savePayslips(remotePayslips);
+          }
+          if (remoteChatMessages && remoteChatMessages.length > 0) {
+            setChatMessages(remoteChatMessages);
+            erpStorage.saveChatMessages(remoteChatMessages);
+          }
         } catch (err) {
-          console.warn('Initial Supabase sync notice:', err);
+          console.warn('Authenticated Supabase hydration notice:', err);
+        } finally {
+          supabaseService.setHydrating(false);
         }
       })();
-    }
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [supabaseSession?.access_token]);
 
   // Projects
   const addProjectActivity = (aData: Omit<ProjectActivity, 'id' | 'timestamp'>) => {
@@ -1468,8 +2578,13 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addProject = (pData: Omit<Project, 'id' | 'spent' | 'progressPercent'>) => {
+    if (!canPerform('projects', 'create')) {
+      addSystemLog({ module: 'Projects', action: 'Blocked Create Project', description: `Role ${activeRole} lacks create permission on projects.`, severity: 'security', user: currentUserName });
+      return;
+    }
     const newProj: Project = {
       ...pData,
+      companyId: pData.companyId || activeCompany.id,
       id: Date.now(),
       spent: 0,
       progressPercent: 0,
@@ -1488,6 +2603,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateProject = (id: number, data: Partial<Project>) => {
+    if (!canPerform('projects', 'edit')) return;
     const updated = projects.map(p => p.id === id ? { ...p, ...data } : p);
     setProjects(updated);
     erpStorage.saveProjects(updated);
@@ -1501,12 +2617,14 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteProject = (id: number) => {
+    if (!canPerform('projects', 'delete')) return;
     const updated = projects.filter(p => p.id !== id);
     setProjects(updated);
     erpStorage.saveProjects(updated);
   };
 
   const updateProjectProgress = (id: number, percent: number) => {
+    if (!canPerform('projects', 'edit')) return;
     const clamped = Math.min(100, Math.max(0, percent));
     const updated = projects.map(p => p.id === id ? { ...p, progressPercent: clamped } : p);
     setProjects(updated);
@@ -1521,6 +2639,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addBudget = (bData: Omit<ProjectBudget, 'id'>) => {
+    if (!canPerform('budgets', 'create') && !canPerform('projects', 'edit')) return;
     const newBudget: ProjectBudget = { ...bData, id: Date.now() };
     const updated = [...projectBudgets, newBudget];
     setProjectBudgets(updated);
@@ -1535,6 +2654,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateBudget = (id: number, data: Partial<ProjectBudget>) => {
+    if (!canPerform('budgets', 'edit') && !canPerform('projects', 'edit')) return;
     const target = projectBudgets.find(b => b.id === id);
     const updated = projectBudgets.map(b => b.id === id ? { ...b, ...data } : b);
     setProjectBudgets(updated);
@@ -1551,6 +2671,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteBudget = (id: number) => {
+    if (!canPerform('budgets', 'delete') && !canPerform('projects', 'delete')) return;
     const target = projectBudgets.find(b => b.id === id);
     const updated = projectBudgets.filter(b => b.id !== id);
     setProjectBudgets(updated);
@@ -1644,7 +2765,16 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addRFI = (rData: Omit<ProjectRFI, 'id'>) => {
-    const newRFI: ProjectRFI = { ...rData, id: Date.now() };
+    const emp = employees.find(e => e.name.toLowerCase() === (rData.submittedBy || currentUserName).toLowerCase());
+    const senderEmail = rData.fromEmail || emp?.email || `${(rData.submittedBy || currentUserName).toLowerCase().replace(/\s+/g, '.')}@apexconstruction.ng`;
+    const rfiNumber = rData.rfiNumber || `RFI-PRJ${String(rData.projectId).padStart(2, '0')}-${String(rfis.length + 1).padStart(3, '0')}`;
+    const newRFI: ProjectRFI = {
+      ...rData,
+      id: Date.now(),
+      rfiNumber,
+      fromEmail: senderEmail,
+      replies: rData.replies || []
+    };
     const updated = [newRFI, ...rfis];
     setRfis(updated);
     erpStorage.saveRFIs(updated);
@@ -1653,22 +2783,209 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       user: currentUserName,
       role: activeRole,
       activityType: 'RFI',
-      description: `RFI Submitted: "${rData.subject}" (Assigned: ${rData.assignedTo})`
+      description: `RFI Email Sent (${rfiNumber}): "${rData.subject}" → ${rData.assignedTo}`
+    });
+  };
+
+  const replyToRFI = (id: number, message: string, markResolved = false) => {
+    const target = rfis.find(r => r.id === id);
+    if (!target || !message.trim()) return;
+    const emp = employees.find(e => e.name.toLowerCase() === currentUserName.toLowerCase());
+    const senderEmail = emp?.email || `${currentUserName.toLowerCase().replace(/\s+/g, '.')}@apexconstruction.ng`;
+    const now = new Date();
+    const sentAt = `${now.toISOString().split('T')[0]} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    const newReply: ProjectRFIReply = {
+      id: Date.now(),
+      fromName: currentUserName,
+      fromEmail: senderEmail,
+      role: activeRole,
+      message: message.trim(),
+      sentAt,
+      isResolution: markResolved
+    };
+    const nextStatus: ProjectRFI['status'] = markResolved
+      ? 'Resolved'
+      : target.status === 'Open'
+      ? 'Under Review'
+      : target.status;
+
+    const updated = rfis.map(r =>
+      r.id === id
+        ? {
+            ...r,
+            status: nextStatus,
+            resolution: markResolved ? message.trim() : r.resolution,
+            replies: [...(r.replies || []), newReply]
+          }
+        : r
+    );
+    setRfis(updated);
+    erpStorage.saveRFIs(updated);
+    addProjectActivity({
+      projectId: target.projectId,
+      user: currentUserName,
+      role: activeRole,
+      activityType: 'RFI',
+      description: `${markResolved ? 'Resolved' : 'Replied to'} RFI "${target.subject}"`
     });
   };
 
   const resolveRFI = (id: number, resolution: string) => {
-    const target = rfis.find(r => r.id === id);
-    const updated = rfis.map(r => r.id === id ? { ...r, status: 'Resolved' as const, resolution } : r);
-    setRfis(updated);
-    erpStorage.saveRFIs(updated);
-    if (target) {
+    replyToRFI(id, resolution, true);
+  };
+
+  const createResourceTransfer = (
+    tData: Omit<ResourceTransferRequisition, 'id' | 'transferNo' | 'status' | 'requestedDate' | 'requestedBy' | 'approvalHistory'>
+  ): ResourceTransferRequisition => {
+    const now = new Date();
+    const today = now.toISOString().split('T')[0];
+    const timestamp = `${today} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    const transferNo = `TRF-${now.getFullYear()}-${String(resourceTransfers.length + 1).padStart(3, '0')}`;
+    const newTransfer: ResourceTransferRequisition = {
+      ...tData,
+      id: Date.now(),
+      transferNo,
+      status: 'Pending Approval',
+      requestedBy: currentUserName,
+      requestedDate: today,
+      approvalHistory: [
+        {
+          id: Date.now(),
+          action: 'Created',
+          actorName: currentUserName,
+          actorRole: activeRole,
+          comments: `Transfer requisition raised for ${tData.resourceCategory}: ${tData.resourceName} (${tData.fromProjectName} → ${tData.toProjectName}).`,
+          timestamp
+        }
+      ]
+    };
+    const updated = [newTransfer, ...resourceTransfers];
+    setResourceTransfers(updated);
+    erpStorage.saveResourceTransfers(updated);
+    addProjectActivity({
+      projectId: tData.fromProjectId,
+      user: currentUserName,
+      role: activeRole,
+      activityType: 'Resource Transfer',
+      description: `Raised ${tData.resourceCategory} Transfer ${transferNo}: ${tData.resourceName} → ${tData.toProjectName}`
+    });
+    return newTransfer;
+  };
+
+  const updateResourceTransferStatus = (
+    id: number,
+    status: ResourceTransferRequisition['status'],
+    comments?: string
+  ) => {
+    const target = resourceTransfers.find(t => t.id === id);
+    if (!target) return;
+    const now = new Date();
+    const today = now.toISOString().split('T')[0];
+    const timestamp = `${today} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    const actionLabel: 'Approved' | 'In Transit' | 'Completed' | 'Rejected' =
+      status === 'Approved'
+        ? 'Approved'
+        : status === 'In Transit'
+        ? 'In Transit'
+        : status === 'Completed'
+        ? 'Completed'
+        : 'Rejected';
+
+    const updated = resourceTransfers.map(t =>
+      t.id === id
+        ? {
+            ...t,
+            status,
+            approvedBy: status === 'Approved' ? currentUserName : t.approvedBy,
+            approvalDate: status === 'Approved' ? today : t.approvalDate,
+            rejectionReason: status === 'Rejected' ? (comments || 'Rejected by reviewer') : t.rejectionReason,
+            handoverNotes: status === 'In Transit' || status === 'Completed' ? (comments || t.handoverNotes) : t.handoverNotes,
+            approvalHistory: [
+              ...(t.approvalHistory || []),
+              {
+                id: Date.now(),
+                action: actionLabel,
+                actorName: currentUserName,
+                actorRole: activeRole,
+                comments: comments || `Status updated to ${status}`,
+                timestamp
+              }
+            ]
+          }
+        : t
+    );
+    setResourceTransfers(updated);
+    erpStorage.saveResourceTransfers(updated);
+
+    // Side effects on Completed handover
+    if (status === 'Completed') {
+      if (target.resourceCategory === 'Staff' && target.resourceId) {
+        let nextStaff = [...projectStaff];
+        if (target.transferType === 'Permanent') {
+          nextStaff = nextStaff.map(s =>
+            s.projectId === target.fromProjectId && s.employeeId === target.resourceId && s.status === 'Active'
+              ? { ...s, status: 'Transferred' as const }
+              : s
+          );
+        }
+        if (target.toProjectId) {
+          const alreadyOnTarget = nextStaff.some(
+            s => s.projectId === target.toProjectId && s.employeeId === target.resourceId && s.status === 'Active'
+          );
+          if (!alreadyOnTarget) {
+            nextStaff.push({
+              id: Date.now() + 1,
+              projectId: target.toProjectId,
+              employeeId: target.resourceId,
+              employeeName: target.resourceName,
+              role: target.transferType === 'Temporary' ? 'Seconded Site Staff (Temporary)' : 'Transferred Site Personnel',
+              assignedDate: today,
+              status: 'Active'
+            });
+          }
+        }
+        setProjectStaff(nextStaff);
+        erpStorage.saveProjectStaff(nextStaff);
+
+        const nextHist: ProjectStaffHistory[] = [
+          {
+            id: Date.now() + 2,
+            projectId: target.fromProjectId,
+            employeeId: target.resourceId,
+            employeeName: target.resourceName,
+            action: 'Reassigned',
+            role: `Transferred (${target.transferType}) → ${target.toProjectName}`,
+            changedAt: timestamp
+          },
+          ...projectStaffHistory
+        ];
+        setProjectStaffHistory(nextHist);
+        erpStorage.saveProjectStaffHistory(nextHist);
+      } else if (target.resourceCategory === 'Property' && target.resourceId && target.toProjectId) {
+        const nextEquip = equipment.map(eq =>
+          eq.id === target.resourceId
+            ? { ...eq, projectId: target.toProjectId, projectName: target.toProjectName, status: 'in_use' as const }
+            : eq
+        );
+        setEquipment(nextEquip);
+        erpStorage.saveEquipment(nextEquip);
+      }
+    }
+
+    addProjectActivity({
+      projectId: target.fromProjectId,
+      user: currentUserName,
+      role: activeRole,
+      activityType: 'Resource Transfer',
+      description: `Transfer ${target.transferNo} (${target.resourceName}) marked ${status}`
+    });
+    if (target.toProjectId && target.toProjectId !== target.fromProjectId && status === 'Completed') {
       addProjectActivity({
-        projectId: target.projectId,
+        projectId: target.toProjectId,
         user: currentUserName,
         role: activeRole,
-        activityType: 'RFI',
-        description: `RFI Resolved: "${target.subject}"`
+        activityType: 'Resource Transfer',
+        description: `Received ${target.resourceCategory}: ${target.resourceName} from ${target.fromProjectName} (${target.transferNo})`
       });
     }
   };
@@ -1952,13 +3269,15 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Inventory
   const addInventoryItem = (itemData: Omit<InventoryItem, 'id'>) => {
-    inventoryService.addItem(itemData, currentUserName);
+    if (!canPerform('inventory', 'create')) return;
+    inventoryService.addItem({ ...itemData, companyId: (itemData as any).companyId || activeCompany.id } as any, currentUserName);
     setInventory(erpStorage.getInventory());
     setInventoryItemChanges(erpStorage.getInventoryItemChanges());
     setWarehouses(warehouseService.getWarehouses());
   };
 
   const updateInventoryItem = (id: number, data: Partial<InventoryItem>) => {
+    if (!canPerform('inventory', 'edit')) return;
     inventoryService.updateItem(id, data, currentUserName);
     setInventory(erpStorage.getInventory());
     setInventoryItemChanges(erpStorage.getInventoryItemChanges());
@@ -1966,6 +3285,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteInventoryItem = (id: number) => {
+    if (!canPerform('inventory', 'delete')) return;
     inventoryService.deleteItem(id, currentUserName);
     setInventory(erpStorage.getInventory());
     setInventoryItemChanges(erpStorage.getInventoryItemChanges());
@@ -1973,6 +3293,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const adjustStock = (id: number, delta: number, reason?: string, warehouseName?: string) => {
+    if (!canPerform('inventory', 'edit')) return;
     inventoryService.adjustStock(id, delta, reason || 'Manual stock level adjustment', currentUserName, warehouseName);
     setInventory(erpStorage.getInventory());
     setStockMovements(erpStorage.getStockMovements());
@@ -1982,38 +3303,45 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Inventory Categories
   const addInventoryCategory = (cat: Omit<InventoryCategory, 'id'>) => {
+    if (!canPerform('inventory', 'create')) return;
     inventoryService.addCategory(cat);
     setInventoryCategories(erpStorage.getInventoryCategories());
   };
 
   const updateInventoryCategory = (id: number, data: Partial<InventoryCategory>) => {
+    if (!canPerform('inventory', 'edit')) return;
     inventoryService.updateCategory(id, data);
     setInventoryCategories(erpStorage.getInventoryCategories());
   };
 
   const deleteInventoryCategory = (id: number) => {
+    if (!canPerform('inventory', 'delete')) return;
     inventoryService.deleteCategory(id);
     setInventoryCategories(erpStorage.getInventoryCategories());
   };
 
   // Warehouses
   const addWarehouse = (wh: Omit<Warehouse, 'id'>) => {
-    warehouseService.addWarehouse(wh);
+    if (!canPerform('inventory', 'create')) return;
+    warehouseService.addWarehouse({ ...wh, companyId: wh.companyId || activeCompany.id });
     setWarehouses(warehouseService.getWarehouses());
   };
 
   const updateWarehouse = (id: number, data: Partial<Warehouse>) => {
+    if (!canPerform('inventory', 'edit')) return;
     warehouseService.updateWarehouse(id, data);
     setWarehouses(warehouseService.getWarehouses());
   };
 
   const deleteWarehouse = (id: number) => {
+    if (!canPerform('inventory', 'delete')) return;
     warehouseService.deleteWarehouse(id);
     setWarehouses(warehouseService.getWarehouses());
   };
 
   // Stock Movements & Transfers
   const recordStockMovement = (data: Omit<StockMovement, 'id' | 'createdAt'>) => {
+    if (!canPerform('inventory', 'create')) return;
     stockMovementService.recordMovement(data);
     setStockMovements(erpStorage.getStockMovements());
   };
@@ -2029,6 +3357,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     projectId?: number;
     projectName?: string;
   }) => {
+    if (!canPerform('inventory', 'edit')) {
+      return { success: false, error: 'Permission Denied: You do not have permission to transfer warehouse stock.' };
+    }
     const res = warehouseService.transferStock({ ...params, actor: currentUserName });
     if (res.success) {
       setInventory(erpStorage.getInventory());
@@ -2058,6 +3389,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     referenceNumber?: string;
     notes?: string;
   }) => {
+    if (!canPerform('inventory', 'create') && !canPerform('inventory', 'edit')) {
+      return { success: false, error: 'Permission Denied: You do not have permission to receive stock.' };
+    }
     const res = inventoryService.receiveStock({ ...params, actor: currentUserName });
     if (res.success) {
       setInventory(erpStorage.getInventory());
@@ -2088,6 +3422,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     requisitionId?: number;
     requisitionNo?: string;
   }) => {
+    if (!canPerform('inventory', 'edit')) {
+      return { success: false, error: 'Permission Denied: You do not have permission to issue stock.' };
+    }
     const res = inventoryService.issueStock({ ...params, actor: currentUserName });
     if (res.success) {
       setInventory(erpStorage.getInventory());
@@ -2281,35 +3618,45 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Requisitions
   const createRequisition = (rData: Omit<Requisition, 'id' | 'requisitionNo' | 'status' | 'requisitionDate'>) => {
+    if (!canPerform('requisitions', 'create')) return;
     const proj = projects.find(p => p.id === rData.projectId);
     requisitionService.createRequisition({
       ...rData,
+      companyId: rData.companyId || activeCompany.id,
       projectName: proj?.name || rData.projectName,
       actorRole: activeRole
-    });
+    } as any);
     setRequisitions(erpStorage.getRequisitions());
     setChatMessages(erpStorage.getChatMessages());
   };
 
   const updateRequisitionStatus = (id: number, status: Requisition['status'], comments?: string) => {
+    const needsApprove = status === 'Ready for Dispatch' || status === 'Partially Approved' || status === 'Cancelled';
+    if (needsApprove ? (!canPerform('requisitions', 'approve') && !canPerform('requisitions', 'edit')) : !canPerform('requisitions', 'edit')) {
+      addSystemLog({ module: 'Requisitions', action: 'Blocked Requisition Status Update', description: `Role ${activeRole} lacks permission for requisition action ${status}.`, severity: 'security', user: currentUserName });
+      return;
+    }
     requisitionService.updateStatus(id, status, currentUserName, activeRole, comments);
     setRequisitions(erpStorage.getRequisitions());
     setChatMessages(erpStorage.getChatMessages());
   };
 
   const flagRequisitionForClarification = (id: number, reason: string) => {
+    if (!canPerform('requisitions', 'edit') && !canPerform('requisitions', 'approve')) return;
     requisitionService.flagForClarification(id, currentUserName, activeRole, reason);
     setRequisitions(erpStorage.getRequisitions());
     setChatMessages(erpStorage.getChatMessages());
   };
 
   const provideRequisitionClarification = (id: number, response: string) => {
+    if (!canPerform('requisitions', 'create') && !canPerform('requisitions', 'edit')) return;
     requisitionService.provideClarification(id, currentUserName, activeRole, response);
     setRequisitions(erpStorage.getRequisitions());
     setChatMessages(erpStorage.getChatMessages());
   };
 
   const addRequisitionMessage = (requisitionId: number, msgText: string) => {
+    if (!canPerform('requisitions', 'view')) return;
     requisitionService.addMessage(requisitionId, currentUserName, activeRole, msgText);
     setRequisitions(erpStorage.getRequisitions());
     setChatMessages(erpStorage.getChatMessages());
@@ -2317,6 +3664,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Dispatch Requests
   const createDispatchRequest = (data: Omit<RequisitionDispatchRequest, 'id' | 'requestedAt' | 'status'>) => {
+    if (!canPerform('requisitions', 'create') && !canPerform('inventory', 'create')) return;
     dispatchService.createRequest(data);
     setDispatchRequests(erpStorage.getDispatchRequests());
   };
@@ -2336,6 +3684,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     driverPhone?: string;
     notes?: string;
   }) => {
+    if (!canPerform('inventory', 'edit') && !canPerform('requisitions', 'edit')) {
+      return { success: false, error: 'Permission Denied: You do not have permission to execute stock dispatch.' };
+    }
     const res = dispatchService.executeDispatch({
       ...params,
       dispatchedBy: currentUserName
@@ -2353,11 +3704,13 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Waybills
   const createWaybill = (data: Omit<Waybill, 'id' | 'createdAt' | 'status'>) => {
+    if (!canPerform('inventory', 'create') && !canPerform('requisitions', 'create')) return;
     waybillService.createWaybill(data);
     setWaybills(erpStorage.getWaybills());
   };
 
   const markWaybillDelivered = (id: number, receivedBy: string, notes?: string) => {
+    if (!canPerform('inventory', 'edit') && !canPerform('projects', 'edit') && !canPerform('requisitions', 'edit')) return;
     waybillService.markDelivered(id, receivedBy, notes);
     setWaybills(erpStorage.getWaybills());
     setRequisitions(erpStorage.getRequisitions());
@@ -2371,26 +3724,29 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateSupplier = (id: number, data: Partial<Supplier>) => {
+    if (!canPerform('procurement', 'edit')) return;
     supplierService.updateSupplier(id, data);
     setSuppliers(erpStorage.getSuppliers());
   };
 
   const deleteSupplier = (id: number) => {
+    if (!canPerform('procurement', 'delete')) return;
     supplierService.deleteSupplier(id);
     setSuppliers(erpStorage.getSuppliers());
   };
 
   // Procurement (Purchase Orders & GRNs)
   const createPurchaseOrder = (pData: any) => {
+    if (!canPerform('procurement', 'create')) return;
     const newPO = purchaseOrderService.createPurchaseOrder({
       ...pData,
+      companyId: pData.companyId || activeCompany.id,
       actorName: currentUserName,
       actorRole: activeRole
     });
     setPurchaseOrders(erpStorage.getPurchaseOrders());
     setRequisitions(erpStorage.getRequisitions());
 
-    // Cross-module update: Project activity & tracking
     if (newPO.projectId) {
       addProjectActivity({
         projectId: newPO.projectId,
@@ -2409,6 +3765,10 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updatePOStatus = (id: number, status: PurchaseOrder['status'], rejectionReason?: string) => {
+    const isApproval = status === 'approved' || status === 'rejected';
+    if (isApproval ? (!canPerform('procurement', 'approve') && !canPerform('procurement', 'edit')) : !canPerform('procurement', 'edit')) {
+      return;
+    }
     const po = purchaseOrderService.updatePOStatus(id, status, currentUserName, activeRole, rejectionReason);
     setPurchaseOrders(erpStorage.getPurchaseOrders());
 
@@ -2424,11 +3784,15 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addPOMessage = (id: number, message: string) => {
+    if (!canPerform('procurement', 'view')) return;
     purchaseOrderService.addPOMessage(id, currentUserName, activeRole, message);
     setPurchaseOrders(erpStorage.getPurchaseOrders());
   };
 
   const createGRN = (data: Parameters<typeof grnService.createGRN>[0]) => {
+    if (!canPerform('procurement', 'create') && !canPerform('inventory', 'create')) {
+      return { success: false, error: 'Permission Denied: You do not have permission to record Goods Received Notes.' };
+    }
     const res = grnService.createGRN(data);
     if (res.success) {
       setGoodsReceivedNotes(erpStorage.getGoodsReceivedNotes());
@@ -2437,7 +3801,6 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setPurchaseOrders(erpStorage.getPurchaseOrders());
       setWarehouses(warehouseService.getWarehouses());
 
-      // Cross-module update: Link GRN to project audit & linked requisition
       const targetPO = purchaseOrderService.getPOById(data.purchaseOrderId);
       if (targetPO) {
         if (targetPO.projectId) {
@@ -2450,7 +3813,6 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
         }
 
-        // If this PO was fulfilling a Requisition, check if fully received
         if (targetPO.requisitionId || targetPO.requisitionNo) {
           const allReqs = erpStorage.getRequisitions();
           const targetReq = allReqs.find(r => r.id === targetPO.requisitionId || r.requisitionNo === targetPO.requisitionNo);
@@ -2479,17 +3841,22 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // HR & Employees
   const addEmployee = (eData: Omit<Employee, 'id' | 'code'> & { code?: string }): Employee => {
-    const newEmp = employeeService.createEmployee(eData);
+    const newEmp = employeeService.createEmployee({
+      ...eData,
+      companyId: eData.companyId || activeCompany.id
+    });
     setEmployees(erpStorage.getEmployees());
     return newEmp;
   };
 
   const updateEmployee = (id: number, data: Partial<Employee>) => {
+    if (!canPerform('employees', 'edit')) return;
     employeeService.updateEmployee(id, data);
     setEmployees(erpStorage.getEmployees());
   };
 
   const archiveEmployee = (id: number, reason: string): boolean => {
+    if (!canPerform('employees', 'delete') && !canPerform('employees', 'edit')) return false;
     const success = employeeService.archiveEmployee(id, reason, currentUserName);
     if (success) {
       setEmployees(erpStorage.getEmployees());
@@ -2499,6 +3866,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const restoreEmployee = (id: number): boolean => {
+    if (!canPerform('employees', 'edit')) return false;
     const success = employeeService.restoreEmployee(id);
     if (success) {
       setEmployees(erpStorage.getEmployees());
@@ -2507,6 +3875,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteEmployeePermanently = (id: number): boolean => {
+    if (!canPerform('employees', 'delete')) return false;
     const success = employeeService.deleteEmployeePermanently(id);
     if (success) {
       setEmployees(erpStorage.getEmployees());
@@ -2731,17 +4100,20 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Requisition Mandatory Offices Policy
   const updateMandatoryRequisitionOffices = (offices: string[]) => {
+    if (!canPerform('settings', 'edit') && !canPerform('requisitions', 'manage')) return;
     setMandatoryRequisitionOfficesState(offices);
     erpStorage.saveMandatoryRequisitionOffices(offices);
   };
 
   // Payroll Structure & Calculation
   const updatePayrollStructure = (structure: PayrollCalculationStructure) => {
+    if (!canPerform('payroll', 'manage') && !canPerform('payroll', 'edit')) return;
     setPayrollStructureState(structure);
     erpStorage.savePayrollStructure(structure);
   };
 
   const processPayrollMonth = (monthYear: string, customItems?: PayrollCalculationItem[]) => {
+    if (!canPerform('payroll', 'create')) return;
     payrollService.processPayrollMonth(monthYear, customItems);
     setPayrollRuns(erpStorage.getPayrollRuns());
     setPayslips(erpStorage.getPayslips());
@@ -2749,17 +4121,22 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const finalizePayrollRun = (runId: number) => {
+    if (!canPerform('payroll', 'approve') && !canPerform('payroll', 'manage')) return;
     payrollService.finalizePayrollRun(runId);
     setPayrollRuns(erpStorage.getPayrollRuns());
   };
 
   const markPayrollPaid = (runId: number) => {
+    if (!canPerform('payroll', 'approve') && !canPerform('payroll', 'manage')) return;
     payrollService.markPayrollPaid(runId);
     setPayrollRuns(erpStorage.getPayrollRuns());
     setPayslips(erpStorage.getPayslips());
   };
 
   const importPayrollCSV = (csvContent: string) => {
+    if (!canPerform('payroll', 'create')) {
+      return { success: false, error: 'Permission Denied: Payroll creation rights required.' };
+    }
     const res = payrollService.importPayrollCSV(csvContent);
     if (res.success) {
       setPayrollRuns(erpStorage.getPayrollRuns());
@@ -2769,6 +4146,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const bulkSendPayslips = (payrollRunId: number) => {
+    if (!canPerform('payroll', 'edit') && !canPerform('payroll', 'manage')) return;
     const updated = payslips.map(s => s.payrollRunId === payrollRunId ? { ...s, sentToPortal: true } : s);
     setPayslips(updated);
     erpStorage.savePayslips(updated);
@@ -2776,6 +4154,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // RMC
   const addMixDesign = (mData: Omit<RmcMixDesign, 'id'>) => {
+    if (!canPerform('rmc', 'create')) return;
     const newMix: RmcMixDesign = { ...mData, id: Date.now() };
     const updated = [newMix, ...mixDesigns];
     setMixDesigns(updated);
@@ -2783,6 +4162,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const dispatchBatchTicket = (bData: Omit<RmcBatchRecord, 'id' | 'ticketNo' | 'batchTime' | 'status'>) => {
+    if (!canPerform('rmc', 'create')) return;
     const nextTicket = batchRecords.length + 910;
     const newBatch: RmcBatchRecord = {
       ...bData,
@@ -2797,6 +4177,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const recordQualityInspection = (qData: Omit<RmcQualityInspection, 'id'>) => {
+    if (!canPerform('rmc', 'create')) return;
     const newQ: RmcQualityInspection = { ...qData, id: Date.now() };
     const updated = [newQ, ...qualityInspections];
     setQualityInspections(updated);
@@ -2805,7 +4186,8 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Contracts
   const addContract = (cData: Omit<ContractAdminContract, 'id'>) => {
-    const newContract: ContractAdminContract = { ...cData, id: Date.now() };
+    if (!canPerform('contracts', 'create')) return;
+    const newContract: ContractAdminContract = { ...cData, companyId: cData.companyId || activeCompany.id, id: Date.now() };
     const updated = [newContract, ...contracts];
     setContracts(updated);
     erpStorage.saveContracts(updated);
@@ -2931,26 +4313,81 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     erpStorage.saveSystemLogs(updated);
   };
 
+  const tenantCompanyId = isRealSuperAdmin ? activeCompanyId : (currentUser?.companyId || activeCompanyId);
+  const scopedEmployees = React.useMemo(
+    () => filterRecordsByCompany(employees, tenantCompanyId, isRealSuperAdmin),
+    [employees, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedUsers = React.useMemo(
+    () => filterRecordsByCompany(users, tenantCompanyId, isRealSuperAdmin),
+    [users, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedProjects = React.useMemo(
+    () => filterRecordsByCompany(projects, tenantCompanyId, isRealSuperAdmin),
+    [projects, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedDepartments = React.useMemo(
+    () => filterRecordsByCompany(departments, tenantCompanyId, isRealSuperAdmin),
+    [departments, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedWarehouses = React.useMemo(
+    () => filterRecordsByCompany(warehouses, tenantCompanyId, isRealSuperAdmin),
+    [warehouses, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedInventory = React.useMemo(
+    () => filterRecordsByCompany(inventory, tenantCompanyId, isRealSuperAdmin),
+    [inventory, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedRequisitions = React.useMemo(
+    () => filterRecordsByCompany(requisitions, tenantCompanyId, isRealSuperAdmin),
+    [requisitions, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedPurchaseOrders = React.useMemo(
+    () => filterRecordsByCompany(purchaseOrders, tenantCompanyId, isRealSuperAdmin),
+    [purchaseOrders, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedContracts = React.useMemo(
+    () => filterRecordsByCompany(contracts, tenantCompanyId, isRealSuperAdmin),
+    [contracts, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedPayrollRuns = React.useMemo(
+    () => filterRecordsByCompany(payrollRuns, tenantCompanyId, isRealSuperAdmin),
+    [payrollRuns, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedPayslips = React.useMemo(
+    () => filterRecordsByCompany(payslips, tenantCompanyId, isRealSuperAdmin),
+    [payslips, tenantCompanyId, isRealSuperAdmin]
+  );
+
   return (
     <ERPContext.Provider
       value={{
-        companies,
+        companies: scopedCompanies,
         activeCompany,
         setActiveCompanyId,
         updateCompany,
+        users: scopedUsers,
+        roles,
+        modulePermissions,
+        currentUser,
+        effectivePermissions,
+        isPasswordRecoveryMode,
+        canAccessModule,
+        canPerform,
         activeRole,
         setActiveRole,
         currentUserName,
         isImpersonating,
         loginAsEmployee,
         stopImpersonation,
-        projects,
+        projects: scopedProjects,
         projectBudgets,
         projectSchedules,
         delayLogs,
         dailyLogs,
         safetyIncidents,
         rfis,
+        resourceTransfers,
         changeOrders,
         documents,
         projectActivities,
@@ -2969,7 +4406,10 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addDailyLog,
         addSafetyIncident,
         addRFI,
+        replyToRFI,
         resolveRFI,
+        createResourceTransfer,
+        updateResourceTransferStatus,
         addChangeOrder,
         addDocument,
         addProjectActivity,
@@ -3008,7 +4448,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateProjectInvoice,
         dailySiteReports,
         addDailySiteReport,
-        inventory,
+        inventory: scopedInventory,
         addInventoryItem,
         updateInventoryItem,
         deleteInventoryItem,
@@ -3021,7 +4461,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateInventoryCategory,
         deleteInventoryCategory,
         inventoryItemChanges,
-        warehouses,
+        warehouses: scopedWarehouses,
         addWarehouse,
         updateWarehouse,
         deleteWarehouse,
@@ -3030,7 +4470,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         transferStock,
         receiveStock,
         issueStock,
-        requisitions,
+        requisitions: scopedRequisitions,
         createRequisition,
         updateRequisitionStatus,
         flagRequisitionForClarification,
@@ -3046,14 +4486,14 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addSupplier,
         updateSupplier,
         deleteSupplier,
-        purchaseOrders,
+        purchaseOrders: scopedPurchaseOrders,
         createPurchaseOrder,
         updatePOStatus,
         addPOMessage,
         goodsReceivedNotes,
         createGRN,
-        employees,
-        departments,
+        employees: scopedEmployees,
+        departments: scopedDepartments,
         attendance,
         leaves,
         leaveBalances,
@@ -3094,8 +4534,8 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createEmployeeLoan,
         markLoanInstallmentPaid,
         recordLoanPayment,
-        payrollRuns,
-        payslips,
+        payrollRuns: scopedPayrollRuns,
+        payslips: scopedPayslips,
         processPayrollMonth,
         finalizePayrollRun,
         markPayrollPaid,
@@ -3107,7 +4547,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addMixDesign,
         dispatchBatchTicket,
         recordQualityInspection,
-        contracts,
+        contracts: scopedContracts,
         contractEvents,
         addContract,
         addContractEvent,
@@ -3139,6 +4579,12 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         signInWithSupabase,
         signUpWithSupabase,
         signOutWithSupabase,
+        sendPasswordResetEmail,
+        completePasswordReset,
+        createOrLinkUserAccount,
+        updateUserRoleAndStatus,
+        saveUserModulePermissions,
+        updateRoleDefinition,
         supplierInvoices,
         addSupplierInvoice,
         updateSupplierInvoice,

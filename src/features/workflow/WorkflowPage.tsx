@@ -26,6 +26,7 @@ import {
   Building2,
   FileCheck
 } from 'lucide-react';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 export const WorkflowPage: React.FC = () => {
   const {
@@ -63,8 +64,12 @@ export const WorkflowPage: React.FC = () => {
               <Workflow size={24} />
             </Box>
             <Box>
-              <Heading size="lg" color="#0f172a">
-                Enterprise Approval Workflows
+              <Heading size="lg" color="#0f172a" display="flex" alignItems="center" gap={1.5}>
+                <span>Enterprise Approval Workflows</span>
+                <HelpTip
+                  title="Central Sign-Off Hub"
+                  text="Approve or reject pending site material requisitions, vendor purchase orders, and staff salary advances from one unified queue."
+                />
               </Heading>
               <Text fontSize="xs" color="#64748b" mt={0.5}>
                 Multi-tier sign-off matrices for site requisitions, purchase orders, salary advances, and budgets.
@@ -78,6 +83,7 @@ export const WorkflowPage: React.FC = () => {
           <Text fontSize="xs" fontWeight="bold" color="#1e40af">
             {totalPendingActions} Actions Requiring Review
           </Text>
+          <HelpTip text="Total count of requisitions, purchase orders, and salary advances awaiting management authorization." size={12} />
         </Flex>
       </Flex>
 
@@ -97,6 +103,7 @@ export const WorkflowPage: React.FC = () => {
             onClick={() => setActiveTab('pending')}
           >
             Pending My Approval ({totalPendingActions})
+            <HelpTip text="Live queue of requests requiring sign-off before funds or materials are released." size={12} />
           </Button>
           <Button
             variant="plain"
@@ -111,6 +118,7 @@ export const WorkflowPage: React.FC = () => {
             onClick={() => setActiveTab('matrix')}
           >
             Authorization Matrices
+            <HelpTip text="View company spending thresholds and which executive roles authorize each transaction tier." size={12} />
           </Button>
         </Flex>
       </Box>
@@ -160,7 +168,7 @@ export const WorkflowPage: React.FC = () => {
                           {r.requestedBy} ({r.department})
                         </Table.Cell>
                         <Table.Cell fontSize="xs" color="#334155">
-                          {r.title} ({r.items.length} line items)
+                          {r.title} ({(r.items || []).length} line items)
                         </Table.Cell>
                         <Table.Cell fontSize="xs" textAlign="right" fontWeight="bold" color="#0f172a">
                           {r.totalEstimatedAmount !== undefined ? `${activeCompany.currency} ${r.totalEstimatedAmount.toLocaleString()}` : 'Unpriced'}

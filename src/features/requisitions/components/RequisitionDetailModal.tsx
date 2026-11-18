@@ -434,7 +434,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
         {/* Requested Items Table */}
         <Flex justify="space-between" align="center" mb={2}>
           <Heading size="xs" color="#334155" textTransform="uppercase">
-            Requested Material & Works Line Items ({requisition.items.length})
+            Requested Material & Works Line Items ({(requisition.items || []).length})
           </Heading>
           {requisition.supplier && (
             <Text fontSize="xs" color="#64748b">
@@ -457,7 +457,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {requisition.items.map((item, idx) => (
+              {(requisition.items || []).map((item, idx) => (
                 <Table.Row key={idx}>
                   <Table.Cell fontSize="xs">
                     {item.inventoryItemId ? (

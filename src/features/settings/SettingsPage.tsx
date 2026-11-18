@@ -35,6 +35,9 @@ import {
   Filter
 } from 'lucide-react';
 import { SupabaseSettingsTab } from './components/SupabaseSettingsTab';
+import { UserAccessManagementTab } from './components/UserAccessManagementTab';
+import { HelpTip } from '../../components/common/InfoTooltip';
+import { normalizeRoleName } from '../../services/rbacService';
 
 export const SettingsPage: React.FC = () => {
   const {
@@ -42,28 +45,56 @@ export const SettingsPage: React.FC = () => {
     companies,
     setActiveCompanyId,
     updateCompany,
-    employees,
     auditLogs,
     systemLogs,
+    currentUser,
     activeRole,
+    canAccessModule,
+    canPerform,
     mandatoryRequisitionOffices,
     updateMandatoryRequisitionOffices
   } = useERP();
 
+  const isSuperAdmin = normalizeRoleName(currentUser?.role) === 'Super Admin';
+  const canViewUserManagement = isSuperAdmin || canAccessModule('users') || canAccessModule('roles');
+  const canViewGeneralSettings = isSuperAdmin || canAccessModule('settings');
+  const canViewDatabaseTab = isSuperAdmin || canPerform('settings', 'manage');
+  const canEditCompany = isSuperAdmin || canPerform('settings', 'edit');
+
   const [searchParams, setSearchParams] = useSearchParams();
   const urlTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<'company' | 'modules' | 'audit' | 'system' | 'database'>(() => {
-    if (urlTab && ['company', 'modules', 'audit', 'system', 'database'].includes(urlTab)) {
-      return urlTab as any;
+  const allowedTabs = React.useMemo(() => {
+    const tabs: Array<'company' | 'users' | 'modules' | 'audit' | 'system' | 'database'> = [];
+    if (canViewGeneralSettings) tabs.push('company');
+    if (canViewUserManagement) tabs.push('users');
+    if (canViewGeneralSettings || canViewUserManagement) tabs.push('modules');
+    if (canViewGeneralSettings) {
+      tabs.push('audit', 'system');
     }
+    if (canViewDatabaseTab) tabs.push('database');
+    return tabs;
+  }, [canViewGeneralSettings, canViewUserManagement, canViewDatabaseTab]);
+
+  const [activeTab, setActiveTab] = useState<'company' | 'users' | 'modules' | 'audit' | 'system' | 'database'>(() => {
+    if (urlTab && ['company', 'users', 'modules', 'audit', 'system', 'database'].includes(urlTab)) {
+      return urlTab as 'company' | 'users' | 'modules' | 'audit' | 'system' | 'database';
+    }
+    if (!canViewGeneralSettings && canViewUserManagement) return 'users';
     return 'company';
   });
 
   useEffect(() => {
-    if (urlTab && ['company', 'modules', 'audit', 'system', 'database'].includes(urlTab)) {
+    if (urlTab && allowedTabs.includes(urlTab as any)) {
       setActiveTab(urlTab as any);
+    } else if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
+      setActiveTab(allowedTabs[0]);
     }
-  }, [urlTab]);
+  }, [urlTab, allowedTabs, activeTab]);
+
+  const switchTab = (tab: 'company' | 'users' | 'modules' | 'audit' | 'system' | 'database') => {
+    setActiveTab(tab);
+    setSearchParams({ tab });
+  };
   const [auditFilter, setAuditFilter] = useState('all');
   const [auditSearch, setAuditSearch] = useState('');
   const [formData, setFormData] = useState({
@@ -148,8 +179,12 @@ export const SettingsPage: React.FC = () => {
               <Sliders size={24} />
             </Box>
             <Box>
-              <Heading size="lg" color="#0f172a">
-                Enterprise & Workspace Settings
+              <Heading size="lg" color="#0f172a" display="flex" alignItems="center" gap={1.5}>
+                <span>Enterprise & Workspace Settings</span>
+                <HelpTip
+                  title="System Administration"
+                  text="Configure subsidiary company details, operating currency, staff module access permissions, mandatory requisition sign-offs, and Supabase database sync."
+                />
               </Heading>
               <Text fontSize="xs" color="#64748b" mt={0.5}>
                 Multi-subsidiary company configuration, operating currencies, corporate branding and module access rules.
@@ -168,76 +203,109 @@ export const SettingsPage: React.FC = () => {
       {/* Tabs */}
       <Box overflowX="auto" borderBottom="1px solid #e2e8f0" mb={6}>
         <Flex gap={4} minW="max-content">
-          <Button
-            variant="plain"
-            pb={3}
-            pt={1}
-            px={2}
-            borderBottom="2px solid"
-            borderColor={activeTab === 'company' ? '#2563eb' : 'transparent'}
-            color={activeTab === 'company' ? '#2563eb' : '#64748b'}
-            fontWeight={activeTab === 'company' ? 'bold' : 'medium'}
-            fontSize="sm"
-            onClick={() => setActiveTab('company')}
-          >
-            Company Profile & Entities
-          </Button>
-          <Button
-            variant="plain"
-            pb={3}
-            pt={1}
-            px={2}
-            borderBottom="2px solid"
-            borderColor={activeTab === 'modules' ? '#2563eb' : 'transparent'}
-            color={activeTab === 'modules' ? '#2563eb' : '#64748b'}
-            fontWeight={activeTab === 'modules' ? 'bold' : 'medium'}
-            fontSize="sm"
-            onClick={() => setActiveTab('modules')}
-          >
-            Employee Module Permissions Matrix
-          </Button>
-          <Button
-            variant="plain"
-            pb={3}
-            pt={1}
-            px={2}
-            borderBottom="2px solid"
-            borderColor={activeTab === 'audit' ? '#2563eb' : 'transparent'}
-            color={activeTab === 'audit' ? '#2563eb' : '#64748b'}
-            fontWeight={activeTab === 'audit' ? 'bold' : 'medium'}
-            fontSize="sm"
-            onClick={() => setActiveTab('audit')}
-          >
-            Enterprise Audit Trail ({auditLogs.length})
-          </Button>
-          <Button
-            variant="plain"
-            pb={3}
-            pt={1}
-            px={2}
-            borderBottom="2px solid"
-            borderColor={activeTab === 'system' ? '#2563eb' : 'transparent'}
-            color={activeTab === 'system' ? '#2563eb' : '#64748b'}
-            fontWeight={activeTab === 'system' ? 'bold' : 'medium'}
-            fontSize="sm"
-            onClick={() => setActiveTab('system')}
-          >
-            System Integrity Logs ({systemLogs.length})
-          </Button>
-          <Button
-            variant="plain"
-            pb={3}
-            pt={1}
-            px={2}
-            borderBottom="2px solid"
-            borderColor={activeTab === 'database' ? '#2563eb' : 'transparent'}
-            color={activeTab === 'database' ? '#2563eb' : '#64748b'}
-            fontWeight={activeTab === 'database' ? 'bold' : 'medium'}
-            fontSize="sm"
-            onClick={() => setActiveTab('database')}
-          >
-            <Database size={15} style={{ display: 'inline', marginRight: '6px' }} /> Supabase Database & SQL
-          </Button>
+          {canViewGeneralSettings && (
+            <Button
+              variant="plain"
+              pb={3}
+              pt={1}
+              px={2}
+              borderBottom="2px solid"
+              borderColor={activeTab === 'company' ? '#2563eb' : 'transparent'}
+              color={activeTab === 'company' ? '#2563eb' : '#64748b'}
+              fontWeight={activeTab === 'company' ? 'bold' : 'medium'}
+              fontSize="sm"
+              onClick={() => switchTab('company')}
+            >
+              Company Profile & Workspace
+              <HelpTip text="Edit legal company name, tax ID, currency symbol, and branding color." size={12} />
+            </Button>
+          )}
+          {canViewUserManagement && (
+            <Button
+              variant="plain"
+              pb={3}
+              pt={1}
+              px={2}
+              borderBottom="2px solid"
+              borderColor={activeTab === 'users' ? '#2563eb' : 'transparent'}
+              color={activeTab === 'users' ? '#2563eb' : '#64748b'}
+              fontWeight={activeTab === 'users' ? 'bold' : 'medium'}
+              fontSize="sm"
+              onClick={() => switchTab('users')}
+            >
+              <Shield size={14} style={{ display: 'inline', marginRight: '6px' }} />
+              User & Role Access Control
+              <HelpTip text="Manage individual ERP user accounts, employee links, role assignments, password resets, deactivation, and granular module permissions." size={12} />
+            </Button>
+          )}
+          {(canViewGeneralSettings || canViewUserManagement) && (
+            <Button
+              variant="plain"
+              pb={3}
+              pt={1}
+              px={2}
+              borderBottom="2px solid"
+              borderColor={activeTab === 'modules' ? '#2563eb' : 'transparent'}
+              color={activeTab === 'modules' ? '#2563eb' : '#64748b'}
+              fontWeight={activeTab === 'modules' ? 'bold' : 'medium'}
+              fontSize="sm"
+              onClick={() => switchTab('modules')}
+            >
+              Module Matrix & Governance Policy
+              <HelpTip text="Review role access policy and configure mandatory requisition approval offices." size={12} />
+            </Button>
+          )}
+          {canViewGeneralSettings && (
+            <Button
+              variant="plain"
+              pb={3}
+              pt={1}
+              px={2}
+              borderBottom="2px solid"
+              borderColor={activeTab === 'audit' ? '#2563eb' : 'transparent'}
+              color={activeTab === 'audit' ? '#2563eb' : '#64748b'}
+              fontWeight={activeTab === 'audit' ? 'bold' : 'medium'}
+              fontSize="sm"
+              onClick={() => switchTab('audit')}
+            >
+              Enterprise Audit Trail ({auditLogs.length})
+              <HelpTip text="Chronological compliance log of approvals, stock updates, BOQ edits, transfers, and financial postings." size={12} />
+            </Button>
+          )}
+          {canViewGeneralSettings && (
+            <Button
+              variant="plain"
+              pb={3}
+              pt={1}
+              px={2}
+              borderBottom="2px solid"
+              borderColor={activeTab === 'system' ? '#2563eb' : 'transparent'}
+              color={activeTab === 'system' ? '#2563eb' : '#64748b'}
+              fontWeight={activeTab === 'system' ? 'bold' : 'medium'}
+              fontSize="sm"
+              onClick={() => switchTab('system')}
+            >
+              System Integrity Logs ({systemLogs.length})
+              <HelpTip text="Technical event stream showing workspace sync, storage health, and automated system triggers." size={12} />
+            </Button>
+          )}
+          {canViewDatabaseTab && (
+            <Button
+              variant="plain"
+              pb={3}
+              pt={1}
+              px={2}
+              borderBottom="2px solid"
+              borderColor={activeTab === 'database' ? '#2563eb' : 'transparent'}
+              color={activeTab === 'database' ? '#2563eb' : '#64748b'}
+              fontWeight={activeTab === 'database' ? 'bold' : 'medium'}
+              fontSize="sm"
+              onClick={() => switchTab('database')}
+            >
+              <Database size={15} style={{ display: 'inline', marginRight: '6px' }} /> Supabase Database & SQL
+              <HelpTip text="Connect your live Supabase PostgreSQL project, download RBAC RLS migration SQL, and sync ERP data." size={12} />
+            </Button>
+          )}
         </Flex>
       </Box>
 
@@ -382,7 +450,7 @@ export const SettingsPage: React.FC = () => {
                   </SimpleGrid>
 
                   <Flex justify="flex-end" mt={2}>
-                    <Button size="sm" bg="#2563eb" color="white" type="submit" px={5}>
+                    <Button size="sm" bg="#2563eb" color="white" type="submit" px={5} disabled={!canEditCompany}>
                       <Save size={16} /> Save Changes
                     </Button>
                   </Flex>
@@ -391,81 +459,112 @@ export const SettingsPage: React.FC = () => {
             </Card.Root>
           </Box>
 
-          {/* Available Subsidiary Entities Switcher */}
+          {/* Corporate Subsidiaries (Super Admin) or Isolated Tenant Status */}
           <Box>
-            <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={5}>
-              <Heading size="sm" color="#0f172a" mb={1}>
-                Corporate Subsidiaries
-              </Heading>
-              <Text fontSize="xs" color="#64748b" mb={4}>
-                Switch between construction holding companies and joint ventures.
-              </Text>
+            {isSuperAdmin ? (
+              <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={5}>
+                <Heading size="sm" color="#0f172a" mb={1}>
+                  Corporate Subsidiaries (Super Admin)
+                </Heading>
+                <Text fontSize="xs" color="#64748b" mb={4}>
+                  Platform-wide access: switch between registered companies and subsidiaries.
+                </Text>
 
-              <Stack gap={2.5}>
-                {companies.map(c => (
-                  <Box
-                    key={c.id}
-                    as="button"
-                    onClick={() => setActiveCompanyId(c.id)}
-                    p={3.5}
-                    borderRadius="12px"
-                    border="1px solid"
-                    borderColor={c.id === activeCompany.id ? '#2563eb' : '#e2e8f0'}
-                    bg={c.id === activeCompany.id ? '#eff6ff' : 'white'}
-                    display="flex"
-                    alignItems="center"
-                    justifyContent="space-between"
-                    cursor="pointer"
-                    textAlign="left"
-                  >
-                    <Flex align="center" gap={3}>
-                      <Box
-                        w="32px"
-                        h="32px"
-                        borderRadius="8px"
-                        bg={c.themeColor}
-                        color="white"
-                        display="flex"
-                        alignItems="center"
-                        justifyContent="center"
-                        fontSize="xs"
-                        fontWeight="bold"
-                      >
-                        {c.code.slice(0, 2)}
-                      </Box>
-                      <Box>
-                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">
-                          {c.name}
-                        </Text>
-                        <Text fontSize="10px" color="#64748b">
-                          {c.code} • {c.currency}
-                        </Text>
-                      </Box>
-                    </Flex>
+                <Stack gap={2.5}>
+                  {companies.map(c => (
+                    <Box
+                      key={c.id}
+                      as="button"
+                      onClick={() => setActiveCompanyId(c.id)}
+                      p={3.5}
+                      borderRadius="12px"
+                      border="1px solid"
+                      borderColor={c.id === activeCompany.id ? '#2563eb' : '#e2e8f0'}
+                      bg={c.id === activeCompany.id ? '#eff6ff' : 'white'}
+                      display="flex"
+                      alignItems="center"
+                      justifyContent="space-between"
+                      cursor="pointer"
+                      textAlign="left"
+                    >
+                      <Flex align="center" gap={3}>
+                        <Box
+                          w="32px"
+                          h="32px"
+                          borderRadius="8px"
+                          bg={c.themeColor}
+                          color="white"
+                          display="flex"
+                          alignItems="center"
+                          justifyContent="center"
+                          fontSize="xs"
+                          fontWeight="bold"
+                        >
+                          {c.code.slice(0, 2)}
+                        </Box>
+                        <Box>
+                          <Text fontSize="xs" fontWeight="bold" color="#0f172a">
+                            {c.name}
+                          </Text>
+                          <Text fontSize="10px" color="#64748b">
+                            {c.code} • {c.currency}
+                          </Text>
+                        </Box>
+                      </Flex>
 
-                    {c.id === activeCompany.id && (
-                      <Badge colorPalette="blue" size="xs">
-                        Active
-                      </Badge>
-                    )}
-                  </Box>
-                ))}
-              </Stack>
-            </Card.Root>
+                      {c.id === activeCompany.id && (
+                        <Badge colorPalette="blue" size="xs">
+                          Active
+                        </Badge>
+                      )}
+                    </Box>
+                  ))}
+                </Stack>
+              </Card.Root>
+            ) : (
+              <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={5}>
+                <Flex align="center" gap={2} mb={2}>
+                  <Lock size={16} color="#2563eb" />
+                  <Heading size="sm" color="#0f172a">
+                    Isolated Company Workspace
+                  </Heading>
+                </Flex>
+                <Text fontSize="xs" color="#64748b" mb={3}>
+                  Your account is cryptographically scoped to <b>{activeCompany.name}</b> ({activeCompany.code}). Records from other companies are strictly isolated by database Row-Level Security.
+                </Text>
+                <Badge colorPalette="blue" size="sm">
+                  Single-Tenant Session Active
+                </Badge>
+              </Card.Root>
+            )}
           </Box>
         </SimpleGrid>
+      )}
+
+      {/* User & Role Access Control Tab */}
+      {activeTab === 'users' && canViewUserManagement && (
+        <UserAccessManagementTab />
       )}
 
       {/* Modules Permission Matrix */}
       {activeTab === 'modules' && (
         <Stack gap={6}>
           <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={6}>
-          <Heading size="sm" color="#0f172a" mb={1}>
-            Role-Based Module Authorization Matrix
-          </Heading>
-          <Text fontSize="xs" color="#64748b" mb={4}>
-            Controls navigation visibility and operational authorization across ERP departments.
-          </Text>
+          <Flex justify="space-between" align={{ base: 'flex-start', sm: 'center' }} direction={{ base: 'column', sm: 'row' }} gap={3} mb={4}>
+            <Box>
+              <Heading size="sm" color="#0f172a" mb={1}>
+                Role-Based Module Authorization Reference
+              </Heading>
+              <Text fontSize="xs" color="#64748b">
+                Super Admin is the exclusive platform role with unrestricted access to all modules including Role Portals &amp; Role Policies. Managing Directors govern operations within their company only.
+              </Text>
+            </Box>
+            {canViewUserManagement && (
+              <Button size="xs" colorPalette="blue" onClick={() => switchTab('users')}>
+                Open Live User &amp; Permission Editor
+              </Button>
+            )}
+          </Flex>
 
           <Box overflowX="auto">
             <Table.Root size="sm" striped minW="750px">
@@ -481,7 +580,10 @@ export const SettingsPage: React.FC = () => {
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {modulesList.map(mod => (
+              {[
+                ...modulesList,
+                { key: 'portals', label: 'Role Portals & Switcher', desc: 'Cross-role persona switching & tenant admin console' }
+              ].map(mod => (
                 <Table.Row key={mod.key}>
                   <Table.Cell>
                     <Text fontSize="xs" fontWeight="bold" color="#0f172a">
@@ -491,8 +593,14 @@ export const SettingsPage: React.FC = () => {
                       {mod.desc}
                     </Text>
                   </Table.Cell>
-                  <Table.Cell><Badge colorPalette="green" size="xs">Full Access</Badge></Table.Cell>
-                  <Table.Cell><Badge colorPalette="green" size="xs">Full Access</Badge></Table.Cell>
+                  <Table.Cell><Badge colorPalette="green" size="xs">Full Platform</Badge></Table.Cell>
+                  <Table.Cell>
+                    {mod.key === 'portals' ? (
+                      <Badge colorPalette="gray" size="xs">Super Admin Only</Badge>
+                    ) : (
+                      <Badge colorPalette="blue" size="xs">Company Scoped</Badge>
+                    )}
+                  </Table.Cell>
                   <Table.Cell>
                     {['projects', 'requisitions', 'rmc', 'chat'].includes(mod.key) ? (
                       <Badge colorPalette="blue" size="xs">Authorized</Badge>
@@ -793,7 +901,7 @@ export const SettingsPage: React.FC = () => {
       )}
 
       {/* Supabase Database & SQL Console */}
-      {activeTab === 'database' && (
+      {activeTab === 'database' && canViewDatabaseTab && (
         <SupabaseSettingsTab />
       )}
     </Box>

@@ -38,6 +38,7 @@ import {
   Check,
   X
 } from 'lucide-react';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -80,8 +81,9 @@ export const DashboardPage: React.FC = () => {
               <Box p={1.5} bg="#eff6ff" color="#2563eb" borderRadius="8px">
                 <Building2 size={20} />
               </Box>
-              <Heading size="lg" color="#0f172a" fontWeight="bold">
+              <Heading size="lg" color="#0f172a" fontWeight="bold" display="flex" alignItems="center" gap={2}>
                 Company Overview & Operations
+                <HelpTip label="Executive control tower summarizing active sites, financial burn, pending material requisitions, store alerts, plant fleet, and active workforce." />
               </Heading>
               <Badge size="sm" colorPalette="blue" variant="solid">
                 {activeCompany.code}
@@ -158,9 +160,12 @@ export const DashboardPage: React.FC = () => {
         {/* Tile 1: Active Construction Sites */}
         <Card.Root bg="#ffffff" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex justify="space-between" align="center">
-            <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
-              Active Job Sites
-            </Text>
+            <Flex align="center" gap={1}>
+              <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
+                Active Job Sites
+              </Text>
+              <HelpTip label="Count of construction sites currently under active execution (status: In Progress)." />
+            </Flex>
             <Box p={1.5} bg="#eff6ff" color="#2563eb" borderRadius="8px">
               <HardHat size={16} />
             </Box>
@@ -177,9 +182,12 @@ export const DashboardPage: React.FC = () => {
         {/* Tile 2: Project Budgets */}
         <Card.Root bg="#ffffff" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex justify="space-between" align="center">
-            <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
-              Total Budgets
-            </Text>
+            <Flex align="center" gap={1}>
+              <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
+                Total Budgets
+              </Text>
+              <HelpTip label="Sum of agreed contract lump sums across all projects compared to actual recorded direct spend." />
+            </Flex>
             <Box p={1.5} bg="#ecfdf5" color="#059669" borderRadius="8px">
               <Wallet size={16} />
             </Box>
@@ -196,9 +204,12 @@ export const DashboardPage: React.FC = () => {
         {/* Tile 3: Pending Requisitions */}
         <Card.Root bg="#ffffff" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex justify="space-between" align="center">
-            <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
-              Material Requests
-            </Text>
+            <Flex align="center" gap={1}>
+              <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
+                Material Requests
+              </Text>
+              <HelpTip label="Site material requisitions awaiting management sign-off before warehouse stock allocation or PO generation." />
+            </Flex>
             <Box p={1.5} bg="#fffbeb" color="#d97706" borderRadius="8px">
               <ClipboardList size={16} />
             </Box>
@@ -217,9 +228,12 @@ export const DashboardPage: React.FC = () => {
         {/* Tile 4: Store Buffer & Low Stock */}
         <Card.Root bg="#ffffff" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex justify="space-between" align="center">
-            <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
-              Low Stock Alert
-            </Text>
+            <Flex align="center" gap={1}>
+              <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
+                Low Stock Alert
+              </Text>
+              <HelpTip label="Inventory items whose available stock has fallen at or below minimum reorder safety buffers." />
+            </Flex>
             <Box p={1.5} bg={lowStockItems.length > 0 ? "#fef2f2" : "#f8fafc"} color={lowStockItems.length > 0 ? "#dc2626" : "#64748b"} borderRadius="8px">
               <Boxes size={16} />
             </Box>
@@ -238,9 +252,12 @@ export const DashboardPage: React.FC = () => {
         {/* Tile 5: Plant Fleet */}
         <Card.Root bg="#ffffff" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex justify="space-between" align="center">
-            <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
-              Machinery & Trucks
-            </Text>
+            <Flex align="center" gap={1}>
+              <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
+                Machinery & Trucks
+              </Text>
+              <HelpTip label="Registered heavy earthmoving plant, cranes, batching mixers, and site vehicles across the fleet." />
+            </Flex>
             <Box p={1.5} bg="#fef3c7" color="#d97706" borderRadius="8px">
               <Truck size={16} />
             </Box>
@@ -257,9 +274,12 @@ export const DashboardPage: React.FC = () => {
         {/* Tile 6: Verified Workforce */}
         <Card.Root bg="#ffffff" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex justify="space-between" align="center">
-            <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
-              Workforce on Site
-            </Text>
+            <Flex align="center" gap={1}>
+              <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
+                Workforce on Site
+              </Text>
+              <HelpTip label="Total salaried staff, site engineers, supervisors, and trade workers registered in HR." />
+            </Flex>
             <Box p={1.5} bg="#f3e8ff" color="#7c3aed" borderRadius="8px">
               <Users size={16} />
             </Box>

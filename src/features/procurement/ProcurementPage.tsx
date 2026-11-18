@@ -17,6 +17,7 @@ import { GoodsReceivedNotesTab } from './components/GoodsReceivedNotesTab';
 import { SuppliersTab } from './components/SuppliersTab';
 import { ProcurementAnalyticsTab } from './components/ProcurementAnalyticsTab';
 import { PageActionGuide } from '../../components/common/PageActionGuide';
+import { HelpTip } from '../../components/common/InfoTooltip';
 import {
   ShoppingCart,
   PackageCheck,
@@ -50,9 +51,12 @@ export const ProcurementPage: React.FC = () => {
                 <ShoppingCart size={26} />
               </Box>
               <Box>
-                <Heading size="lg" color="#0f172a" fontWeight="bold">
-                  Procurement & Materials Supply Chain
-                </Heading>
+                <Flex align="center" gap={2}>
+                  <Heading size="lg" color="#0f172a" fontWeight="bold">
+                    Procurement & Materials Supply Chain
+                  </Heading>
+                  <HelpTip label="End-to-end vendor purchasing lifecycle linked directly to approved Site Requisitions, Warehouse Stock GRNs, and Accounting Payables." />
+                </Flex>
                 <Text fontSize="xs" color="#64748b" mt={0.5}>
                   Vendor purchase orders, site Goods Received Notes (GRN), supplier registries, and material spend tracking.
                 </Text>
@@ -91,6 +95,7 @@ export const ProcurementPage: React.FC = () => {
             onClick={() => setActiveTab('pos')}
           >
             <ShoppingCart size={15} /> Purchase Orders ({purchaseOrders.length})
+            <HelpTip label="Create, review, approve, flag, reject, or print supplier Purchase Orders linked to site projects or requisitions." />
           </Button>
 
           <Button
@@ -100,6 +105,7 @@ export const ProcurementPage: React.FC = () => {
             onClick={() => setActiveTab('grn')}
           >
             <PackageCheck size={15} /> Goods Received Notes ({goodsReceivedNotes.length})
+            <HelpTip label="Inspect and log physical vendor deliveries against open POs, automatically updating Warehouse inventory." />
           </Button>
 
           <Button
@@ -109,6 +115,7 @@ export const ProcurementPage: React.FC = () => {
             onClick={() => setActiveTab('suppliers')}
           >
             <Building2 size={15} /> Suppliers Directory ({suppliers.length})
+            <HelpTip label="Pre-qualified material suppliers, contact details, trade categories, and payment terms." />
           </Button>
 
           <Button
@@ -118,6 +125,7 @@ export const ProcurementPage: React.FC = () => {
             onClick={() => setActiveTab('analytics')}
           >
             <BarChart3 size={15} /> Spend & Compliance Analytics
+            <HelpTip label="Vendor spend concentration, PO approval turnaround, and fulfillment rate metrics." />
           </Button>
         </Flex>
       </Card.Root>

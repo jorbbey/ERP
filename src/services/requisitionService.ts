@@ -178,6 +178,8 @@ export const requisitionService = {
 
     req.status = status;
 
+    if (!Array.isArray(req.items)) req.items = [];
+
     if (status === 'Approved') {
       req.approvedBy = actorName;
       req.approvalDate = new Date().toISOString().split('T')[0];

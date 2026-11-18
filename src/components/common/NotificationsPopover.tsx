@@ -20,15 +20,19 @@ interface Props {
 
 export const NotificationsPopover: React.FC<Props> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
-  const { requisitions, inventory, leaves, purchaseOrders } = useERP();
+  const { requisitions, inventory, leaves, canAccessModule } = useERP();
 
   if (!isOpen) return null;
 
-  const pendingReqs = requisitions.filter(r => 
-    r.status === 'Pending Review' || (r.status as string).includes('Pending')
-  );
-  const lowStock = inventory.filter(i => i.currentStock <= i.minLevel);
-  const pendingLeaves = leaves.filter(l => l.status === 'Pending');
+  const pendingReqs = canAccessModule('requisitions')
+    ? requisitions.filter(r => r.status === 'Pending Review' || (r.status as string).includes('Pending'))
+    : [];
+  const lowStock = canAccessModule('inventory')
+    ? inventory.filter(i => i.currentStock <= i.minLevel)
+    : [];
+  const pendingLeaves = (canAccessModule('hr') || canAccessModule('employees'))
+    ? leaves.filter(l => l.status === 'Pending')
+    : [];
 
   const totalCount = pendingReqs.length + lowStock.length + pendingLeaves.length;
 
@@ -124,7 +128,7 @@ export const NotificationsPopover: React.FC<Props> = ({ isOpen, onClose }) => {
                           Requisition {r.requisitionNo}
                         </Text>
                         <Text fontSize="11px" color="#b45309">
-                          Awaiting review from {r.requestedBy} ({r.items.length} items)
+                          Awaiting review from {r.requestedBy} ({(r.items || []).length} items)
                         </Text>
                       </Box>
                     </Flex>
@@ -207,15 +211,19 @@ export const NotificationsPopover: React.FC<Props> = ({ isOpen, onClose }) => {
           bg="#f8fafc" 
           borderTop="1px solid #e2e8f0"
         >
-          <Button 
-            size="xs" 
-            variant="ghost" 
-            color="#2563eb" 
-            fontWeight="bold"
-            onClick={() => handleNavigate('/workflow')}
-          >
-            All Workflows <ArrowRight size={12} style={{ marginLeft: '4px' }} />
-          </Button>
+          {canAccessModule('workflow') ? (
+            <Button 
+              size="xs" 
+              variant="ghost" 
+              color="#2563eb" 
+              fontWeight="bold"
+              onClick={() => handleNavigate('/workflow')}
+            >
+              All Workflows <ArrowRight size={12} style={{ marginLeft: '4px' }} />
+            </Button>
+          ) : (
+            <Box />
+          )}
           <Text fontSize="10px" color="#94a3b8">Real-time sync</Text>
         </Flex>
       </Box>

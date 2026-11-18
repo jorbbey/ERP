@@ -21,6 +21,7 @@ import { RequisitionCreateModal } from './components/RequisitionCreateModal';
 import { RequisitionDetailModal } from './components/RequisitionDetailModal';
 import { RequisitionVoucherModal } from './components/RequisitionVoucherModal';
 import { PageActionGuide } from '../../components/common/PageActionGuide';
+import { HelpTip } from '../../components/common/InfoTooltip';
 import { 
   ClipboardList, 
   Plus, 
@@ -116,9 +117,12 @@ export const RequisitionsPage: React.FC = () => {
                 <ClipboardList size={26} />
               </Box>
               <Box>
-                <Heading size="lg" color="#0f172a" fontWeight="bold">
-                  Requisition & Site Dispatches
-                </Heading>
+                <Flex align="center" gap={2}>
+                  <Heading size="lg" color="#0f172a" fontWeight="bold">
+                    Requisition & Site Dispatches
+                  </Heading>
+                  <HelpTip label="Formal material request lifecycle from site submission and approval through store reservation, PO conversion, and delivery waybills." />
+                </Flex>
                 <Text fontSize="xs" color="#64748b" mt={0.5}>
                   Site engineer material requests, management review workflow, warehouse stock allocations, and transport waybills.
                 </Text>
@@ -164,7 +168,10 @@ export const RequisitionsPage: React.FC = () => {
       {/* KPI Cards */}
       <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} gap={4}>
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Total Requisitioned Value</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Total Requisitioned Value</Text>
+            <HelpTip label="Estimated total monetary value of all site material requests submitted across projects." />
+          </Flex>
           <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
             {activeCompany.currency} {totalRequisitionValue.toLocaleString()}
           </Text>
@@ -172,7 +179,10 @@ export const RequisitionsPage: React.FC = () => {
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Awaiting Approval</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Awaiting Approval</Text>
+            <HelpTip label="Requests pending verification or executive sign-off by mandatory office approvers." />
+          </Flex>
           <Flex align="center" gap={1.5} mt={1}>
             <Clock size={20} color="#d97706" />
             <Text fontSize="xl" fontWeight="black" color="#d97706">{pendingCount} Pending</Text>
@@ -181,7 +191,10 @@ export const RequisitionsPage: React.FC = () => {
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Ready for Dispatch</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Ready for Dispatch</Text>
+            <HelpTip label="Approved requests ready to reserve stock in Warehouse & Stock or convert into Purchase Orders." />
+          </Flex>
           <Flex align="center" gap={1.5} mt={1}>
             <CheckCircle2 size={20} color="#16a34a" />
             <Text fontSize="xl" fontWeight="black" color="#16a34a">{approvedCount} Approved</Text>
@@ -190,7 +203,10 @@ export const RequisitionsPage: React.FC = () => {
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Active Site Waybills</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Active Site Waybills</Text>
+            <HelpTip label="Truck gate passes and delivery waybills confirming goods dispatched to construction sites." />
+          </Flex>
           <Flex align="center" gap={1.5} mt={1}>
             <Truck size={20} color="#2563eb" />
             <Text fontSize="xl" fontWeight="black" color="#2563eb">{waybills.length} Delivery Notes</Text>
@@ -202,13 +218,15 @@ export const RequisitionsPage: React.FC = () => {
       {/* Main Tabs Navigation */}
       <Flex borderBottom="2px solid #e2e8f0" gap={4} overflowX="auto" pb="1px">
         {[
-          { id: 'requisitions', label: `Requisitions Register (${requisitions.length})` },
-          { id: 'dispatch', label: `Dispatch Requests Queue (${dispatchRequests.length})` },
-          { id: 'waybills', label: `Waybills & Delivery Notes (${waybills.length})` }
+          { id: 'requisitions', label: `Requisitions Register (${requisitions.length})`, tip: 'Full register of all material requests with approvals, comments, and voucher printing.' },
+          { id: 'dispatch', label: `Dispatch Requests Queue (${dispatchRequests.length})`, tip: 'Warehouse truck loading queue for approved site requisitions.' },
+          { id: 'waybills', label: `Waybills & Delivery Notes (${waybills.length})`, tip: 'Signed transport gate passes and site receipt confirmations.' }
         ].map((tab) => (
-          <Box
+          <Flex
             key={tab.id}
             as="button"
+            align="center"
+            gap={1}
             pb={3}
             fontSize="sm"
             fontWeight={mainTab === tab.id ? 'bold' : 'medium'}
@@ -218,8 +236,9 @@ export const RequisitionsPage: React.FC = () => {
             whiteSpace="nowrap"
             onClick={() => setMainTab(tab.id as any)}
           >
-            {tab.label}
-          </Box>
+            <Text>{tab.label}</Text>
+            <HelpTip label={tab.tip} />
+          </Flex>
         ))}
       </Flex>
 
@@ -326,10 +345,17 @@ export const RequisitionsPage: React.FC = () => {
                           </Badge>
                         </Table.Cell>
                         <Table.Cell fontSize="xs">
-                          <Text color="#475569">{req.items.length} item{req.items.length !== 1 ? 's' : ''}</Text>
-                          <Text fontSize="10px" color="#94a3b8" truncate maxW="150px">
-                            {req.items.map(i => `${i.itemName} (${i.quantityRequired} ${i.unit})`).join(', ')}
-                          </Text>
+                          {(() => {
+                            const reqItems = Array.isArray(req.items) ? req.items : [];
+                            return (
+                              <>
+                                <Text color="#475569">{reqItems.length} item{reqItems.length !== 1 ? 's' : ''}</Text>
+                                <Text fontSize="10px" color="#94a3b8" truncate maxW="150px">
+                                  {reqItems.map(i => `${i.itemName} (${i.quantityRequired} ${i.unit})`).join(', ')}
+                                </Text>
+                              </>
+                            );
+                          })()}
                         </Table.Cell>
                         <Table.Cell fontSize="xs" fontWeight="bold" color={req.totalEstimatedAmount ? '#16a34a' : '#64748b'}>
                           {req.totalEstimatedAmount !== undefined && req.totalEstimatedAmount !== null

@@ -43,6 +43,7 @@ import {
 import { ExcelImportModal, TemplateColumn } from '../../../components/common/ExcelImportModal';
 import { EmployeeFormModal } from './EmployeeFormModal';
 import { EmployeeProfileModal } from './EmployeeProfileModal';
+import { ALL_USER_ROLES, canAssignRole, normalizeRoleName } from '../../../services/rbacService';
 
 const employeeTemplateColumns: TemplateColumn[] = [
   { key: 'name', label: 'Full Employee Name', required: true, type: 'string', description: 'Legal name of staff member', example: 'Engr. Emeka Obi' },
@@ -93,13 +94,25 @@ export const EmployeeDirectoryTab: React.FC = () => {
     employeeCustomFields,
     addCustomField,
     activeCompany,
+    currentUser,
+    canPerform,
     loginAsEmployee,
     provisionEmployeeAccount,
     updateEmployeeLoginStatus,
     revokeEmployeeLoginAccess,
-    bulkImportEmployees,
-    activeRole
+    sendPasswordResetEmail,
+    bulkImportEmployees
   } = useERP();
+
+  const realActorRole = normalizeRoleName(currentUser?.role || 'Staff');
+  const isSuperAdmin = realActorRole === 'Super Admin';
+  const canCreateEmployee = isSuperAdmin || canPerform('hr', 'create');
+  const canEditEmployee = isSuperAdmin || canPerform('hr', 'edit');
+  const canDeleteEmployee = isSuperAdmin || canPerform('hr', 'delete');
+  const canExportEmployee = isSuperAdmin || canPerform('hr', 'export');
+  const canProvisionUsers = isSuperAdmin || canPerform('users', 'create');
+  const canManageUsers = isSuperAdmin || canPerform('users', 'edit') || canPerform('users', 'manage');
+  const assignableRoles = ALL_USER_ROLES.filter(r => canAssignRole(realActorRole, r));
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
@@ -127,10 +140,12 @@ export const EmployeeDirectoryTab: React.FC = () => {
     loginEmail: '',
     loginRole: 'Staff',
     activationMethod: 'credentials',
-    tempPassword: 'Password@2026'
+    tempPassword: ''
   });
+  const [isProvisioning, setIsProvisioning] = useState(false);
   const [provisionError, setProvisionError] = useState<string | null>(null);
   const [provisionSuccess, setProvisionSuccess] = useState<string | null>(null);
+  const [resetFeedback, setResetFeedback] = useState<string | null>(null);
 
   // Archive prompt modal
   const [archivingEmp, setArchivingEmp] = useState<Employee | null>(null);
@@ -223,11 +238,12 @@ export const EmployeeDirectoryTab: React.FC = () => {
     setProvisioningEmp(emp);
     setProvisionError(null);
     setProvisionSuccess(null);
+    const preferredRole = canAssignRole(realActorRole, emp.role) ? normalizeRoleName(emp.role) : 'Staff';
     setProvisionForm({
       loginEmail: emp.email || `${emp.code.toLowerCase()}@${activeCompany.name.toLowerCase().replace(/[^a-z]/g, '')}.com`,
-      loginRole: emp.role || 'Staff',
+      loginRole: preferredRole,
       activationMethod: 'credentials',
-      tempPassword: `Pass@${Math.floor(1000 + Math.random() * 9000)}`
+      tempPassword: ''
     });
   };
 
@@ -235,26 +251,42 @@ export const EmployeeDirectoryTab: React.FC = () => {
     setAccessManageEmp(emp);
     setProvisionError(null);
     setProvisionSuccess(null);
+    setResetFeedback(null);
   };
 
-  const handleConfirmProvision = (e: React.FormEvent) => {
+  const handleConfirmProvision = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!provisioningEmp) return;
     if (!provisionForm.loginEmail.trim()) {
       setProvisionError('Login email is required.');
       return;
     }
+    if (provisionForm.activationMethod === 'credentials' && provisionForm.tempPassword.trim().length < 8) {
+      setProvisionError('Initial password must be at least 8 characters long.');
+      return;
+    }
 
-    const res = provisionEmployeeAccount({
+    setIsProvisioning(true);
+    setProvisionError(null);
+    const res = await provisionEmployeeAccount({
       employeeId: provisioningEmp.id,
+      companyId: provisioningEmp.companyId || activeCompany.id,
       loginEmail: provisionForm.loginEmail.trim(),
       loginRole: provisionForm.loginRole,
       activationMethod: provisionForm.activationMethod,
-      tempPassword: provisionForm.tempPassword
+      tempPassword:
+        provisionForm.activationMethod === 'credentials'
+          ? provisionForm.tempPassword.trim()
+          : undefined
     });
+    setIsProvisioning(false);
 
     if (res.success) {
-      setProvisionSuccess(`System login access provisioned for ${provisioningEmp.name}!`);
+      setProvisionSuccess(
+        provisionForm.activationMethod === 'invitation'
+          ? `Account created and password-setup link emailed to ${provisionForm.loginEmail.trim()}!`
+          : `System login access provisioned for ${provisioningEmp.name}!`
+      );
       setTimeout(() => {
         setProvisioningEmp(null);
         setProvisionSuccess(null);
@@ -262,6 +294,18 @@ export const EmployeeDirectoryTab: React.FC = () => {
     } else {
       setProvisionError(res.error || 'Failed to provision login credentials.');
     }
+  };
+
+  const handleSendPasswordReset = async () => {
+    if (!accessManageEmp) return;
+    const email = accessManageEmp.loginEmail || accessManageEmp.email;
+    if (!email) return;
+    const res = await sendPasswordResetEmail(email);
+    setResetFeedback(
+      res.success
+        ? `Password reset email sent to ${email}.`
+        : `Could not dispatch reset email: ${res.error || 'Unknown error'}`
+    );
   };
 
   const handleChangeStatus = (status: 'Active' | 'Suspended' | 'Deactivated') => {
@@ -368,41 +412,49 @@ export const EmployeeDirectoryTab: React.FC = () => {
             >
               <SlidersHorizontal size={14} /> Columns
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setShowCustomFieldModal(true)}
-            >
-              + Custom Field
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleExportCSV}
-            >
-              <Download size={14} /> Export CSV
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              borderColor="#cbd5e1"
-              color="#334155"
-              onClick={() => setShowImportModal(true)}
-              fontWeight="medium"
-            >
-              <FileSpreadsheet size={14} color="#16a34a" /> Import Staff (Excel)
-            </Button>
-            <Button
-              size="sm"
-              colorPalette="blue"
-              onClick={() => {
-                setEditingEmployee(null);
-                setShowFormModal(true);
-              }}
-              fontWeight="bold"
-            >
-              <Plus size={14} /> New Employee
-            </Button>
+            {canEditEmployee && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowCustomFieldModal(true)}
+              >
+                + Custom Field
+              </Button>
+            )}
+            {canExportEmployee && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleExportCSV}
+              >
+                <Download size={14} /> Export CSV
+              </Button>
+            )}
+            {canCreateEmployee && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  borderColor="#cbd5e1"
+                  color="#334155"
+                  onClick={() => setShowImportModal(true)}
+                  fontWeight="medium"
+                >
+                  <FileSpreadsheet size={14} color="#16a34a" /> Import Staff (Excel)
+                </Button>
+                <Button
+                  size="sm"
+                  colorPalette="blue"
+                  onClick={() => {
+                    setEditingEmployee(null);
+                    setShowFormModal(true);
+                  }}
+                  fontWeight="bold"
+                >
+                  <Plus size={14} /> New Employee
+                </Button>
+              </>
+            )}
           </Flex>
         </Flex>
 
@@ -668,19 +720,21 @@ export const EmployeeDirectoryTab: React.FC = () => {
                         >
                           {emp.loginStatus || 'Active'}
                         </Badge>
-                        <Button
-                          size="2xs"
-                          variant="ghost"
-                          color="#2563eb"
-                          p={1}
-                          h="20px"
-                          onClick={() => handleOpenManageAccess(emp)}
-                          title="Manage Login & Security Access"
-                        >
-                          <KeyRound size={12} />
-                        </Button>
+                        {canManageUsers && (
+                          <Button
+                            size="2xs"
+                            variant="ghost"
+                            color="#2563eb"
+                            p={1}
+                            h="20px"
+                            onClick={() => handleOpenManageAccess(emp)}
+                            title="Manage Login & Security Access"
+                          >
+                            <KeyRound size={12} />
+                          </Button>
+                        )}
                       </Flex>
-                    ) : (
+                    ) : canProvisionUsers ? (
                       <Button
                         size="2xs"
                         variant="outline"
@@ -694,20 +748,24 @@ export const EmployeeDirectoryTab: React.FC = () => {
                       >
                         <KeyRound size={11} style={{ marginRight: '3px' }} /> Provision Login
                       </Button>
+                    ) : (
+                      <Badge size="xs" colorPalette="gray">No Login</Badge>
                     )}
                   </Table.Cell>
 
                   <Table.Cell textAlign="right">
                     <Flex justify="flex-end" gap={1}>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        color={emp.hasLoginAccount ? '#2563eb' : '#d97706'}
-                        onClick={() => emp.hasLoginAccount ? handleOpenManageAccess(emp) : handleOpenProvisionAccess(emp)}
-                        title={emp.hasLoginAccount ? `Manage Access (${emp.loginStatus || 'Active'})` : 'Provision Login Account'}
-                      >
-                        <KeyRound size={13} />
-                      </Button>
+                      {(emp.hasLoginAccount ? canManageUsers : canProvisionUsers) && (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          color={emp.hasLoginAccount ? '#2563eb' : '#d97706'}
+                          onClick={() => emp.hasLoginAccount ? handleOpenManageAccess(emp) : handleOpenProvisionAccess(emp)}
+                          title={emp.hasLoginAccount ? `Manage Access (${emp.loginStatus || 'Active'})` : 'Provision Login Account'}
+                        >
+                          <KeyRound size={13} />
+                        </Button>
+                      )}
                       <Button
                         size="xs"
                         variant="ghost"
@@ -717,47 +775,53 @@ export const EmployeeDirectoryTab: React.FC = () => {
                       >
                         <Eye size={13} />
                       </Button>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        color="#475569"
-                        onClick={() => {
-                          setEditingEmployee(emp);
-                          setShowFormModal(true);
-                        }}
-                        title="Edit Record"
-                      >
-                        <Edit2 size={13} />
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        color="#059669"
-                        onClick={() => loginAsEmployee(emp)}
-                        title="Impersonate / Switch Persona"
-                      >
-                        <ShieldCheck size={13} />
-                      </Button>
-                      {emp.status === 'Archived' ? (
+                      {canEditEmployee && (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          color="#475569"
+                          onClick={() => {
+                            setEditingEmployee(emp);
+                            setShowFormModal(true);
+                          }}
+                          title="Edit Record"
+                        >
+                          <Edit2 size={13} />
+                        </Button>
+                      )}
+                      {isSuperAdmin && (
                         <Button
                           size="xs"
                           variant="ghost"
                           color="#059669"
-                          onClick={() => restoreEmployee(emp.id)}
-                          title="Restore Employee"
+                          onClick={() => loginAsEmployee(emp)}
+                          title="Super Admin: Impersonate / Preview Role Persona"
                         >
-                          <RotateCcw size={13} />
+                          <ShieldCheck size={13} />
                         </Button>
-                      ) : (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          color="#dc2626"
-                          onClick={() => setArchivingEmp(emp)}
-                          title="Archive Record"
-                        >
-                          <Archive size={13} />
-                        </Button>
+                      )}
+                      {canDeleteEmployee && (
+                        emp.status === 'Archived' ? (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            color="#059669"
+                            onClick={() => restoreEmployee(emp.id)}
+                            title="Restore Employee"
+                          >
+                            <RotateCcw size={13} />
+                          </Button>
+                        ) : (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            color="#dc2626"
+                            onClick={() => setArchivingEmp(emp)}
+                            title="Archive Record"
+                          >
+                            <Archive size={13} />
+                          </Button>
+                        )
                       )}
                     </Flex>
                   </Table.Cell>
@@ -994,15 +1058,9 @@ export const EmployeeDirectoryTab: React.FC = () => {
                       value={provisionForm.loginRole}
                       onChange={e => setProvisionForm({ ...provisionForm, loginRole: e.target.value as UserRole })}
                     >
-                      <option value="Staff">Staff (Standard Jobsite Access)</option>
-                      <option value="Site Engineer">Site Engineer</option>
-                      <option value="Project Manager">Project Manager</option>
-                      <option value="Storekeeper">Storekeeper / Store Officer</option>
-                      <option value="Procurement Officer">Procurement Officer</option>
-                      <option value="Accountant">Accountant</option>
-                      <option value="Finance Manager">Finance Manager</option>
-                      <option value="HR Manager">HR Manager</option>
-                      <option value="Managing Director">Managing Director (Company Admin)</option>
+                      {assignableRoles.map(roleOpt => (
+                        <option key={roleOpt} value={roleOpt}>{roleOpt}</option>
+                      ))}
                     </NativeSelect.Field>
                   </NativeSelect.Root>
                 </Box>
@@ -1018,7 +1076,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
                       colorPalette={provisionForm.activationMethod === 'credentials' ? 'blue' : 'gray'}
                       onClick={() => setProvisionForm({ ...provisionForm, activationMethod: 'credentials' })}
                     >
-                      Direct Credentials (Active)
+                      Set Initial Password
                     </Button>
                     <Button
                       type="button"
@@ -1028,30 +1086,33 @@ export const EmployeeDirectoryTab: React.FC = () => {
                       colorPalette={provisionForm.activationMethod === 'invitation' ? 'blue' : 'gray'}
                       onClick={() => setProvisionForm({ ...provisionForm, activationMethod: 'invitation' })}
                     >
-                      Email Invitation (Pending)
+                      Send Setup / Reset Email
                     </Button>
                   </Flex>
                 </Box>
 
                 {provisionForm.activationMethod === 'credentials' && (
                   <Box>
-                    <Text fontSize="xs" fontWeight="semibold" color="#334155" mb={1}>Temporary Initial Password</Text>
+                    <Text fontSize="xs" fontWeight="semibold" color="#334155" mb={1}>Initial Password (min 8 chars) *</Text>
                     <Input
                       size="sm"
+                      type="password"
                       value={provisionForm.tempPassword}
                       onChange={e => setProvisionForm({ ...provisionForm, tempPassword: e.target.value })}
+                      placeholder="Enter initial secure password"
+                      minLength={8}
                       required
                     />
-                    <Text fontSize="10px" color="#64748b" mt={0.5}>Share securely with employee. Employee will be prompted to change password.</Text>
+                    <Text fontSize="10px" color="#64748b" mt={0.5}>Stored securely in Supabase Auth. Employee should change password after signing in.</Text>
                   </Box>
                 )}
 
                 <Flex justify="flex-end" gap={2} mt={3} pt={2} borderTop="1px solid #f1f5f9">
-                  <Button size="sm" variant="outline" onClick={() => setProvisioningEmp(null)}>
+                  <Button size="sm" variant="outline" onClick={() => setProvisioningEmp(null)} disabled={isProvisioning}>
                     Cancel
                   </Button>
-                  <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} type="submit" fontWeight="bold">
-                    Provision Credentials
+                  <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} type="submit" fontWeight="bold" disabled={isProvisioning}>
+                    {isProvisioning ? 'Provisioning...' : 'Provision Account'}
                   </Button>
                 </Flex>
               </Stack>
@@ -1130,8 +1191,8 @@ export const EmployeeDirectoryTab: React.FC = () => {
 
               {/* Status Actions */}
               <Box>
-                <Text fontSize="xs" fontWeight="bold" color="#334155" mb={2}>Account Status Controls:</Text>
-                <Flex gap={2}>
+                <Text fontSize="xs" fontWeight="bold" color="#334155" mb={2}>Account Status &amp; Recovery Controls:</Text>
+                <Flex gap={2} wrap="wrap">
                   {accessManageEmp.loginStatus === 'Active' ? (
                     <>
                       <Button
@@ -1158,12 +1219,26 @@ export const EmployeeDirectoryTab: React.FC = () => {
                       size="xs"
                       colorPalette="green"
                       onClick={() => handleChangeStatus('Active')}
-                      w="100%"
+                      flex="1"
                     >
                       <Unlock size={12} /> Reactivate Login Access
                     </Button>
                   )}
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    colorPalette="blue"
+                    onClick={handleSendPasswordReset}
+                    flex="1"
+                  >
+                    <Mail size={12} /> Send Password Reset
+                  </Button>
                 </Flex>
+                {resetFeedback && (
+                  <Text fontSize="11px" color="#2563eb" mt={2}>
+                    {resetFeedback}
+                  </Text>
+                )}
               </Box>
 
               {/* Danger Zone: Revoke Access */}

@@ -32,6 +32,7 @@ import {
   X,
   FileSpreadsheet
 } from 'lucide-react';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 export const EquipmentPage: React.FC = () => {
   const {
@@ -277,9 +278,12 @@ export const EquipmentPage: React.FC = () => {
             <Truck size={26} />
           </Box>
           <Box>
-            <Heading size="lg" color="#0f172a">
-              Plant, Machinery & Transport Fleet Management
-            </Heading>
+            <Flex align="center" gap={2}>
+              <Heading size="lg" color="#0f172a">
+                Plant, Machinery & Transport Fleet Management
+              </Heading>
+              <HelpTip label="Manage heavy construction equipment, site vehicles, preventive workshop servicing, and Fuel Consumption Logs." />
+            </Flex>
             <Text fontSize="xs" color="#64748b" mt={0.5}>
               Heavy earthmoving equipment, transit concrete mixers, dump tippers, lowbeds & workshop maintenance logs.
             </Text>
@@ -316,31 +320,46 @@ export const EquipmentPage: React.FC = () => {
       {/* KPI Stats */}
       <SimpleGrid columns={{ base: 2, sm: 2, lg: 5 }} gap={4} mb={6}>
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Heavy Machinery</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Heavy Machinery</Text>
+            <HelpTip label="Excavators, bulldozers, cranes, pavers, and batching plant units assigned to sites." />
+          </Flex>
           <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>{totalEquipmentCount}</Text>
           <Text fontSize="10px" color="#059669" mt={1}>{inUseCount} deployed on site</Text>
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Transport Fleet</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Transport Fleet</Text>
+            <HelpTip label="Transit concrete mixers, dump tippers, flatbeds, and logistics pickup trucks." />
+          </Flex>
           <Text fontSize="2xl" fontWeight="black" color="#2563eb" mt={1}>{totalVehiclesCount}</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>{activeVehiclesCount} trucks active</Text>
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Servicing Records</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Servicing Records</Text>
+            <HelpTip label="Completed and scheduled preventive maintenance, hydraulic repairs, and part replacements." />
+          </Flex>
           <Text fontSize="2xl" fontWeight="black" color="#7c3aed" mt={1}>{maintenanceRecords.length}</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>Workshop work orders</Text>
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Fuel Dispensed</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Fuel Dispensed</Text>
+            <HelpTip label="Cumulative diesel/petrol volume dispensed across all vehicle and site generator logs." />
+          </Flex>
           <Text fontSize="2xl" fontWeight="black" color="#d97706" mt={1}>{totalFuelLiters.toLocaleString()} L</Text>
-          <Text fontSize="10px" color="#64748b" mt={1}>Bulk yard logs</Text>
+          <Text fontSize="10px" color="#64748b" mt={1}>Fuel consumption logs</Text>
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Operational Readiness</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Operational Readiness</Text>
+            <HelpTip label="Percentage of machinery & fleet assets operationally available vs workshop downtime." />
+          </Flex>
           <Text fontSize="2xl" fontWeight="black" color="#16a34a" mt={1}>94.2%</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>Zero critical downtime</Text>
         </Card.Root>
@@ -360,6 +379,7 @@ export const EquipmentPage: React.FC = () => {
             onClick={() => setActiveTab('machinery')}
           >
             <HardHat size={16} /> Heavy Plant & Machinery ({equipment.length})
+            <HelpTip label="View and assign heavy construction machinery across active job sites or transfer via Resource Transfers." />
           </Button>
           <Button
             variant="plain"
@@ -372,6 +392,7 @@ export const EquipmentPage: React.FC = () => {
             onClick={() => setActiveTab('fleet')}
           >
             <Truck size={16} /> Commercial Transport Fleet ({vehicles.length})
+            <HelpTip label="Manage drivers, plate numbers, odometer readings, and service intervals for fleet trucks." />
           </Button>
           <Button
             variant="plain"
@@ -384,6 +405,7 @@ export const EquipmentPage: React.FC = () => {
             onClick={() => setActiveTab('maintenance')}
           >
             <Wrench size={16} /> Maintenance & Workshop ({maintenanceRecords.length})
+            <HelpTip label="Log overhaul repairs, spare parts replaced, workshop costs, and next scheduled service dates." />
           </Button>
           <Button
             variant="plain"
@@ -396,6 +418,7 @@ export const EquipmentPage: React.FC = () => {
             onClick={() => setActiveTab('fuel')}
           >
             <Fuel size={16} /> Fuel Consumption Logs ({fuelConsumptions.length})
+            <HelpTip label="Audit diesel/petrol issues by vehicle, driver, odometer mileage, and fuel station." />
           </Button>
         </Flex>
       </Box>

@@ -30,6 +30,7 @@ import {
   Scale
 } from 'lucide-react';
 import { PageActionGuide } from '../../components/common/PageActionGuide';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 export const ContractAdminPage: React.FC = () => {
   const {
@@ -178,8 +179,12 @@ export const ContractAdminPage: React.FC = () => {
               <FileText size={24} />
             </Box>
             <Box>
-              <Heading size="lg" color="#0f172a">
-                Contract Administration
+              <Heading size="lg" color="#0f172a" display="flex" alignItems="center" gap={1.5}>
+                <span>Contract Administration</span>
+                <HelpTip
+                  title="Contracts & Legal Governance"
+                  text="Manage construction bids, awarded FIDIC/JCT contract agreements, client variation orders, extension-of-time (EOT) claims, and key dates."
+                />
               </Heading>
               <Text fontSize="xs" color="#64748b" mt={0.5}>
                 Lifecycle tracking for tenders, legal contracts, client variations, claims, and compliance.
@@ -188,25 +193,31 @@ export const ContractAdminPage: React.FC = () => {
           </Flex>
         </Box>
 
-        <Flex gap={2}>
-          <Button 
-            size="sm" 
-            variant="outline" 
-            borderColor="#cbd5e1" 
-            color="#334155" 
-            onClick={() => setShowAddEventModal(true)}
-          >
-            <Clock size={16} /> Log Variation / Event
-          </Button>
-          <Button 
-            size="sm" 
-            bg="#2563eb" 
-            color="white" 
-            _hover={{ bg: '#1d4ed8' }} 
-            onClick={() => setShowAddContractModal(true)}
-          >
-            <Plus size={16} /> New Contract
-          </Button>
+        <Flex gap={2} align="center">
+          <Flex align="center" gap={0.5}>
+            <Button 
+              size="sm" 
+              variant="outline" 
+              borderColor="#cbd5e1" 
+              color="#334155" 
+              onClick={() => setShowAddEventModal(true)}
+            >
+              <Clock size={16} /> Log Variation / Event
+            </Button>
+            <HelpTip text="Record formal scope variations, site instructions, claims, or delay notices tied to a contract." />
+          </Flex>
+          <Flex align="center" gap={0.5}>
+            <Button 
+              size="sm" 
+              bg="#2563eb" 
+              color="white" 
+              _hover={{ bg: '#1d4ed8' }} 
+              onClick={() => setShowAddContractModal(true)}
+            >
+              <Plus size={16} /> New Contract
+            </Button>
+            <HelpTip text="Create a new tender opportunity or awarded client contract agreement with contract sum and deadlines." />
+          </Flex>
         </Flex>
       </Flex>
 
@@ -245,8 +256,9 @@ export const ContractAdminPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b" display="flex" alignItems="center">
                 Total Portfolio Value
+                <HelpTip text="Combined awarded sum across active contracts plus estimated values of bids in the pipeline." size={12} />
               </Text>
               <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {activeCompany.currency} {(totalPortfolioValue / 1000000).toFixed(2)}M
@@ -264,8 +276,9 @@ export const ContractAdminPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b" display="flex" alignItems="center">
                 Active Execution
+                <HelpTip text="Contracts currently awarded or in active construction generating interim payment certificates (IPCs)." size={12} />
               </Text>
               <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
                 {activeContractsCount} Contracts
@@ -283,8 +296,9 @@ export const ContractAdminPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b" display="flex" alignItems="center">
                 Tendering Pipeline
+                <HelpTip text="Opportunities and tenders under pricing, technical submission, or client evaluation." size={12} />
               </Text>
               <Text fontSize="xl" fontWeight="black" color="#7c3aed" mt={1}>
                 {tenderingCount} Bids
@@ -302,8 +316,9 @@ export const ContractAdminPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b" display="flex" alignItems="center">
                 Contract Variations
+                <HelpTip text="Logged legal events including Engineer's Instructions, scope variations, cost claims, and Extensions of Time (EOT)." size={12} />
               </Text>
               <Text fontSize="xl" fontWeight="black" color="#d97706" mt={1}>
                 {contractEvents.length} Events

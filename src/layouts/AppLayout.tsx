@@ -33,11 +33,16 @@ import {
   Compass,
   BookOpen,
   HelpCircle,
-  Info
+  Info,
+  Calculator
 } from 'lucide-react';
 import { FloatingAIAssistant } from '../features/assistant/components/FloatingAIAssistant';
 import { EnterpriseSearchModal } from '../components/common/EnterpriseSearchModal';
 import { NotificationsPopover } from '../components/common/NotificationsPopover';
+import { QSCalculatorModal } from '../components/common/QSCalculatorModal';
+import { InfoTooltip } from '../components/common/InfoTooltip';
+import { getDefaultLandingRoute, normalizeRoleName } from '../services/rbacService';
+import type { ModuleKey } from '../types';
 
 export const AppLayout: React.FC = () => {
   const navigate = useNavigate();
@@ -46,12 +51,18 @@ export const AppLayout: React.FC = () => {
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [qsCalcOpen, setQsCalcOpen] = useState(false);
 
   const { 
     companies, 
-    activeCompany, 
+    activeCompany,
+    setActiveCompanyId,
     activeRole, 
+    currentUser,
     currentUserName,
+    effectivePermissions,
+    canAccessModule,
+    isPasswordRecoveryMode,
     isImpersonating,
     stopImpersonation,
     requisitions,
@@ -64,16 +75,31 @@ export const AppLayout: React.FC = () => {
     signOutWithSupabase
   } = useERP();
 
-  // Enforce authentication on all protected ERP routes
+  const isSuperAdmin = Boolean(
+    currentUser && normalizeRoleName(currentUser.role) === 'Super Admin'
+  );
+  const safeHomeRoute = getDefaultLandingRoute(activeRole, effectivePermissions);
+
+  // Enforce authentication & recovery flow on all protected ERP routes
   useEffect(() => {
+    if (isPasswordRecoveryMode) {
+      navigate('/login?mode=recovery', { replace: true });
+      return;
+    }
     if (!authLoading && !supabaseUser) {
       navigate('/login?mode=signin', { replace: true });
     }
-  }, [authLoading, supabaseUser, navigate]);
+  }, [authLoading, supabaseUser, isPasswordRecoveryMode, navigate]);
 
-  const pendingReqsCount = requisitions.filter(r => r.status === 'Pending Review' || (r.status as string).includes('Pending')).length;
-  const lowStockCount = inventory.filter(i => i.currentStock <= i.minLevel).length;
-  const pendingHRActionsCount = leaves.filter(l => l.status === 'Pending').length + salaryAdvances.filter(a => a.status === 'Pending').length;
+  const pendingReqsCount = canAccessModule('requisitions')
+    ? requisitions.filter(r => r.status === 'Pending Review' || (r.status as string).includes('Pending')).length
+    : 0;
+  const lowStockCount = canAccessModule('inventory')
+    ? inventory.filter(i => i.currentStock <= i.minLevel).length
+    : 0;
+  const pendingHRActionsCount = (canAccessModule('hr') || canAccessModule('employees'))
+    ? leaves.filter(l => l.status === 'Pending').length + salaryAdvances.filter(a => a.status === 'Pending').length
+    : 0;
 
   // Global keyboard shortcut: Cmd+K / Ctrl+K
   useEffect(() => {
@@ -89,8 +115,10 @@ export const AppLayout: React.FC = () => {
 
   interface NavItem {
     path: string;
+    moduleKey: ModuleKey | ModuleKey[];
     label: string;
     subtitle?: string;
+    tip: string;
     icon: any;
     badge?: string;
     badgeColor?: string;
@@ -101,20 +129,22 @@ export const AppLayout: React.FC = () => {
     items: NavItem[];
   }
 
-  const navGroups: NavGroup[] = [
+  const allNavGroups: NavGroup[] = [
     {
       group: 'Overview & Sites',
       items: [
-        { path: '/dashboard', label: 'Company Overview', subtitle: 'Executive dashboard & alerts', icon: LayoutDashboard },
+        { path: '/dashboard', moduleKey: 'dashboard', label: 'Company Overview', subtitle: 'Executive dashboard & alerts', tip: 'Live executive summary of revenue, expenses, active sites, low stock, and pending approvals across all modules.', icon: LayoutDashboard },
         { 
           path: '/assistant', 
+          moduleKey: 'assistant',
           label: 'ERP Assistant', 
           subtitle: 'Ask questions in plain English',
+          tip: 'Query project financials, requisitions, staff rosters, and stock metrics across your ERP workspace.',
           icon: Bot,
           badge: 'AI',
           badgeColor: 'blue'
         },
-        { path: '/projects', label: 'Projects & Sites', subtitle: 'Active construction sites & BOQ', icon: HardHat }
+        { path: '/projects', moduleKey: 'projects', label: 'Projects & Sites', subtitle: 'Active construction sites & BOQ', tip: 'Manage civil/building construction sites, BOQ & Earned Value, email RFIs, schedules, and Staff/Consultant/Property transfers.', icon: HardHat }
       ]
     },
     {
@@ -122,23 +152,27 @@ export const AppLayout: React.FC = () => {
       items: [
         { 
           path: '/requisitions', 
+          moduleKey: 'requisitions',
           label: 'Requisition', 
           subtitle: 'Site material requests & dispatches',
+          tip: 'Raise, approve, allocate from store, or convert site material requests into Purchase Orders.',
           icon: ClipboardList,
           badge: pendingReqsCount > 0 ? String(pendingReqsCount) : undefined,
           badgeColor: 'orange'
         },
         { 
           path: '/inventory', 
+          moduleKey: 'inventory',
           label: 'Warehouse & Stock', 
           subtitle: 'Stock levels, allocation & dispatch',
+          tip: 'Track central store & site yard stock levels, inter-warehouse transfers, receipts, and reorder thresholds.',
           icon: Boxes,
           badge: lowStockCount > 0 ? `${lowStockCount} Low` : undefined,
           badgeColor: 'red'
         },
-        { path: '/procurement', label: 'Purchasing & POs', subtitle: 'Buy from vendors & log GRNs', icon: ShoppingCart },
-        { path: '/rmc', label: 'Concrete Batching (RMC)', subtitle: 'Mix designs, tickets & tests', icon: Truck },
-        { path: '/equipment', label: 'Machinery & Fleet', subtitle: 'Excavators, trucks, fuel & repairs', icon: Truck }
+        { path: '/procurement', moduleKey: 'procurement', label: 'Purchasing & POs', subtitle: 'Buy from vendors & log GRNs', tip: 'Manage supplier purchase orders, Goods Received Notes (GRNs), and vendor quotes linked to requisitions.', icon: ShoppingCart },
+        { path: '/rmc', moduleKey: 'rmc', label: 'Concrete Batching (RMC)', subtitle: 'Mix designs, tickets & tests', tip: 'Batching plant mix designs, delivery tickets, slump/cube compressive strength testing, and dispatch logs.', icon: Truck },
+        { path: '/equipment', moduleKey: 'equipment', label: 'Machinery & Fleet', subtitle: 'Excavators, trucks, fuel & repairs', tip: 'Track heavy machinery, fleet vehicles, Fuel Consumption Logs, operator assignments, and maintenance.', icon: Truck }
       ]
     },
     {
@@ -146,33 +180,46 @@ export const AppLayout: React.FC = () => {
       items: [
         { 
           path: '/hr', 
+          moduleKey: 'hr',
           label: 'Staff & Team (HR)', 
           subtitle: 'Employees, clock-in, leaves & loans',
+          tip: 'Manage employee records, biometric attendance, leave approvals, salary advances, and disciplinary records.',
           icon: Users,
           badge: pendingHRActionsCount > 0 ? String(pendingHRActionsCount) : undefined,
           badgeColor: 'purple'
         },
-        { path: '/payroll', label: 'Salaries & Payslips', subtitle: 'Monthly payroll & staff slips', icon: Wallet }
+        { path: '/payroll', moduleKey: 'payroll', label: 'Salaries & Payslips', subtitle: 'Monthly payroll & staff slips', tip: 'Compute monthly Nigerian PAYE/pension/NHF deductions, approve payroll runs, and issue staff payslips.', icon: Wallet }
       ]
     },
     {
       group: 'Finance & Legal',
       items: [
-        { path: '/contract-admin', label: 'Contracts & Legal (FIDIC)', subtitle: 'Client contracts, variations & claims', icon: FileText },
-        { path: '/accounting', label: 'Money & Accounts', subtitle: 'Invoices, supplier bills & cash flow', icon: Scale },
-        { path: '/documents', label: 'Company Files & Vault', subtitle: 'Drawings, permits & certificates', icon: FolderKanban }
+        { path: '/contract-admin', moduleKey: 'contracts', label: 'Contracts & Legal (FIDIC)', subtitle: 'Client contracts, variations & claims', tip: 'Administer FIDIC Red/Yellow Book notices, variation claims, retention, and dispute timelines.', icon: FileText },
+        { path: '/accounting', moduleKey: 'accounting', label: 'Money & Accounts', subtitle: 'Invoices, supplier bills & cash flow', tip: 'General ledger vouchers, client progress invoices, vendor payables, and profit & loss cashflow.', icon: Scale },
+        { path: '/documents', moduleKey: 'documents', label: 'Company Files & Vault', subtitle: 'Drawings, permits & certificates', tip: 'Centralized repository for CAD drawings, statutory permits, method statements, and compliance certificates.', icon: FolderKanban }
       ]
     },
     {
       group: 'Settings & Tools',
       items: [
-        { path: '/workflow', label: 'Approval Workflows', subtitle: 'Multi-level sign-off rules', icon: Workflow },
-        { path: '/chat', label: 'Team Live Chat', subtitle: 'Internal office & site chat', icon: MessageSquare },
-        { path: '/portals', label: 'Role Portals Hub', subtitle: 'Engineer & storekeeper views', icon: Compass },
-        { path: '/settings', label: 'ERP Settings', subtitle: 'Company details, roles & currency', icon: Sliders }
+        { path: '/workflow', moduleKey: 'workflow', label: 'Approval Workflows', subtitle: 'Multi-level sign-off rules', tip: 'Configure multi-tier approval chains for Requisitions, Purchase Orders, Leaves, and Transfers.', icon: Workflow },
+        { path: '/chat', moduleKey: 'chat', label: 'Team Live Chat', subtitle: 'Internal office & site chat', tip: 'Real-time project channels and direct messaging between site engineers, QS, and head office.', icon: MessageSquare },
+        { path: '/portals', moduleKey: 'portals', label: 'Role Portals Hub', subtitle: 'Engineer & storekeeper views', tip: 'Quick-action workspaces tailored for Site Engineers, Storekeepers, HR Managers, and Accountants.', icon: Compass },
+        { path: '/settings', moduleKey: ['settings', 'users', 'roles'], label: 'ERP Settings', subtitle: 'Company details, users & access', tip: 'Manage user accounts, role permissions, company details, audit logs, and database sync.', icon: Sliders }
       ]
     }
   ];
+
+  // Dynamically filter visible sidebar modules by authenticated RBAC permissions
+  const navGroups: NavGroup[] = allNavGroups
+    .map(g => ({
+      ...g,
+      items: g.items.filter(item => {
+        const keys = Array.isArray(item.moduleKey) ? item.moduleKey : [item.moduleKey];
+        return keys.some(k => canAccessModule(k));
+      })
+    }))
+    .filter(g => g.items.length > 0);
 
   // Helper for current page title
   const allNavItems = navGroups.flatMap(g => g.items);
@@ -255,7 +302,7 @@ export const AppLayout: React.FC = () => {
               boxShadow="0 2px 6px rgba(37, 99, 235, 0.25)"
               flexShrink={0}
               cursor="pointer"
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate(safeHomeRoute)}
             >
               <Building2 size={19} />
             </Box>
@@ -267,47 +314,68 @@ export const AppLayout: React.FC = () => {
                 <Badge size="xs" colorPalette="blue" variant="subtle" fontSize="10px" flexShrink={0}>
                   {activeCompany.code}
                 </Badge>
+                {isSuperAdmin && companies.length > 1 && (
+                  <NativeSelect.Root size="xs" ml={1} display={{ base: 'none', lg: 'block' }}>
+                    <NativeSelect.Field
+                      aria-label="Switch Company Workspace"
+                      value={activeCompany.id}
+                      onChange={e => setActiveCompanyId(Number(e.target.value))}
+                      bg="#eff6ff"
+                      color="#1d4ed8"
+                      borderColor="#bfdbfe"
+                      fontSize="11px"
+                      fontWeight="semibold"
+                      maxW="180px"
+                    >
+                      {companies.map(c => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </NativeSelect.Field>
+                  </NativeSelect.Root>
+                )}
               </Flex>
               <Text fontSize="11px" color="#64748b" mt="1px" display={{ base: 'none', sm: 'block' }}>
-                Commercial Construction Suite
+                {activeRole} Workspace
               </Text>
             </Box>
 
-
-
-            {/* Active Project Quick Switcher */}
-            <Box ml={2} pl={3} borderLeft="1px solid #e2e8f0" display={{ base: 'none', xl: 'block' }}>
-              <Flex align="center" gap={1.5}>
-                <HardHat size={14} color="#ea580c" />
-                <NativeSelect.Root size="xs">
-                  <NativeSelect.Field 
-                    aria-label="Active Construction Project Workspace"
-                    value={location.pathname.startsWith('/projects/') ? location.pathname.split('/')[2] : ''}
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        navigate(`/projects/${e.target.value}`);
-                      }
-                    }}
-                    bg="#fff7ed" 
-                    color="#c2410c" 
-                    borderColor="#fed7aa"
-                    fontSize="xs"
-                    cursor="pointer"
-                    px={2}
-                    py={1}
-                    fontWeight="semibold"
-                    maxW="220px"
-                  >
-                    <option value="">Project: Select Workspace...</option>
-                    {projects.map(p => (
-                      <option key={p.id} value={p.id}>
-                        {p.projectNumber}: {p.name}
-                      </option>
-                    ))}
-                  </NativeSelect.Field>
-                </NativeSelect.Root>
-              </Flex>
-            </Box>
+            {/* Active Project Quick Switcher (only shown if user has projects access) */}
+            {canAccessModule('projects') && (
+              <Box ml={2} pl={3} borderLeft="1px solid #e2e8f0" display={{ base: 'none', xl: 'block' }}>
+                <Flex align="center" gap={1.5}>
+                  <HardHat size={14} color="#ea580c" />
+                  <NativeSelect.Root size="xs">
+                    <NativeSelect.Field 
+                      aria-label="Active Construction Project Workspace"
+                      value={location.pathname.startsWith('/projects/') ? location.pathname.split('/')[2] : ''}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          navigate(`/projects/${e.target.value}`);
+                        }
+                      }}
+                      bg="#fff7ed" 
+                      color="#c2410c" 
+                      borderColor="#fed7aa"
+                      fontSize="xs"
+                      cursor="pointer"
+                      px={2}
+                      py={1}
+                      fontWeight="semibold"
+                      maxW="220px"
+                    >
+                      <option value="">Project: Select Workspace...</option>
+                      {projects.map(p => (
+                        <option key={p.id} value={p.id}>
+                          {p.projectNumber}: {p.name}
+                        </option>
+                      ))}
+                    </NativeSelect.Field>
+                  </NativeSelect.Root>
+                </Flex>
+              </Box>
+            )}
           </Flex>
 
           {/* Middle: Universal Search Bar Trigger */}
@@ -368,54 +436,75 @@ export const AppLayout: React.FC = () => {
 
 
 
+            {/* QS Calculator Quick Launch Button */}
+            <InfoTooltip label="Open the static Quantity Surveying (QS) Calculator for Concrete, Blockwork, Rebar & Excavation takeoffs." placement="bottom">
+              <Button
+                size="xs"
+                variant="outline"
+                borderColor="#bfdbfe"
+                bg="#eff6ff"
+                color="#1d4ed8"
+                _hover={{ bg: '#dbeafe', borderColor: '#93c5fd' }}
+                onClick={() => setQsCalcOpen(true)}
+                px={{ base: 2, sm: 2.5 }}
+              >
+                <Calculator size={14} />
+                <Text fontSize="11px" fontWeight="bold" display={{ base: 'none', sm: 'inline' }}>
+                  QS Calculator
+                </Text>
+              </Button>
+            </InfoTooltip>
+
             {/* Notifications Alert Bell */}
-            <Box 
-              position="relative" 
-              cursor="pointer" 
-              p={2} 
-              borderRadius="8px" 
-              color="#64748b"
-              _hover={{ bg: '#f1f5f9', color: '#0f172a' }}
-              onClick={() => setNotificationsOpen(true)}
-              title="Operations Notifications"
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-              {(pendingReqsCount > 0 || lowStockCount > 0) && (
-                <Box 
-                  position="absolute" 
-                  top="2px" 
-                  right="2px" 
-                  bg="#f59e0b" 
-                  color="white" 
-                  fontSize="10px" 
-                  fontWeight="bold"
-                  w="16px" 
-                  h="16px" 
-                  borderRadius="full" 
-                  display="flex" 
-                  alignItems="center" 
-                  justifyContent="center"
-                  boxShadow="0 1px 3px rgba(0,0,0,0.15)"
-                >
-                  {pendingReqsCount + (lowStockCount > 0 ? 1 : 0)}
-                </Box>
-              )}
-            </Box>
+            <InfoTooltip label="View operational alerts for pending Requisitions, low Warehouse stock, and approvals." placement="bottom">
+              <Box 
+                position="relative" 
+                cursor="pointer" 
+                p={2} 
+                borderRadius="8px" 
+                color="#64748b"
+                _hover={{ bg: '#f1f5f9', color: '#0f172a' }}
+                onClick={() => setNotificationsOpen(true)}
+                aria-label="Notifications"
+              >
+                <Bell size={18} />
+                {(pendingReqsCount > 0 || lowStockCount > 0) && (
+                  <Box 
+                    position="absolute" 
+                    top="2px" 
+                    right="2px" 
+                    bg="#f59e0b" 
+                    color="white" 
+                    fontSize="10px" 
+                    fontWeight="bold"
+                    w="16px" 
+                    h="16px" 
+                    borderRadius="full" 
+                    display="flex" 
+                    alignItems="center" 
+                    justifyContent="center"
+                    boxShadow="0 1px 3px rgba(0,0,0,0.15)"
+                  >
+                    {pendingReqsCount + (lowStockCount > 0 ? 1 : 0)}
+                  </Box>
+                )}
+              </Box>
+            </InfoTooltip>
 
             {/* Public Landing Site Link */}
-            <Button
-              size="xs"
-              variant="outline"
-              borderColor="#e2e8f0"
-              color="#475569"
-              _hover={{ color: '#0f172a', bg: '#f1f5f9', borderColor: '#cbd5e1' }}
-              display={{ base: 'none', lg: 'inline-flex' }}
-              onClick={() => navigate('/landing')}
-              title="View Public ERP Portal"
-            >
-              Public Site
-            </Button>
+            <InfoTooltip label="Preview the public company landing portal and overview." placement="bottom">
+              <Button
+                size="xs"
+                variant="outline"
+                borderColor="#e2e8f0"
+                color="#475569"
+                _hover={{ color: '#0f172a', bg: '#f1f5f9', borderColor: '#cbd5e1' }}
+                display={{ base: 'none', lg: 'inline-flex' }}
+                onClick={() => navigate('/landing')}
+              >
+                Public Site
+              </Button>
+            </InfoTooltip>
 
             {/* User Profile Capsule */}
             <Flex align="center" gap={2} pl={2} borderLeft="1px solid #e2e8f0">
@@ -471,7 +560,8 @@ export const AppLayout: React.FC = () => {
           as="aside" 
           w={collapsed ? '68px' : '255px'} 
           bg="#ffffff" 
-          borderRight="1px solid #e2e8f0" 
+          border="none"
+          borderRight="none"
           transition="width 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
           display={{ base: 'none', md: 'flex' }}
           flexDirection="column"
@@ -505,7 +595,7 @@ export const AppLayout: React.FC = () => {
           </Flex>
 
           {/* Navigation Groups List */}
-          <Box flex="1" overflowY="auto" px={2} py={3}>
+          <Box flex="1" overflowY="auto" className="scrollbar-none" px={2} py={3}>
             <Stack gap={4}>
               {navGroups.map((group, gIdx) => (
                 <Box key={gIdx}>
@@ -528,58 +618,58 @@ export const AppLayout: React.FC = () => {
                       const Icon = item.icon;
                       const isActive = location.pathname === item.path || (item.path !== '/' && location.pathname.startsWith(item.path + '/'));
                       return (
-                        <Box
-                          key={item.path}
-                          as="button"
-                          onClick={() => navigate(item.path)}
-                          display="flex"
-                          alignItems="center"
-                          gap={2.5}
-                          w="100%"
-                          px={3}
-                          py={2}
-                          borderRadius="8px"
-                          fontSize="xs"
-                          fontWeight={isActive ? "bold" : "medium"}
-                          color={isActive ? "#1d4ed8" : "#475569"}
-                          bg={isActive ? "#eff6ff" : "transparent"}
-                          borderLeft={isActive ? "3px solid #2563eb" : "3px solid transparent"}
-                          _hover={{ 
-                            bg: isActive ? "#eff6ff" : "#f8fafc", 
-                            color: isActive ? "#1d4ed8" : "#0f172a" 
-                          }}
-                          transition="all 0.15s ease"
-                          textAlign="left"
-                          cursor="pointer"
-                          title={collapsed ? item.label : undefined}
-                        >
-                          <Icon size={16} style={{ flexShrink: 0, color: isActive ? '#2563eb' : '#64748b' }} />
-                          {!collapsed && (
-                            <Flex justify="space-between" align="center" flex="1" overflow="hidden">
-                              <Box minW="0" pr={1}>
-                                <Text truncate fontWeight={isActive ? "bold" : "medium"}>{item.label}</Text>
-                                {item.subtitle && (
-                                  <Text fontSize="10px" color={isActive ? "#2563eb" : "#94a3b8"} truncate fontWeight="normal">
-                                    {item.subtitle}
-                                  </Text>
+                        <InfoTooltip key={item.path} label={item.tip} placement="right" fullWidth>
+                          <Box
+                            as="button"
+                            onClick={() => navigate(item.path)}
+                            display="flex"
+                            alignItems="center"
+                            gap={2.5}
+                            w="100%"
+                            px={3}
+                            py={2}
+                            borderRadius="8px"
+                            fontSize="xs"
+                            fontWeight={isActive ? "bold" : "medium"}
+                            color={isActive ? "#1d4ed8" : "#475569"}
+                            bg={isActive ? "#eff6ff" : "transparent"}
+                            borderLeft={isActive ? "3px solid #2563eb" : "3px solid transparent"}
+                            _hover={{ 
+                              bg: isActive ? "#eff6ff" : "#f8fafc", 
+                              color: isActive ? "#1d4ed8" : "#0f172a" 
+                            }}
+                            transition="all 0.15s ease"
+                            textAlign="left"
+                            cursor="pointer"
+                          >
+                            <Icon size={16} style={{ flexShrink: 0, color: isActive ? '#2563eb' : '#64748b' }} />
+                            {!collapsed && (
+                              <Flex justify="space-between" align="center" flex="1" overflow="hidden">
+                                <Box minW="0" pr={1}>
+                                  <Text truncate fontWeight={isActive ? "bold" : "medium"}>{item.label}</Text>
+                                  {item.subtitle && (
+                                    <Text fontSize="10px" color={isActive ? "#2563eb" : "#94a3b8"} truncate fontWeight="normal">
+                                      {item.subtitle}
+                                    </Text>
+                                  )}
+                                </Box>
+                                {item.badge && (
+                                  <Badge 
+                                    size="xs" 
+                                    colorPalette={item.badgeColor as any} 
+                                    variant="solid" 
+                                    fontSize="9px" 
+                                    px={1.5}
+                                    flexShrink={0}
+                                    ml={1.5}
+                                  >
+                                    {item.badge}
+                                  </Badge>
                                 )}
-                              </Box>
-                              {item.badge && (
-                                <Badge 
-                                  size="xs" 
-                                  colorPalette={item.badgeColor as any} 
-                                  variant="solid" 
-                                  fontSize="9px" 
-                                  px={1.5}
-                                  flexShrink={0}
-                                  ml={1.5}
-                                >
-                                  {item.badge}
-                                </Badge>
-                              )}
-                            </Flex>
-                          )}
-                        </Box>
+                              </Flex>
+                            )}
+                          </Box>
+                        </InfoTooltip>
                       );
                     })}
                   </Stack>
@@ -710,7 +800,7 @@ export const AppLayout: React.FC = () => {
             {/* Elegant Breadcrumb Header */}
             <Flex align="center" justify="space-between" mb={4} pb={2.5} borderBottom="1px solid #e2e8f0" flexWrap="wrap" gap={2}>
               <Flex align="center" gap={2} fontSize="xs" color="#64748b" flexWrap="wrap">
-                <Box as="button" onClick={() => navigate('/dashboard')} display="flex" alignItems="center" _hover={{ color: '#0f172a' }}>
+                <Box as="button" onClick={() => navigate(safeHomeRoute)} display="flex" alignItems="center" _hover={{ color: '#0f172a' }}>
                   <Home size={14} style={{ marginRight: '4px' }} />
                   ERP
                 </Box>
@@ -732,8 +822,8 @@ export const AppLayout: React.FC = () => {
         </Box>
       </Flex>
 
-      {/* Floating ERP Assistant Widget */}
-      <FloatingAIAssistant />
+      {/* Floating ERP Assistant Widget (RBAC-gated) */}
+      {canAccessModule('assistant') && <FloatingAIAssistant />}
 
       {/* Enterprise Search & Command Palette Modal */}
       <EnterpriseSearchModal 
@@ -745,6 +835,13 @@ export const AppLayout: React.FC = () => {
       <NotificationsPopover 
         isOpen={notificationsOpen} 
         onClose={() => setNotificationsOpen(false)} 
+      />
+
+      {/* Global Static QS Calculator Modal */}
+      <QSCalculatorModal
+        isOpen={qsCalcOpen}
+        onClose={() => setQsCalcOpen(false)}
+        currency={activeCompany?.currency || '₦'}
       />
     </Box>
   );

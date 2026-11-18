@@ -58,6 +58,7 @@ import {
 } from 'lucide-react';
 import { ExcelImportModal, TemplateColumn } from '../../components/common/ExcelImportModal';
 import { PageActionGuide } from '../../components/common/PageActionGuide';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 const inventoryTemplateColumns: TemplateColumn[] = [
   { key: 'itemCode', label: 'Item Code / SKU', required: true, type: 'string', description: 'Unique material catalog SKU code (e.g. MAT-101)', example: 'MAT-105' },
@@ -778,7 +779,10 @@ export const InventoryPage: React.FC = () => {
       {/* KPI Metrics Row */}
       <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} gap={4}>
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Total Stock Valuation</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Total Stock Valuation</Text>
+            <HelpTip label="Aggregate financial value of all materials currently held across company warehouses and site stores." />
+          </Flex>
           <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
             {activeCompany.currency} {totalValuation.toLocaleString()}
           </Text>
@@ -786,7 +790,10 @@ export const InventoryPage: React.FC = () => {
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Reorder Thresholds</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Reorder Thresholds</Text>
+            <HelpTip label="Count of materials whose available Free Stock has dropped below configured minimum safety buffers." />
+          </Flex>
           <Flex align="center" gap={1.5} mt={1}>
             <AlertTriangle size={20} color="#dc2626" />
             <Text fontSize="xl" fontWeight="black" color="#dc2626">{lowStockCount} Items Low</Text>
@@ -795,7 +802,10 @@ export const InventoryPage: React.FC = () => {
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Out of Stock</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Out of Stock</Text>
+            <HelpTip label="Zero-balance SKUs requiring immediate Purchase Order replenishment from suppliers." />
+          </Flex>
           <Flex align="center" gap={1.5} mt={1}>
             <PackageX size={20} color="#b91c1c" />
             <Text fontSize="xl" fontWeight="black" color="#b91c1c">{outOfStockCount} Depleted</Text>
@@ -804,7 +814,10 @@ export const InventoryPage: React.FC = () => {
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
-          <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Storage Facilities</Text>
+          <Flex align="center" gap={1}>
+            <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Storage Facilities</Text>
+            <HelpTip label="Physical central depots and site laydown yards managed in the store network." />
+          </Flex>
           <Flex align="center" gap={1.5} mt={1}>
             <Building2 size={20} color="#2563eb" />
             <Text fontSize="xl" fontWeight="black" color="#2563eb">{warehouses.length} Active Yards</Text>
@@ -816,17 +829,19 @@ export const InventoryPage: React.FC = () => {
       {/* Tabs Navigation */}
       <Flex borderBottom="2px solid #e2e8f0" gap={4} overflowX="auto" pb="1px">
         {[
-          { id: 'items', label: `Stock Catalog (${inventory.length})` },
-          { id: 'dispatch', label: `Dispatch (${inventory.filter(i => (Number(i.allocatedStock) || 0) > 0).length} Allocated)` },
-          { id: 'warehouses', label: `Warehouses & Yards (${warehouses.length})` },
-          { id: 'movements', label: 'Stock Movements Ledger' },
-          { id: 'categories', label: `Categories (${inventoryCategories.length})` },
-          { id: 'audit', label: 'Audit Trail' },
-          { id: 'reports', label: 'Inventory Valuation' }
+          { id: 'items', label: `Stock Catalog (${inventory.length})`, tip: 'Master material SKUs showing Free Stock vs Allocated Stock, reorder levels, and store actions.' },
+          { id: 'dispatch', label: `Dispatch (${inventory.filter(i => (Number(i.allocatedStock) || 0) > 0).length} Allocated)`, tip: 'Materials reserved by approved site requisitions awaiting Gate Pass issuance.' },
+          { id: 'warehouses', label: `Warehouses & Yards (${warehouses.length})`, tip: 'Central stores and site storage yards with inter-warehouse stock transfer controls.' },
+          { id: 'movements', label: 'Stock Movements Ledger', tip: 'Chronological ledger of all GRN receipts, site dispatches, adjustments, and transfers.' },
+          { id: 'categories', label: `Categories (${inventoryCategories.length})`, tip: 'Material classification groups for inventory reporting and filtering.' },
+          { id: 'audit', label: 'Audit Trail', tip: 'Immutable history of SKU price edits, threshold updates, and stock changes.' },
+          { id: 'reports', label: 'Inventory Valuation', tip: 'Financial valuation breakdown of warehouse holdings by category and store.' }
         ].map((tab) => (
-          <Box
+          <Flex
             key={tab.id}
             as="button"
+            align="center"
+            gap={1}
             pb={3}
             fontSize="sm"
             fontWeight={activeTab === tab.id ? 'bold' : 'medium'}
@@ -836,8 +851,9 @@ export const InventoryPage: React.FC = () => {
             whiteSpace="nowrap"
             onClick={() => setActiveTab(tab.id as any)}
           >
-            {tab.label}
-          </Box>
+            <Text>{tab.label}</Text>
+            <HelpTip label={tab.tip} />
+          </Flex>
         ))}
       </Flex>
 

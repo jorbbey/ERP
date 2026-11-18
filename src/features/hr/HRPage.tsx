@@ -21,6 +21,7 @@ import {
   FileCheck
 } from 'lucide-react';
 import { PageActionGuide } from '../../components/common/PageActionGuide';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 import { EmployeeDirectoryTab } from './components/EmployeeDirectoryTab';
 import { DepartmentsTab } from './components/DepartmentsTab';
@@ -70,8 +71,12 @@ export const HRPage: React.FC = () => {
                 <Users size={24} />
               </Box>
               <Box>
-                <Heading size="lg" color="#0f172a" fontWeight="bold">
-                  Human Resources & Personnel Directorate
+                <Heading size="lg" color="#0f172a" fontWeight="bold" display="flex" alignItems="center" gap={1.5}>
+                  <span>Human Resources & Personnel Directorate</span>
+                  <HelpTip
+                    title="HR & Personnel"
+                    text="Manage staff dossiers, departments, biometric attendance, leave approvals, hiring pipelines, and salary advances or employee loans."
+                  />
                 </Heading>
                 <Text fontSize="xs" color="#64748b" mt={0.5}>
                   Workforce records, departmental hierarchy, biometric attendance, leave administration, recruitment, and advances.
@@ -129,14 +134,63 @@ export const HRPage: React.FC = () => {
         pb={1}
       >
         {[
-          { id: 'directory', label: 'Employee Directory', icon: Users, badge: employees.length },
-          { id: 'departments', label: 'Departments', icon: Building, badge: departments.length },
-          { id: 'attendance', label: 'Attendance & Punches', icon: Clock, badge: attendance.length },
-          { id: 'leaves', label: 'Leave Management', icon: Calendar, badge: pendingLeaves > 0 ? `${pendingLeaves} New` : undefined, badgeColor: 'yellow' },
-          { id: 'recruitment', label: 'Recruitment & Hiring', icon: UserPlus, badge: inInterview > 0 ? `${inInterview} Ivws` : undefined, badgeColor: 'purple' },
-          { id: 'onboarding', label: 'Onboarding Pipeline', icon: FileCheck },
-          { id: 'finance', label: 'Advances & Loans', icon: CreditCard, badge: pendingAdvances > 0 ? `${pendingAdvances} Req` : undefined, badgeColor: 'yellow' },
-          { id: 'reports', label: 'HR Analytics', icon: TrendingUp }
+          {
+            id: 'directory',
+            label: 'Employee Directory',
+            icon: Users,
+            badge: employees.length,
+            tip: 'Master register of staff profiles, job titles, pay grades, and bank details.'
+          },
+          {
+            id: 'departments',
+            label: 'Departments',
+            icon: Building,
+            badge: departments.length,
+            tip: 'Company divisions, heads of department, and team headcounts.'
+          },
+          {
+            id: 'attendance',
+            label: 'Attendance & Punches',
+            icon: Clock,
+            badge: attendance.length,
+            tip: 'Daily clock-in and clock-out logs across head office and construction sites.'
+          },
+          {
+            id: 'leaves',
+            label: 'Leave Management',
+            icon: Calendar,
+            badge: pendingLeaves > 0 ? `${pendingLeaves} New` : undefined,
+            badgeColor: 'yellow',
+            tip: 'Track annual, sick, and compassionate leave requests and approvals.'
+          },
+          {
+            id: 'recruitment',
+            label: 'Recruitment & Hiring',
+            icon: UserPlus,
+            badge: inInterview > 0 ? `${inInterview} Ivws` : undefined,
+            badgeColor: 'purple',
+            tip: 'Job openings, applicant screening, and interview schedules.'
+          },
+          {
+            id: 'onboarding',
+            label: 'Onboarding Pipeline',
+            icon: FileCheck,
+            tip: 'Pre-employment documentation, safety inductions, and tool handovers for new hires.'
+          },
+          {
+            id: 'finance',
+            label: 'Advances & Loans',
+            icon: CreditCard,
+            badge: pendingAdvances > 0 ? `${pendingAdvances} Req` : undefined,
+            badgeColor: 'yellow',
+            tip: 'Mid-month salary advances and structured staff loans recovered automatically in Payroll.'
+          },
+          {
+            id: 'reports',
+            label: 'HR Analytics',
+            icon: TrendingUp,
+            tip: 'Workforce turnover, attendance ratios, and departmental headcount analytics.'
+          }
         ].map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -160,6 +214,7 @@ export const HRPage: React.FC = () => {
             >
               <Icon size={16} />
               <span>{tab.label}</span>
+              <HelpTip text={tab.tip} size={12} />
               {tab.badge && (
                 <Badge
                   size="xs"

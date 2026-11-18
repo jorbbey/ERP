@@ -198,7 +198,7 @@ export const ChatPage: React.FC = () => {
       {/* Main Chat Interface */}
       <Flex flex="1" bg="white" border="1px solid #e2e8f0" borderRadius="16px" overflow="hidden" boxShadow="sm">
         {/* Left Sidebar: Channels & Colleague Roster */}
-        <Box w={{ base: '80px', md: '280px' }} bg="#f8fafc" borderRight="1px solid #e2e8f0" display="flex" flexDirection="column">
+        <Box w={{ base: '80px', md: '280px' }} bg="#f8fafc" display="flex" flexDirection="column">
           {/* Tabs Selector: Channels vs Direct Messages */}
           <Flex borderBottom="1px solid #e2e8f0" p={2} bg="white">
             <Button

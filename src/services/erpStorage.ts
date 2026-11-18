@@ -9,6 +9,7 @@ import {
   ProjectDailyLog,
   ProjectSafetyIncident,
   ProjectRFI,
+  ResourceTransferRequisition,
   ProjectChangeOrder,
   ProjectDocument,
   ProjectActivity,
@@ -62,7 +63,10 @@ import {
   SystemLog,
   SupplierInvoice,
   AuthSessionLog,
-  CompanyLeavePolicy
+  CompanyLeavePolicy,
+  User,
+  RoleDefinition,
+  ModuleAccessPermission
 } from '../types';
 import { initialAuthLogs } from './authAuditService';
 import { initialSupplierInvoices } from './supplierInvoiceService';
@@ -90,6 +94,7 @@ import {
   initialDailyLogs,
   initialSafetyIncidents,
   initialRFIs,
+  initialResourceTransfers,
   initialChangeOrders,
   initialDocuments,
   initialProjectActivities,
@@ -129,7 +134,10 @@ import {
   initialMaintenanceRecords,
   initialFuelConsumptions,
   initialAuditLogs,
-  initialSystemLogs
+  initialSystemLogs,
+  initialUsers,
+  initialRoles,
+  initialModulePermissions
 } from '../mock/initialData';
 
 const STORAGE_VERSION = 'v4_safe_sync';
@@ -138,11 +146,12 @@ function getStored<T>(key: string, defaultVal: T): T {
   try {
     const currentVer = localStorage.getItem('erp_schema_version');
     if (currentVer !== STORAGE_VERSION) {
-      // Clear out outdated non-Nigerian mock state in localStorage
+      // Clear out outdated mock state in localStorage while preserving Supabase credentials
+      const preservedKeys = new Set(['erp_supabase_url', 'erp_supabase_anon_key']);
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.startsWith('erp_')) {
+        if (k && k.startsWith('erp_') && !preservedKeys.has(k)) {
           keysToRemove.push(k);
         }
       }
@@ -158,9 +167,19 @@ function getStored<T>(key: string, defaultVal: T): T {
   }
 }
 
+type StorageSyncHook = (key: string, val: any) => void;
+let activeStorageSyncHook: StorageSyncHook | null = null;
+
+export function registerStorageSyncHook(hook: StorageSyncHook | null): void {
+  activeStorageSyncHook = hook;
+}
+
 function setStored<T>(key: string, val: T): void {
   try {
     localStorage.setItem(`erp_${key}`, JSON.stringify(val));
+    if (activeStorageSyncHook) {
+      activeStorageSyncHook(key, val);
+    }
   } catch (err) {
     console.error('Failed to write to localStorage', err);
   }
@@ -172,6 +191,15 @@ export const erpStorage = {
 
   getActiveCompanyId: () => getStored<number>('active_company_id', initialCompanies[0].id),
   saveActiveCompanyId: (id: number) => setStored('active_company_id', id),
+
+  getUsers: () => getStored<User[]>('users', initialUsers),
+  saveUsers: (u: User[]) => setStored('users', u),
+
+  getRoles: () => getStored<RoleDefinition[]>('roles', initialRoles),
+  saveRoles: (r: RoleDefinition[]) => setStored('roles', r),
+
+  getModulePermissions: () => getStored<ModuleAccessPermission[]>('module_permissions', initialModulePermissions),
+  saveModulePermissions: (p: ModuleAccessPermission[]) => setStored('module_permissions', p),
 
   getEmployees: () => getStored<Employee[]>('employees', initialEmployees),
   saveEmployees: (e: Employee[]) => setStored('employees', e),
@@ -230,8 +258,20 @@ export const erpStorage = {
   getSafetyIncidents: () => getStored<ProjectSafetyIncident[]>('safety_incidents', initialSafetyIncidents),
   saveSafetyIncidents: (s: ProjectSafetyIncident[]) => setStored('safety_incidents', s),
 
-  getRFIs: () => getStored<ProjectRFI[]>('rfis', initialRFIs),
+  getRFIs: (): ProjectRFI[] =>
+    getStored<ProjectRFI[]>('rfis', initialRFIs).map(r => ({
+      ...r,
+      ccEmails: Array.isArray(r.ccEmails) ? r.ccEmails : [],
+      replies: Array.isArray(r.replies) ? r.replies : []
+    })),
   saveRFIs: (r: ProjectRFI[]) => setStored('rfis', r),
+
+  getResourceTransfers: (): ResourceTransferRequisition[] =>
+    getStored<ResourceTransferRequisition[]>('resource_transfers', initialResourceTransfers).map(t => ({
+      ...t,
+      approvalHistory: Array.isArray(t.approvalHistory) ? t.approvalHistory : []
+    })),
+  saveResourceTransfers: (t: ResourceTransferRequisition[]) => setStored('resource_transfers', t),
 
   getChangeOrders: () => getStored<ProjectChangeOrder[]>('change_orders', initialChangeOrders),
   saveChangeOrders: (c: ProjectChangeOrder[]) => setStored('change_orders', c),
@@ -275,19 +315,38 @@ export const erpStorage = {
   getDispatchRequests: () => getStored<RequisitionDispatchRequest[]>('dispatch_requests', initialDispatchRequests),
   saveDispatchRequests: (d: RequisitionDispatchRequest[]) => setStored('dispatch_requests', d),
 
-  getWaybills: () => getStored<Waybill[]>('waybills', initialWaybills),
+  getWaybills: (): Waybill[] =>
+    getStored<Waybill[]>('waybills', initialWaybills).map(w => ({
+      ...w,
+      items: Array.isArray(w.items) ? w.items : []
+    })),
   saveWaybills: (w: Waybill[]) => setStored('waybills', w),
 
   getGoodsReceivedNotes: () => getStored<GoodsReceivedNote[]>('goods_received_notes', initialGoodsReceivedNotes),
   saveGoodsReceivedNotes: (g: GoodsReceivedNote[]) => setStored('goods_received_notes', g),
 
-  getRequisitions: () => getStored<Requisition[]>('requisitions', initialRequisitions),
+  getRequisitions: (): Requisition[] =>
+    getStored<Requisition[]>('requisitions', initialRequisitions).map(r => ({
+      ...r,
+      items: Array.isArray(r.items) ? r.items : [],
+      messages: Array.isArray(r.messages) ? r.messages : [],
+      approvalHistory: Array.isArray(r.approvalHistory) ? r.approvalHistory : [],
+      approvers: Array.isArray(r.approvers) ? r.approvers : [],
+      approverIds: Array.isArray(r.approverIds) ? r.approverIds : [],
+      attachments: Array.isArray(r.attachments) ? r.attachments : []
+    })),
   saveRequisitions: (r: Requisition[]) => setStored('requisitions', r),
 
   getMandatoryRequisitionOffices: () => getStored<string[]>('mandatory_requisition_offices', ['Finance Manager', 'Project Manager']),
   saveMandatoryRequisitionOffices: (offices: string[]) => setStored('mandatory_requisition_offices', offices),
 
-  getPurchaseOrders: () => getStored<PurchaseOrder[]>('purchase_orders', initialPurchaseOrders),
+  getPurchaseOrders: (): PurchaseOrder[] =>
+    getStored<PurchaseOrder[]>('purchase_orders', initialPurchaseOrders).map(po => ({
+      ...po,
+      items: Array.isArray(po.items) ? po.items : [],
+      approvalHistory: Array.isArray(po.approvalHistory) ? po.approvalHistory : [],
+      messages: Array.isArray(po.messages) ? po.messages : []
+    })),
   savePurchaseOrders: (p: PurchaseOrder[]) => setStored('purchase_orders', p),
 
   getSalaryAdvances: () => getStored<SalaryAdvance[]>('salary_advances', initialSalaryAdvances),

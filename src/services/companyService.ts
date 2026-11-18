@@ -1,6 +1,5 @@
-import { Company, Employee, User, UserRole } from '../types';
+import { Company, Employee, UserRole } from '../types';
 import { erpStorage } from './erpStorage';
-import { initialUsers } from '../mock/initialData';
 
 export interface CompanyRegistrationData {
   companyName: string;
@@ -17,6 +16,7 @@ export interface CompanyRegistrationData {
 
 export interface ProvisionAccountData {
   employeeId: number;
+  companyId?: number;
   loginEmail: string;
   loginRole: UserRole;
   tempPassword?: string;
@@ -39,16 +39,22 @@ export const companyService = {
     return { isDuplicate: false };
   },
 
-  // Register a new company workspace with trial period
-  registerCompany: (data: CompanyRegistrationData): { success: boolean; company?: Company; employee?: Employee; error?: string } => {
+  // Build normalized local company + admin employee records after Supabase Auth succeeds
+  registerCompanyLocalRecords: (
+    data: CompanyRegistrationData,
+    overrides?: { companyId?: number; employeeId?: number; companyCode?: string }
+  ): { success: boolean; company?: Company; employee?: Employee; error?: string } => {
     const dupCheck = companyService.checkDuplicateCompany(data.companyName, data.companyEmail);
-    if (dupCheck.isDuplicate) {
+    if (dupCheck.isDuplicate && !overrides?.companyId) {
       return { success: false, error: `A company with this ${dupCheck.field} is already registered on the ERP platform.` };
     }
 
     const companies = erpStorage.getCompanies();
-    const newCompanyId = Date.now();
-    const cleanCode = data.companyName.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'CORP';
+    const newCompanyId = overrides?.companyId || Date.now();
+    const cleanCode =
+      overrides?.companyCode ||
+      data.companyName.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) ||
+      'CORP';
 
     const today = new Date();
     const trialDays = data.trialDays || 14;
@@ -60,7 +66,7 @@ export const companyService = {
       name: data.companyName.trim(),
       code: cleanCode,
       currency: data.currency || '₦',
-      themeColor: '#2563eb',
+      themeColor: '#0284c7',
       address: data.businessAddress.trim() || `${data.country} Headquarters`,
       taxNumber: `TIN-${Math.floor(1000000 + Math.random() * 9000000)}`,
       phone: data.contactPhone.trim(),
@@ -76,22 +82,24 @@ export const companyService = {
       contactPerson: data.contactPerson.trim()
     };
 
-    // Save company
-    const updatedCompanies = [...companies, newCompany];
+    const existingIdx = companies.findIndex(c => c.id === newCompanyId);
+    const updatedCompanies =
+      existingIdx >= 0
+        ? companies.map(c => (c.id === newCompanyId ? newCompany : c))
+        : [...companies, newCompany];
     erpStorage.saveCompanies(updatedCompanies);
     erpStorage.saveActiveCompanyId(newCompanyId);
 
-    // Create primary company administrator employee
     const employees = erpStorage.getEmployees();
     const nameParts = data.contactPerson.trim().split(' ');
     const firstName = nameParts[0] || 'Admin';
     const lastName = nameParts.slice(1).join(' ') || 'User';
 
-    const newEmpId = Date.now() + 1;
+    const newEmpId = overrides?.employeeId || Date.now() + 1;
     const adminEmployee: Employee = {
       id: newEmpId,
       companyId: newCompanyId,
-      code: `EMP-${cleanCode}-001`,
+      code: `EMP-${cleanCode.slice(0, 6)}-001`,
       firstName,
       lastName,
       name: data.contactPerson.trim(),
@@ -100,25 +108,28 @@ export const companyService = {
       department: 'Executive Management',
       position: 'Managing Director',
       role: 'Managing Director',
-      salary: 1200000,
+      salary: 0,
       hireDate: today.toISOString().split('T')[0],
       status: 'Active',
       hasLoginAccount: true,
       loginStatus: 'Active',
       loginEmail: data.companyEmail.trim().toLowerCase(),
       loginRole: 'Managing Director',
-      tempPassword: data.password || 'Admin@2026',
       accountCreatedAt: today.toISOString().replace('T', ' ').substring(0, 19)
     };
 
-    const updatedEmployees = [adminEmployee, ...employees];
+    const empIdx = employees.findIndex(e => e.id === newEmpId);
+    const updatedEmployees =
+      empIdx >= 0
+        ? employees.map(e => (e.id === newEmpId ? adminEmployee : e))
+        : [adminEmployee, ...employees];
     erpStorage.saveEmployees(updatedEmployees);
 
     return { success: true, company: newCompany, employee: adminEmployee };
   },
 
-  // Provision login account for an existing employee
-  provisionEmployeeAccount: (data: ProvisionAccountData): { success: boolean; employee?: Employee; error?: string } => {
+  // Update local employee login linkage metadata (never persists plaintext passwords)
+  provisionEmployeeAccountLocal: (data: ProvisionAccountData): { success: boolean; employee?: Employee; error?: string } => {
     const employees = erpStorage.getEmployees();
     const emp = employees.find(e => e.id === data.employeeId);
     if (!emp) {
@@ -126,8 +137,6 @@ export const companyService = {
     }
 
     const cleanEmail = data.loginEmail.trim().toLowerCase();
-
-    // Check if another employee already has this login email
     const emailConflict = employees.some(e => e.id !== data.employeeId && (e.loginEmail || '').toLowerCase() === cleanEmail);
     if (emailConflict) {
       return { success: false, error: 'Another staff account is already using this login email address.' };
@@ -139,11 +148,10 @@ export const companyService = {
       loginStatus: data.activationMethod === 'invitation' ? 'Pending Activation' : 'Active',
       loginEmail: cleanEmail,
       loginRole: data.loginRole,
-      tempPassword: data.tempPassword || 'ChangeMe@2026',
-      accountCreatedAt: new Date().toISOString().replace('T', ' ').substring(0, 19)
+      accountCreatedAt: emp.accountCreatedAt || new Date().toISOString().replace('T', ' ').substring(0, 19)
     };
 
-    const updatedList = employees.map(e => e.id === data.employeeId ? updatedEmp : e);
+    const updatedList = employees.map(e => (e.id === data.employeeId ? updatedEmp : e));
     erpStorage.saveEmployees(updatedList);
 
     return { success: true, employee: updatedEmp };
@@ -160,7 +168,7 @@ export const companyService = {
       loginStatus: status
     };
 
-    const updatedList = employees.map(e => e.id === employeeId ? updatedEmp : e);
+    const updatedList = employees.map(e => (e.id === employeeId ? updatedEmp : e));
     erpStorage.saveEmployees(updatedList);
     return { success: true, employee: updatedEmp };
   },
@@ -176,12 +184,12 @@ export const companyService = {
       hasLoginAccount: false,
       loginStatus: undefined,
       loginEmail: undefined,
-      loginRole: undefined,
-      tempPassword: undefined
+      loginRole: undefined
     };
 
-    const updatedList = employees.map(e => e.id === employeeId ? updatedEmp : e);
+    const updatedList = employees.map(e => (e.id === employeeId ? updatedEmp : e));
     erpStorage.saveEmployees(updatedList);
     return { success: true, employee: updatedEmp };
   }
 };
+

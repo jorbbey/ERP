@@ -29,6 +29,7 @@ import {
   PackageCheck,
   ClipboardList
 } from 'lucide-react';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 export const AccountingPage: React.FC = () => {
   const { accountsLedger, activeCompany, payrollRuns, purchaseOrders, goodsReceivedNotes, suppliers } = useERP();
@@ -63,9 +64,12 @@ export const AccountingPage: React.FC = () => {
               <Wallet size={24} />
             </Box>
             <Box>
-              <Heading size="lg" color="#0f172a">
-                General Ledger & Financial Accounting
-              </Heading>
+              <Flex align="center" gap={2}>
+                <Heading size="lg" color="#0f172a">
+                  General Ledger & Financial Accounting
+                </Heading>
+                <HelpTip label="Corporate Chart of Accounts, real-time Profit & Loss, Balance Sheet, and automated vendor payable commitments from Purchase Orders and Payroll." />
+              </Flex>
               <Text fontSize="xs" color="#64748b" mt={0.5}>
                 Chart of accounts, real-time balance sheet, automated procurement and payroll postings.
               </Text>
@@ -85,9 +89,12 @@ export const AccountingPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
-                Total Corporate Assets
-              </Text>
+              <Flex align="center" gap={1}>
+                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+                  Total Corporate Assets
+                </Text>
+                <HelpTip label="Sum of bank balances, accounts receivable, warehouse stock valuation, and plant equipment." />
+              </Flex>
               <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {activeCompany.currency} {(totalAssets / 1000000).toFixed(2)}M
               </Text>
@@ -104,9 +111,12 @@ export const AccountingPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
-                Current Liabilities
-              </Text>
+              <Flex align="center" gap={1}>
+                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+                  Current Liabilities
+                </Text>
+                <HelpTip label="Open vendor invoices, accrued subcontractor retention, and statutory tax/pension payables." />
+              </Flex>
               <Text fontSize="xl" fontWeight="black" color="#dc2626" mt={1}>
                 {activeCompany.currency} {(totalLiabilities / 1000000).toFixed(2)}M
               </Text>
@@ -123,9 +133,12 @@ export const AccountingPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
-                Total Operating Revenue
-              </Text>
+              <Flex align="center" gap={1}>
+                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+                  Total Operating Revenue
+                </Text>
+                <HelpTip label="Recognized revenue from certified project IPCs, progress billings, and RMC concrete sales." />
+              </Flex>
               <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
                 {activeCompany.currency} {(totalRevenue / 1000000).toFixed(2)}M
               </Text>
@@ -142,9 +155,12 @@ export const AccountingPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
-                Net Operating Profit
-              </Text>
+              <Flex align="center" gap={1}>
+                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+                  Net Operating Profit
+                </Text>
+                <HelpTip label="Total Operating Revenue minus Total Operating & Project Direct Expenses." />
+              </Flex>
               <Text fontSize="xl" fontWeight="black" color={netOperatingProfit >= 0 ? '#16a34a' : '#dc2626'} mt={1}>
                 {activeCompany.currency} {(netOperatingProfit / 1000000).toFixed(2)}M
               </Text>

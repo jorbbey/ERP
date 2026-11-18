@@ -44,12 +44,12 @@ const SUGGESTED_PROMPTS = [
 ];
 
 const QUICK_ACTIONS = [
-  { label: 'Projects', query: 'Show me active projects', icon: HardHat, path: '/projects' },
-  { label: 'Inventory', query: 'What items are low in stock?', icon: Boxes, path: '/inventory' },
-  { label: 'Requisitions', query: 'Show pending requisitions', icon: ClipboardList, path: '/requisitions' },
-  { label: 'Procurement', query: 'What purchase orders are awaiting delivery?', icon: ShoppingCart, path: '/procurement' },
-  { label: 'Personnel', query: 'Show active company staff', icon: Users, path: '/hr' },
-  { label: 'Finance', query: 'Accounting & ledger summary', icon: Scale, path: '/accounting' }
+  { label: 'Projects', moduleKey: 'projects', query: 'Show me active projects', icon: HardHat, path: '/projects' },
+  { label: 'Inventory', moduleKey: 'inventory', query: 'What items are low in stock?', icon: Boxes, path: '/inventory' },
+  { label: 'Requisitions', moduleKey: 'requisitions', query: 'Show pending requisitions', icon: ClipboardList, path: '/requisitions' },
+  { label: 'Procurement', moduleKey: 'procurement', query: 'What purchase orders are awaiting delivery?', icon: ShoppingCart, path: '/procurement' },
+  { label: 'Personnel', moduleKey: 'hr', query: 'Show active company staff', icon: Users, path: '/hr' },
+  { label: 'Finance', moduleKey: 'accounting', query: 'Accounting & ledger summary', icon: Scale, path: '/accounting' }
 ];
 
 export const FloatingAIAssistant: React.FC = () => {
@@ -96,13 +96,13 @@ export const FloatingAIAssistant: React.FC = () => {
         activeCompany: erp.activeCompany,
         activeRole: erp.activeRole,
         currentUserName: erp.currentUserName,
-        projects: erp.projects,
-        inventory: erp.inventory,
-        requisitions: erp.requisitions,
-        purchaseOrders: erp.purchaseOrders,
-        employees: erp.employees,
-        payrollRuns: erp.payrollRuns,
-        accountsLedger: erp.accountsLedger
+        projects: erp.canAccessModule('projects') ? erp.projects : [],
+        inventory: erp.canAccessModule('inventory') ? erp.inventory : [],
+        requisitions: erp.canAccessModule('requisitions') ? erp.requisitions : [],
+        purchaseOrders: erp.canAccessModule('procurement') ? erp.purchaseOrders : [],
+        employees: (erp.canAccessModule('hr') || erp.canAccessModule('employees')) ? erp.employees : [],
+        payrollRuns: erp.canAccessModule('payroll') ? erp.payrollRuns : [],
+        accountsLedger: erp.canAccessModule('accounting') ? erp.accountsLedger : []
       };
 
       const response = await chatbotService.sendMessage({
@@ -537,7 +537,7 @@ export const FloatingAIAssistant: React.FC = () => {
           {/* Quick Actions Scroll Bar */}
           <Box px={3} py={2} bg="#ffffff" borderTop="1px solid #e2e8f0">
             <Flex gap={1.5} overflowX="auto" pb={1} className="scrollbar-none">
-              {QUICK_ACTIONS.map((action, idx) => {
+              {QUICK_ACTIONS.filter(a => erp.canAccessModule(a.moduleKey)).map((action, idx) => {
                 const Icon = action.icon;
                 return (
                   <Box

@@ -141,7 +141,7 @@ export const WaybillsTab: React.FC = () => {
                       <Text fontSize="10px" color="#94a3b8">{wb.vehicleNumber} {wb.driverPhone ? `• ${wb.driverPhone}` : ''}</Text>
                     </Table.Cell>
                     <Table.Cell fontSize="xs">
-                      {wb.items.map((i, idx) => (
+                      {(wb.items || []).map((i, idx) => (
                         <Text key={idx} color="#475569" fontSize="11px">
                           • {i.itemName}: <Text as="span" fontWeight="bold">{i.quantityDispatched} {i.unit}</Text>
                         </Text>
@@ -193,7 +193,7 @@ export const WaybillsTab: React.FC = () => {
               <Stack gap={3}>
                 <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
                   <Text fontWeight="bold" color="#334155" mb={1}>Materials to Receive:</Text>
-                  {receivingWaybill.items.map((i, idx) => (
+                  {(receivingWaybill.items || []).map((i, idx) => (
                     <Flex key={idx} justify="space-between" py={0.5}>
                       <Text>{i.itemName}</Text>
                       <Text fontWeight="bold" color="#16a34a">{i.quantityDispatched} {i.unit}</Text>
@@ -276,7 +276,7 @@ export const WaybillsTab: React.FC = () => {
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
-                  {viewingWaybill.items.map((i, idx) => (
+                  {(viewingWaybill.items || []).map((i, idx) => (
                     <Table.Row key={idx}>
                       <Table.Cell fontSize="xs">{idx + 1}</Table.Cell>
                       <Table.Cell fontSize="xs" fontWeight="semibold">{i.itemName}</Table.Cell>

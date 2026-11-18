@@ -12,6 +12,8 @@
 export interface StoredSessionPayload {
   user: any;
   session: any;
+  userId?: number;
+  authUserId?: string;
   userName: string;
   userRole: string;
   companyId?: number;
@@ -27,6 +29,14 @@ const SESSION_LAST_ACTIVITY = 'erp_session_last_activity';
 export const INACTIVITY_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 export const sessionManager = {
+  /**
+   * Checks whether a session token is a legacy mock token that must be rejected.
+   */
+  isMockToken(token?: string | null): boolean {
+    if (!token) return true;
+    return token.startsWith('mock-token-') || token.startsWith('mock-corp-token-');
+  },
+
   /**
    * Purges persistent session tokens from localStorage (e.g. old Supabase auth tokens)
    * to guarantee that sessions never survive tab/browser closures.
@@ -70,7 +80,7 @@ export const sessionManager = {
   },
 
   /**
-   * Retrieves the active session payload from sessionStorage, verifying 24h activity
+   * Retrieves the active session payload from sessionStorage, verifying 24h activity and non-mock JWT
    */
   getActiveSession(): StoredSessionPayload | null {
     if (typeof window === 'undefined') return null;
@@ -88,6 +98,11 @@ export const sessionManager = {
       }
 
       const parsed: StoredSessionPayload = JSON.parse(raw);
+      const token = parsed?.session?.access_token;
+      if (this.isMockToken(token)) {
+        this.clearSession();
+        return null;
+      }
       return parsed;
     } catch {
       return null;

@@ -1,14 +1,56 @@
 export type UserRole = 
   | 'Super Admin'
   | 'Managing Director'
+  | 'Project Manager'
   | 'Finance Manager'
   | 'HR Manager'
   | 'Procurement Officer'
   | 'Site Engineer'
   | 'Site Quantity Surveyor'
+  | 'Storekeeper'
   | 'Accountant'
   | 'Department Head'
   | 'Staff';
+
+export type PermissionAction =
+  | 'view'
+  | 'create'
+  | 'edit'
+  | 'delete'
+  | 'approve'
+  | 'export'
+  | 'manage';
+
+export type ModuleKey =
+  | 'dashboard'
+  | 'assistant'
+  | 'projects'
+  | 'requisitions'
+  | 'inventory'
+  | 'procurement'
+  | 'rmc'
+  | 'equipment'
+  | 'hr'
+  | 'payroll'
+  | 'contracts'
+  | 'accounting'
+  | 'documents'
+  | 'workflow'
+  | 'chat'
+  | 'portals'
+  | 'settings'
+  | 'users'
+  | 'roles';
+
+export interface ModuleActionPermissions {
+  view: boolean;
+  create: boolean;
+  edit: boolean;
+  delete: boolean;
+  approve: boolean;
+  export: boolean;
+  manage: boolean;
+}
 
 export interface Company {
   id: number;
@@ -37,6 +79,7 @@ export interface Company {
 export interface User {
   id: number;
   companyId: number;
+  authUserId?: string;
   name: string;
   email: string;
   phone?: string;
@@ -46,6 +89,7 @@ export interface User {
   avatar?: string;
   lastLogin?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface RoleDefinition {
@@ -55,13 +99,22 @@ export interface RoleDefinition {
   department: string;
   privilegeLevel: 'Executive' | 'Management' | 'Operational' | 'Standard';
   moduleKeys: string[];
+  permissions?: Record<string, ModuleActionPermissions>;
 }
 
 export interface ModuleAccessPermission {
+  id?: number;
   companyId: number;
   userId: number;
   moduleKey: string;
   hasAccess: boolean;
+  canView?: boolean;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
+  canApprove?: boolean;
+  canExport?: boolean;
+  canManage?: boolean;
 }
 
 export interface ERPNotification {
@@ -137,6 +190,10 @@ export interface ProjectBudget {
   supplier?: string;
   notes?: string;
   status: 'pending' | 'approved' | 'actual';
+  scheduleTaskId?: number;
+  scheduleTaskName?: string;
+  linkedTaskId?: number;
+  linkedTaskTitle?: string;
 }
 
 export interface ProjectLabourBudget {
@@ -313,15 +370,74 @@ export interface ProjectSafetyIncident {
   status: 'Open' | 'Investigating' | 'Resolved';
 }
 
+export interface ProjectRFIReply {
+  id: number;
+  fromName: string;
+  fromEmail: string;
+  role: string;
+  message: string;
+  sentAt: string;
+  isResolution?: boolean;
+}
+
 export interface ProjectRFI {
   id: number;
   projectId: number;
+  rfiNumber?: string;
   subject: string;
   submittedBy: string;
+  fromEmail?: string;
   assignedTo: string;
+  toEmail?: string;
+  ccEmails?: string[];
+  drawingRef?: string;
+  priority?: 'Normal' | 'Urgent' | 'Critical';
+  dueDate?: string;
+  body?: string;
   status: 'Open' | 'Under Review' | 'Resolved';
   date: string;
   resolution?: string;
+  replies?: ProjectRFIReply[];
+}
+
+export interface ResourceTransferApprovalStep {
+  id: number;
+  action: 'Created' | 'Approved' | 'In Transit' | 'Completed' | 'Rejected';
+  actorName: string;
+  actorRole: string;
+  comments?: string;
+  timestamp: string;
+}
+
+export interface ResourceTransferRequisition {
+  id: number;
+  transferNo: string;
+  resourceCategory: 'Staff' | 'Consultant' | 'Property';
+  resourceId?: number;
+  resourceName: string;
+  resourceIdentifier?: string;
+  consultantCompany?: string;
+  consultantSpecialty?: string;
+  propertyCondition?: 'Excellent' | 'Good' | 'Fair' | 'Needs Maintenance';
+  fromProjectId: number;
+  fromProjectName: string;
+  fromLocation?: string;
+  toProjectId?: number;
+  toProjectName: string;
+  toLocation?: string;
+  transferType: 'Permanent' | 'Temporary';
+  effectiveDate: string;
+  expectedReturnDate?: string;
+  justification: string;
+  priority: 'Normal' | 'High' | 'Urgent';
+  requestedBy: string;
+  requestedDate: string;
+  status: 'Pending Approval' | 'Approved' | 'In Transit' | 'Completed' | 'Rejected';
+  approvedBy?: string;
+  approvalDate?: string;
+  rejectionReason?: string;
+  handoverNotes?: string;
+  approvalHistory?: ResourceTransferApprovalStep[];
 }
 
 export interface ProjectChangeOrder {
@@ -366,7 +482,7 @@ export interface ProjectActivity {
   timestamp: string;
   user: string;
   role: string;
-  activityType: 'Progress Update' | 'BOQ Change' | 'Daily Log' | 'RFI' | 'Milestone' | 'Safety' | 'Document' | 'Project Created' | 'Project Updated' | 'Procurement';
+  activityType: 'Progress Update' | 'BOQ Change' | 'Daily Log' | 'RFI' | 'Milestone' | 'Safety' | 'Document' | 'Project Created' | 'Project Updated' | 'Procurement' | 'Resource Transfer';
   description: string;
 }
 
@@ -411,6 +527,7 @@ export interface InventoryCategory {
 
 export interface Warehouse {
   id: number;
+  companyId?: number;
   code: string;
   name: string;
   location: string;
@@ -426,6 +543,7 @@ export interface Warehouse {
 
 export interface InventoryItem {
   id: number;
+  companyId?: number;
   itemCode: string;
   name: string;
   categoryId: number;
@@ -687,6 +805,7 @@ export interface PurchaseOrderItem {
 
 export interface PurchaseOrder {
   id: number;
+  companyId?: number;
   poNumber: string;
   supplierId: number;
   supplierName: string;
@@ -842,6 +961,7 @@ export interface PayslipItemBreakdown {
 
 export interface PayrollRun {
   id: number;
+  companyId?: number;
   monthYear: string;
   totalGross: number;
   totalDeductions: number;
@@ -853,6 +973,7 @@ export interface PayrollRun {
 
 export interface Payslip {
   id: number;
+  companyId?: number;
   payrollRunId: number;
   employeeId: number;
   employeeName: string;
@@ -1049,6 +1170,7 @@ export interface ContractRequiredDocumentConfig {
 
 export interface ContractAdminContract {
   id: number;
+  companyId?: number;
   contractNumber: string;
   title: string;
   clientName: string;

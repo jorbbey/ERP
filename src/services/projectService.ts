@@ -17,6 +17,7 @@ import {
   ProjectDailyLog,
   ProjectSafetyIncident,
   ProjectRFI,
+  ResourceTransferRequisition,
   ProjectChangeOrder,
   ProjectDocument,
   ProjectActivity
@@ -125,6 +126,17 @@ export const projectService = {
   },
   saveDailySiteReports: (reports: DailySiteReport[]): void => {
     erpStorage.saveDailySiteReports(reports);
+  },
+
+  // Resource Transfer Requisitions (Staff, Consultants, Properties)
+  getResourceTransfers: (projectId?: number): ResourceTransferRequisition[] => {
+    const all = erpStorage.getResourceTransfers();
+    return projectId
+      ? all.filter(t => t.fromProjectId === projectId || t.toProjectId === projectId)
+      : all;
+  },
+  saveResourceTransfers: (transfers: ResourceTransferRequisition[]): void => {
+    erpStorage.saveResourceTransfers(transfers);
   },
 
   // Financial Calculations

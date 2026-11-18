@@ -12,7 +12,8 @@ import {
 } from '@chakra-ui/react';
 import { useERP } from '../../../context/ERPContext';
 import { Employee, UserRole } from '../../../types';
-import { X, CheckCircle2, UserPlus, Save } from 'lucide-react';
+import { X, UserPlus, Save, KeyRound } from 'lucide-react';
+import { ALL_USER_ROLES, canAssignRole, normalizeRoleName } from '../../../services/rbacService';
 
 interface EmployeeFormModalProps {
   isOpen: boolean;
@@ -25,7 +26,22 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   onClose,
   employeeToEdit
 }) => {
-  const { addEmployee, updateEmployee, departments, employeeCustomFields } = useERP();
+  const {
+    addEmployee,
+    updateEmployee,
+    departments,
+    employeeCustomFields,
+    currentUser,
+    activeCompany,
+    canPerform,
+    provisionEmployeeAccount
+  } = useERP();
+  const realActorRole = normalizeRoleName(currentUser?.role || 'Staff');
+  const canProvisionUsers = canPerform('users', 'create') || realActorRole === 'Super Admin';
+  const assignableRoles = ALL_USER_ROLES.filter(r => canAssignRole(realActorRole, r));
+  const [createLoginAccount, setCreateLoginAccount] = useState(false);
+  const [initialPassword, setInitialPassword] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     code: '',
@@ -110,11 +126,14 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
       });
     }
     setFormError('');
+    setCreateLoginAccount(false);
+    setInitialPassword('');
+    setIsSubmitting(false);
   }, [employeeToEdit, departments, isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.firstName.trim() || !formData.lastName.trim()) {
       setFormError('First Name and Last Name are required.');
@@ -124,7 +143,13 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
       setFormError('Email and Phone number are required.');
       return;
     }
+    if (!employeeToEdit && createLoginAccount && initialPassword.trim() && initialPassword.trim().length < 8) {
+      setFormError('Initial login password must be at least 8 characters (or leave blank to email reset link).');
+      return;
+    }
 
+    setIsSubmitting(true);
+    setFormError('');
     const fullName = `${formData.firstName.trim()} ${formData.lastName.trim()}`;
     const qualifications = formData.qualificationsStr
       .split(',')
@@ -145,7 +170,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
         department: formData.department,
         position: formData.position.trim() || 'Staff Officer',
         designation: formData.designation.trim() || formData.position.trim(),
-        role: formData.role,
+        role: normalizeRoleName(formData.role),
         salary: Number(formData.salary) || 0,
         hireDate: formData.hireDate,
         status: formData.status,
@@ -162,7 +187,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
         customFieldValues: formData.customFieldValues
       });
     } else {
-      addEmployee({
+      const createdEmp = addEmployee({
         code: formData.code.trim() || undefined,
         firstName: formData.firstName.trim(),
         lastName: formData.lastName.trim(),
@@ -172,7 +197,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
         department: formData.department,
         position: formData.position.trim() || 'Staff Member',
         designation: formData.designation.trim() || formData.position.trim(),
-        role: formData.role,
+        role: normalizeRoleName(formData.role),
         salary: Number(formData.salary) || 0,
         hireDate: formData.hireDate,
         status: formData.status,
@@ -188,8 +213,25 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
         certifications,
         customFieldValues: formData.customFieldValues
       });
+
+      if (createLoginAccount && canProvisionUsers && createdEmp?.id) {
+        const res = await provisionEmployeeAccount({
+          employeeId: createdEmp.id,
+          companyId: activeCompany.id,
+          loginEmail: formData.email.trim(),
+          loginRole: normalizeRoleName(formData.role),
+          activationMethod: initialPassword.trim() ? 'credentials' : 'invitation',
+          tempPassword: initialPassword.trim() || undefined
+        });
+        if (!res.success) {
+          setIsSubmitting(false);
+          setFormError(`Employee created, but login provisioning failed: ${res.error || 'Unknown error'}`);
+          return;
+        }
+      }
     }
 
+    setIsSubmitting(false);
     onClose();
   };
 
@@ -372,19 +414,12 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     <Text fontSize="xs" fontWeight="semibold" color="#334155" mb={1}>ERP System Role</Text>
                     <NativeSelect.Root size="sm">
                       <NativeSelect.Field
-                        value={formData.role}
+                        value={normalizeRoleName(formData.role)}
                         onChange={e => setFormData({ ...formData, role: e.target.value as UserRole })}
                       >
-                        <option value="Managing Director">Managing Director</option>
-                        <option value="Project Manager">Project Manager</option>
-                        <option value="Site Engineer">Site Engineer</option>
-                        <option value="Quantity Surveyor">Quantity Surveyor</option>
-                        <option value="Procurement Officer">Procurement Officer</option>
-                        <option value="Storekeeper">Storekeeper</option>
-                        <option value="Finance Manager">Finance Manager</option>
-                        <option value="Accountant">Accountant</option>
-                        <option value="HR Manager">HR Manager</option>
-                        <option value="Staff">Staff</option>
+                        {assignableRoles.map(roleOpt => (
+                          <option key={roleOpt} value={roleOpt}>{roleOpt}</option>
+                        ))}
                       </NativeSelect.Field>
                     </NativeSelect.Root>
                   </Box>
@@ -546,6 +581,47 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                   </SimpleGrid>
                 </Box>
               )}
+              {/* Section 6: Optional Immediate ERP User Provisioning */}
+              {!employeeToEdit && canProvisionUsers && (
+                <Box pt={3} borderTop="1px solid #f1f5f9">
+                  <Flex align="center" justify="space-between" mb={2}>
+                    <Flex align="center" gap={2}>
+                      <KeyRound size={15} color="#2563eb" />
+                      <Text fontSize="xs" fontWeight="bold" textTransform="uppercase" color="#2563eb">
+                        6. Provision ERP Login Account (Optional)
+                      </Text>
+                    </Flex>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={createLoginAccount}
+                        onChange={e => setCreateLoginAccount(e.target.checked)}
+                      />
+                      Create ERP login immediately
+                    </label>
+                  </Flex>
+
+                  {createLoginAccount && (
+                    <Box p={3.5} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                      <Text fontSize="11px" color="#475569" mb={2.5}>
+                        An individual user account will be created in Supabase Auth &amp; linked to this employee inside <b>{activeCompany.name}</b> using email <b>{formData.email || '(enter email above)'}</b> and role <b>{normalizeRoleName(formData.role)}</b>.
+                      </Text>
+                      <Box maxW="360px">
+                        <Text fontSize="xs" fontWeight="semibold" color="#334155" mb={1}>
+                          Initial Password (Optional — leave blank to send reset email)
+                        </Text>
+                        <Input
+                          size="sm"
+                          type="password"
+                          value={initialPassword}
+                          onChange={e => setInitialPassword(e.target.value)}
+                          placeholder="Min 8 characters, or blank for email reset"
+                        />
+                      </Box>
+                    </Box>
+                  )}
+                </Box>
+              )}
             </Stack>
           </form>
         </Box>
@@ -560,7 +636,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
           gap={3}
           bg="#f8fafc"
         >
-          <Button size="sm" variant="outline" onClick={onClose} w={{ base: '100%', sm: 'auto' }}>
+          <Button size="sm" variant="outline" onClick={onClose} w={{ base: '100%', sm: 'auto' }} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button
@@ -570,9 +646,14 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
             form="employee-form"
             fontWeight="bold"
             w={{ base: '100%', sm: 'auto' }}
+            disabled={isSubmitting}
           >
             {employeeToEdit ? <Save size={14} /> : <UserPlus size={14} />}
-            {employeeToEdit ? 'Save Employee Changes' : 'Confirm Registration'}
+            {isSubmitting
+              ? 'Saving & Provisioning...'
+              : employeeToEdit
+              ? 'Save Employee Changes'
+              : 'Confirm Registration'}
           </Button>
         </Flex>
       </Box>

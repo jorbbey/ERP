@@ -23,6 +23,7 @@ import {
   CheckCircle2, 
   Clock 
 } from 'lucide-react';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 export const RmcPage: React.FC = () => {
   const { 
@@ -96,29 +97,42 @@ export const RmcPage: React.FC = () => {
       <Card.Root bg="white" borderRadius="16px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
         <Flex direction={{ base: 'column', sm: 'row' }} justify="space-between" align={{ sm: 'center' }} gap={4}>
           <Box>
-            <Heading size="lg" color="#0f172a" fontWeight="bold">
-              Ready-Mix Concrete (RMC) Operations
+            <Heading size="lg" color="#0f172a" fontWeight="bold" display="flex" alignItems="center" gap={1.5}>
+              <span>Ready-Mix Concrete (RMC) Operations</span>
+              <HelpTip
+                title="RMC Batching & QA"
+                text="Control concrete mix designs, track transit mixer dispatches in cubic meters (m3), and log slump and 7/28-day cylinder crushing strength tests."
+              />
             </Heading>
             <Text fontSize="sm" color="#64748b" mt={1}>
               Concrete mix formulations, water-cement ratios, transit mixer fleet dispatching, and QA compression testing.
             </Text>
           </Box>
 
-          <Flex gap={2}>
+          <Flex gap={2} align="center">
             {activeTab === 'dispatches' && (
-              <Button size="sm" colorPalette="blue" onClick={() => setShowBatchModal(true)} fontWeight="semibold">
-                <Plus size={16} /> Dispatch Batch Ticket
-              </Button>
+              <>
+                <Button size="sm" colorPalette="blue" onClick={() => setShowBatchModal(true)} fontWeight="semibold">
+                  <Plus size={16} /> Dispatch Batch Ticket
+                </Button>
+                <HelpTip text="Issue a delivery ticket for a transit mixer truck carrying batched concrete to a project site." />
+              </>
             )}
             {activeTab === 'mixDesigns' && (
-              <Button size="sm" colorPalette="blue" onClick={() => setShowMixModal(true)} fontWeight="semibold">
-                <Plus size={16} /> New Mix Formulation
-              </Button>
+              <>
+                <Button size="sm" colorPalette="blue" onClick={() => setShowMixModal(true)} fontWeight="semibold">
+                  <Plus size={16} /> New Mix Formulation
+                </Button>
+                <HelpTip text="Register a certified concrete mix grade (e.g. M25, M30, C35) with cement, sand, granite, water, and admixture weights per 1m3." />
+              </>
             )}
             {activeTab === 'qa' && (
-              <Button size="sm" colorPalette="blue" onClick={() => setShowQAModal(true)} fontWeight="semibold">
-                <Plus size={16} /> Record QA Slump Inspection
-              </Button>
+              <>
+                <Button size="sm" colorPalette="blue" onClick={() => setShowQAModal(true)} fontWeight="semibold">
+                  <Plus size={16} /> Record QA Slump Inspection
+                </Button>
+                <HelpTip text="Log lab or site slump flow measurements and 7-day / 28-day compressive cylinder strengths in MPa." />
+              </>
             )}
           </Flex>
         </Flex>
@@ -139,6 +153,7 @@ export const RmcPage: React.FC = () => {
             onClick={() => setActiveTab('dispatches')}
           >
             Transit Mixer Fleet Dispatches ({batchRecords.length})
+            <HelpTip text="Live log of concrete truck dispatches, batch volumes (m3), and site pour confirmations." size={12} />
           </Box>
           <Box
             as="button"
@@ -152,6 +167,7 @@ export const RmcPage: React.FC = () => {
             onClick={() => setActiveTab('mixDesigns')}
           >
             Mix Designs & Lab Formulations ({mixDesigns.length})
+            <HelpTip text="Standardized concrete grade recipes showing cement, aggregate, water, and strength specifications per cubic meter." size={12} />
           </Box>
           <Box
             as="button"
@@ -165,6 +181,7 @@ export const RmcPage: React.FC = () => {
             onClick={() => setActiveTab('qa')}
           >
             QA Testing & Slump Inspections ({qualityInspections.length})
+            <HelpTip text="Quality Assurance register verifying concrete slump workability and cube/cylinder crushing tests." size={12} />
           </Box>
         </Flex>
       </Box>

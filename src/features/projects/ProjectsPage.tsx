@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import { ExcelImportModal, TemplateColumn } from '../../components/common/ExcelImportModal';
 import { PageActionGuide } from '../../components/common/PageActionGuide';
+import { HelpTip } from '../../components/common/InfoTooltip';
 
 export const ProjectsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -266,9 +267,12 @@ export const ProjectsPage: React.FC = () => {
               <HardHat size={26} />
             </Box>
             <Box>
-              <Heading size="lg" color="#0f172a">
-                Construction Projects & Sites
-              </Heading>
+              <Flex align="center" gap={2}>
+                <Heading size="lg" color="#0f172a">
+                  Construction Projects & Sites
+                </Heading>
+                <HelpTip label="Central portfolio of active civil and building contracts. Click Manage Project on any card to open BOQ, Schedule & Tasks, Email RFIs, and Resource Transfers." />
+              </Flex>
               <Text fontSize="xs" color="#64748b" mt={0.5}>
                 Civil contracts portfolio, site daily logs, schedule milestones, and bill of quantities.
               </Text>
@@ -344,9 +348,12 @@ export const ProjectsPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4} boxShadow="xs">
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
-                Total Portfolio Value
-              </Text>
+              <Flex align="center" gap={1}>
+                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+                  Total Portfolio Value
+                </Text>
+                <HelpTip label="Combined contract sum across all projects belonging to the active company." />
+              </Flex>
               <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {currency} {(totalContractValue / 1000000).toFixed(2)}M
               </Text>
@@ -363,9 +370,12 @@ export const ProjectsPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4} boxShadow="xs">
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
-                Active Construction Sites
-              </Text>
+              <Flex align="center" gap={1}>
+                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+                  Active Construction Sites
+                </Text>
+                <HelpTip label="Projects currently mobilized and undergoing physical site construction." />
+              </Flex>
               <Text fontSize="xl" fontWeight="black" color="#2563eb" mt={1}>
                 {activeProjectsCount} Active
               </Text>
@@ -382,9 +392,12 @@ export const ProjectsPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4} boxShadow="xs">
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
-                Budget vs Actual Spend
-              </Text>
+              <Flex align="center" gap={1}>
+                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+                  Budget vs Actual Spend
+                </Text>
+                <HelpTip label="Total direct site expenditure recorded vs cumulative approved target budgets." />
+              </Flex>
               <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {currency} {(totalSpent / 1000000).toFixed(2)}M
               </Text>
@@ -401,9 +414,12 @@ export const ProjectsPage: React.FC = () => {
         <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4} boxShadow="xs">
           <Flex justify="space-between" align="center">
             <Box>
-              <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
-                Avg. Physical Completion
-              </Text>
+              <Flex align="center" gap={1}>
+                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
+                  Avg. Physical Completion
+                </Text>
+                <HelpTip label="Mean percentage of construction progress across all managed projects." />
+              </Flex>
               <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {avgProgress}%
               </Text>

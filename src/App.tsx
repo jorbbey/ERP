@@ -31,6 +31,24 @@ import { BenefitsPage } from './features/landing/pages/BenefitsPage';
 import { SecurityPage } from './features/landing/pages/SecurityPage';
 import { PreviewPublicPage } from './features/landing/pages/PreviewPublicPage';
 import { AIAssistantPage } from './features/assistant/AIAssistantPage';
+import { AccessDeniedPage } from './components/common/AccessDeniedPage';
+import { useERP } from './context/ERPContext';
+import type { ModuleKey } from './types';
+
+const ModuleGuard: React.FC<{
+  moduleKey: ModuleKey | ModuleKey[];
+  moduleName: string;
+  children: React.ReactNode;
+}> = ({ moduleKey, moduleName, children }) => {
+  const { canAccessModule, authLoading } = useERP();
+  if (authLoading) return null;
+  const keys = Array.isArray(moduleKey) ? moduleKey : [moduleKey];
+  const allowed = keys.some(k => canAccessModule(k));
+  if (!allowed) {
+    return <AccessDeniedPage moduleName={moduleName} />;
+  }
+  return <>{children}</>;
+};
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -67,7 +85,7 @@ class ErrorBoundary extends React.Component<
     } catch {
       // ignore
     }
-    window.location.href = '/dashboard';
+    window.location.href = '/login';
   };
 
   render() {
@@ -122,25 +140,25 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<LoginPage />} />
             <Route element={<AppLayout />}>
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/assistant" element={<AIAssistantPage />} />
-              <Route path="/projects" element={<ProjectsPage />} />
-              <Route path="/projects/new" element={<ProjectCreatePage />} />
-              <Route path="/projects/:id" element={<ProjectDetailPage />} />
-              <Route path="/requisitions" element={<RequisitionsPage />} />
-              <Route path="/inventory" element={<InventoryPage />} />
-              <Route path="/procurement" element={<ProcurementPage />} />
-              <Route path="/hr" element={<HRPage />} />
-              <Route path="/payroll" element={<PayrollPage />} />
-              <Route path="/rmc" element={<RmcPage />} />
-              <Route path="/contract-admin" element={<ContractAdminPage />} />
-              <Route path="/accounting" element={<AccountingPage />} />
-              <Route path="/equipment" element={<EquipmentPage />} />
-              <Route path="/documents" element={<DocumentsPage />} />
-              <Route path="/chat" element={<ChatPage />} />
-              <Route path="/workflow" element={<WorkflowPage />} />
-              <Route path="/portals" element={<PortalsPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/dashboard" element={<ModuleGuard moduleKey="dashboard" moduleName="Company Overview & Dashboard"><DashboardPage /></ModuleGuard>} />
+              <Route path="/assistant" element={<ModuleGuard moduleKey="assistant" moduleName="ERP Assistant"><AIAssistantPage /></ModuleGuard>} />
+              <Route path="/projects" element={<ModuleGuard moduleKey="projects" moduleName="Projects & Sites"><ProjectsPage /></ModuleGuard>} />
+              <Route path="/projects/new" element={<ModuleGuard moduleKey="projects" moduleName="Create Project"><ProjectCreatePage /></ModuleGuard>} />
+              <Route path="/projects/:id" element={<ModuleGuard moduleKey="projects" moduleName="Project Management"><ProjectDetailPage /></ModuleGuard>} />
+              <Route path="/requisitions" element={<ModuleGuard moduleKey="requisitions" moduleName="Requisitions"><RequisitionsPage /></ModuleGuard>} />
+              <Route path="/inventory" element={<ModuleGuard moduleKey="inventory" moduleName="Warehouse & Stock"><InventoryPage /></ModuleGuard>} />
+              <Route path="/procurement" element={<ModuleGuard moduleKey="procurement" moduleName="Purchasing & POs"><ProcurementPage /></ModuleGuard>} />
+              <Route path="/hr" element={<ModuleGuard moduleKey="hr" moduleName="Human Resources (HR)"><HRPage /></ModuleGuard>} />
+              <Route path="/payroll" element={<ModuleGuard moduleKey="payroll" moduleName="Salaries & Payroll"><PayrollPage /></ModuleGuard>} />
+              <Route path="/rmc" element={<ModuleGuard moduleKey="rmc" moduleName="Concrete Batching (RMC)"><RmcPage /></ModuleGuard>} />
+              <Route path="/contract-admin" element={<ModuleGuard moduleKey="contracts" moduleName="Contracts & Legal (FIDIC)"><ContractAdminPage /></ModuleGuard>} />
+              <Route path="/accounting" element={<ModuleGuard moduleKey="accounting" moduleName="Money & Accounts"><AccountingPage /></ModuleGuard>} />
+              <Route path="/equipment" element={<ModuleGuard moduleKey="equipment" moduleName="Machinery & Fleet"><EquipmentPage /></ModuleGuard>} />
+              <Route path="/documents" element={<ModuleGuard moduleKey="documents" moduleName="Company Files & Vault"><DocumentsPage /></ModuleGuard>} />
+              <Route path="/chat" element={<ModuleGuard moduleKey="chat" moduleName="Team Live Chat"><ChatPage /></ModuleGuard>} />
+              <Route path="/workflow" element={<ModuleGuard moduleKey="workflow" moduleName="Approval Workflows"><WorkflowPage /></ModuleGuard>} />
+              <Route path="/portals" element={<ModuleGuard moduleKey="portals" moduleName="Role Portals Hub"><PortalsPage /></ModuleGuard>} />
+              <Route path="/settings" element={<ModuleGuard moduleKey={['settings', 'users', 'roles']} moduleName="ERP Settings & Access Control"><SettingsPage /></ModuleGuard>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -25,6 +25,9 @@ import {
   CheckCircle2,
   Compass
 } from 'lucide-react';
+import { HelpTip } from '../../components/common/InfoTooltip';
+import { AccessDeniedPage } from '../../components/common/AccessDeniedPage';
+import { normalizeRoleName } from '../../services/rbacService';
 
 interface PortalInfo {
   role: UserRole;
@@ -40,7 +43,12 @@ interface PortalInfo {
 
 export const PortalsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { activeRole, setActiveRole, currentUserName } = useERP();
+  const { activeRole, setActiveRole, currentUser, currentUserName } = useERP();
+
+  const isRealSuperAdmin = normalizeRoleName(currentUser?.role) === 'Super Admin';
+  if (!isRealSuperAdmin) {
+    return <AccessDeniedPage moduleName="Role Portals & Persona Switcher (Super Admin Only)" requiredAction="manage" />;
+  }
 
   const portals: PortalInfo[] = [
     {
@@ -178,8 +186,12 @@ export const PortalsPage: React.FC = () => {
               <Compass size={24} />
             </Box>
             <Box>
-              <Heading size="lg" color="#0f172a">
-                Role Portals & Personas Hub
+              <Heading size="lg" color="#0f172a" display="flex" alignItems="center" gap={1.5}>
+                <span>Role Portals & Personas Hub</span>
+                <HelpTip
+                  title="Role-Based Access Simulation"
+                  text="Switch between corporate and site personas to test role-specific dashboards, approval authority, and module permissions."
+                />
               </Heading>
               <Text fontSize="xs" color="#64748b" mt={0.5}>
                 Simulate and experience the Construction ERP system across all organizational job functions.
@@ -189,7 +201,10 @@ export const PortalsPage: React.FC = () => {
         </Box>
 
         <Box p={3} bg="white" border="1px solid #e2e8f0" borderRadius="12px" fontSize="xs">
-          <Text color="#64748b">Current Active Persona:</Text>
+          <Text color="#64748b" display="flex" alignItems="center">
+            Current Active Persona:
+            <HelpTip text="Your active role controls which approvals, financial totals, and settings tabs you can modify across the ERP." size={12} />
+          </Text>
           <Text fontWeight="bold" color="#2563eb">{currentUserName} ({activeRole})</Text>
         </Box>
       </Flex>
@@ -247,8 +262,9 @@ export const PortalsPage: React.FC = () => {
                 )}
               </Flex>
 
-              <Heading size="sm" color="#0f172a" mb={1}>
-                {portal.title}
+              <Heading size="sm" color="#0f172a" mb={1} display="flex" alignItems="center" gap={1}>
+                <span>{portal.title}</span>
+                <HelpTip text={`Click Switch below to enter the ERP as ${portal.role} and jump directly to ${portal.primaryRoute}.`} size={12} />
               </Heading>
 
               <Text fontSize="xs" color="#64748b" mb={3} lineHeight="relaxed">
