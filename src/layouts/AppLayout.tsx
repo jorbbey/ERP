@@ -34,7 +34,8 @@ import {
   BookOpen,
   HelpCircle,
   Info,
-  Calculator
+  Calculator,
+  History
 } from 'lucide-react';
 import { FloatingAIAssistant } from '../features/assistant/components/FloatingAIAssistant';
 import { EnterpriseSearchModal } from '../components/common/EnterpriseSearchModal';
@@ -133,7 +134,7 @@ export const AppLayout: React.FC = () => {
     {
       group: 'Overview & Sites',
       items: [
-        { path: '/dashboard', moduleKey: 'dashboard', label: 'Company Overview', subtitle: 'Executive dashboard & alerts', tip: 'Live executive summary of revenue, expenses, active sites, low stock, and pending approvals across all modules.', icon: LayoutDashboard },
+        { path: '/dashboard', moduleKey: 'dashboard', label: 'Dashboard', subtitle: 'Role-based workspace & insights', tip: 'Dynamic role-based dashboard displaying KPIs, queues, and activity tailored to your permitted modules.', icon: LayoutDashboard },
         { 
           path: '/assistant', 
           moduleKey: 'assistant',
@@ -205,7 +206,8 @@ export const AppLayout: React.FC = () => {
         { path: '/workflow', moduleKey: 'workflow', label: 'Approval Workflows', subtitle: 'Multi-level sign-off rules', tip: 'Configure multi-tier approval chains for Requisitions, Purchase Orders, Leaves, and Transfers.', icon: Workflow },
         { path: '/chat', moduleKey: 'chat', label: 'Team Live Chat', subtitle: 'Internal office & site chat', tip: 'Real-time project channels and direct messaging between site engineers, QS, and head office.', icon: MessageSquare },
         { path: '/portals', moduleKey: 'portals', label: 'Role Portals Hub', subtitle: 'Engineer & storekeeper views', tip: 'Quick-action workspaces tailored for Site Engineers, Storekeepers, HR Managers, and Accountants.', icon: Compass },
-        { path: '/settings', moduleKey: ['settings', 'users', 'roles'], label: 'ERP Settings', subtitle: 'Company details, users & access', tip: 'Manage user accounts, role permissions, company details, audit logs, and database sync.', icon: Sliders }
+        { path: '/audit-logs', moduleKey: ['audit_logs', 'settings'], label: 'Audit Logs', subtitle: 'Compliance & activity trail', tip: 'Dedicated compliance audit trail capturing business transactions, approvals, payroll edits, and access changes.', icon: History },
+        { path: '/settings', moduleKey: ['settings', 'users', 'roles'], label: 'ERP Settings', subtitle: 'Company config, users & access', tip: 'Central company properties, business policies, staff access management, and platform controls.', icon: Sliders }
       ]
     }
   ];

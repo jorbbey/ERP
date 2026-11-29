@@ -23,6 +23,7 @@ import {
   LoanPaymentRecord,
   PayrollRun,
   Payslip,
+  PayslipItemBreakdown,
   RmcMixDesign,
   RmcBatchRecord,
   RmcQualityInspection,
@@ -158,6 +159,7 @@ interface ERPContextType {
     userId: number,
     entries: Array<{ moduleKey: ModuleKey; hasAccess: boolean; actions: ModuleActionPermissions }>
   ) => { success: boolean; error?: string };
+  resetUserModulePermissions: (userId: number) => { success: boolean; error?: string };
   updateRoleDefinition: (
     roleId: number,
     updates: { permissions?: Record<string, ModuleActionPermissions>; moduleKeys?: string[]; description?: string }
@@ -428,7 +430,20 @@ interface ERPContextType {
   finalizePayrollRun: (runId: number) => void;
   markPayrollPaid: (runId: number) => void;
   importPayrollCSV: (csvContent: string) => { success: boolean; run?: PayrollRun; error?: string };
-  bulkSendPayslips: (payrollRunId: number) => void;
+  updatePayslipComponents: (
+    payslipId: number,
+    updates: {
+      basicSalary: number;
+      itemBreakdown: PayslipItemBreakdown[];
+      loanDeduction: number;
+      recomputePercentageItems?: boolean;
+    }
+  ) => { success: boolean; payslip?: Payslip; run?: PayrollRun; error?: string };
+  sendPayslipToEmployee: (
+    payslipId: number,
+    deliveryEmail?: string
+  ) => { success: boolean; payslip?: Payslip; error?: string };
+  bulkSendPayslips: (payrollRunId: number) => { success: boolean; sentCount: number; error?: string };
 
   // RMC Operations
   mixDesigns: RmcMixDesign[];
@@ -471,6 +486,7 @@ interface ERPContextType {
   systemLogs: SystemLog[];
   addAuditLog: (l: Omit<AuditLog, 'id' | 'createdAt'>) => void;
   addSystemLog: (s: { module: string; message?: string; logType?: 'info' | 'warning' | 'error' | 'security'; action?: string; description?: string; severity?: 'info' | 'warning' | 'error' | 'security'; user?: string }) => void;
+  refreshAuditLogs: () => Promise<void>;
 
   // Supplier Invoices
   supplierInvoices: SupplierInvoice[];
@@ -488,6 +504,7 @@ interface ERPContextType {
   // Authentication & Session Integrity Logs
   authLogs: AuthSessionLog[];
   recordAuthEvent: (event: Parameters<typeof authAuditService.recordAuthEvent>[0]) => AuthSessionLog;
+  refreshAuthLogs: () => Promise<void>;
 
   // Company Onboarding & Workspace Registration (Async DB-backed)
   registerCompanyWorkspace: (data: CompanyRegistrationData) => Promise<{
@@ -630,7 +647,15 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Audit Trail & System Logs State
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => erpStorage.getAuditLogs());
   const [systemLogs, setSystemLogs] = useState<SystemLog[]>(() => erpStorage.getSystemLogs());
-  const [authLogs, setAuthLogs] = useState<AuthSessionLog[]>(() => authAuditService.getAuthLogs());
+  const [authLogs, setAuthLogs] = useState<AuthSessionLog[]>(() => {
+    const stored = erpStorage.getAuthSessionLogs();
+    const localAudit = authAuditService.getAuthLogs();
+    const byId = new Map<number, AuthSessionLog>();
+    [...localAudit, ...stored].forEach(item => {
+      if (item && item.id) byId.set(item.id, item);
+    });
+    return Array.from(byId.values()).sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+  });
 
   // Supplier Invoices & Leave Policy
   const [supplierInvoices, setSupplierInvoices] = useState<SupplierInvoice[]>(() => supplierInvoiceService.getInvoices());
@@ -747,9 +772,20 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!isRealSuperAdmin && (Number(id) !== Number(currentUser?.companyId) || !canPerform('settings', 'edit'))) {
       return;
     }
+    const existing = companies.find(c => c.id === id);
     const updated = companies.map(c => c.id === id ? { ...c, ...data } : c);
     setCompanies(updated);
     erpStorage.saveCompanies(updated);
+    const changedKeys = Object.keys(data).join(', ');
+    addAuditLog({
+      companyId: id,
+      userId: currentUser?.id,
+      userName: currentUserName || currentUser?.name || 'Administrator',
+      userRole: activeRole,
+      module: 'Settings',
+      action: 'Company Settings Updated',
+      details: `Updated company profile for ${existing?.name || `Company #${id}`} (fields: ${changedKeys || 'general'}).`
+    });
   };
 
   const setActiveRole = (role: UserRole) => {
@@ -1161,9 +1197,48 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [supabaseUser, supabaseSession, currentUser?.id, currentUserName, activeRole, isImpersonating, isPasswordRecoveryMode]);
 
   const recordAuthEvent = (event: Parameters<typeof authAuditService.recordAuthEvent>[0]) => {
-    const newLog = authAuditService.recordAuthEvent(event);
-    setAuthLogs(prev => [newLog, ...prev]);
+    const newLog = authAuditService.recordAuthEvent({
+      ...event,
+      companyId: event.companyId ?? activeCompanyId
+    });
+    setAuthLogs(prev => {
+      const next = [newLog, ...prev.filter(l => l.id !== newLog.id)].slice(0, 500);
+      erpStorage.saveAuthSessionLogs(next);
+      return next;
+    });
     return newLog;
+  };
+
+  const refreshAuthLogs = async () => {
+    if (!supabaseService.isConfigured() || !supabaseSession || sessionManager.isMockToken(supabaseSession.access_token)) {
+      return;
+    }
+    const remoteAuthLogs = await supabaseService.fetchTable<AuthSessionLog>('auth_session_logs', 'timestamp');
+    if (remoteAuthLogs && remoteAuthLogs.length > 0) {
+      const sorted = [...remoteAuthLogs].sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+      setAuthLogs(sorted);
+      erpStorage.saveAuthSessionLogs(sorted);
+    }
+  };
+
+  const refreshAuditLogs = async () => {
+    if (!supabaseService.isConfigured() || !supabaseSession || sessionManager.isMockToken(supabaseSession.access_token)) {
+      return;
+    }
+    const [remoteAudits, remoteSys] = await Promise.all([
+      supabaseService.fetchTable<AuditLog>('audit_logs', 'created_at'),
+      supabaseService.fetchTable<SystemLog>('system_logs', 'created_at')
+    ]);
+    if (remoteAudits && remoteAudits.length > 0) {
+      const sorted = [...remoteAudits].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      setAuditLogs(sorted);
+      erpStorage.saveAuditLogs(sorted);
+    }
+    if (remoteSys && remoteSys.length > 0) {
+      const sortedSys = [...remoteSys].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      setSystemLogs(sortedSys);
+      erpStorage.saveSystemLogs(sortedSys);
+    }
   };
 
   const signInWithSupabase = async (email: string, password: string) => {
@@ -1204,7 +1279,8 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    const dbUser = identity.user;
+    const nowIso = new Date().toISOString();
+    const dbUser: User = { ...identity.user, lastLogin: nowIso };
     const boundRole = normalizeRoleName(dbUser.role);
     const boundCompanyId = dbUser.companyId || 1;
 
@@ -1216,6 +1292,23 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveRoleState(boundRole);
     setActiveCompanyIdState(boundCompanyId);
     erpStorage.saveActiveCompanyId(boundCompanyId);
+
+    // Update lastLogin timestamp on user and linked employee records
+    setUsers(prev => {
+      const exists = prev.some(u => u.id === dbUser.id);
+      const next = exists
+        ? prev.map(u => (u.id === dbUser.id ? { ...u, lastLogin: nowIso } : u))
+        : [dbUser, ...prev];
+      erpStorage.saveUsers(next);
+      return next;
+    });
+    if (dbUser.employeeId) {
+      setEmployees(prev => {
+        const next = prev.map(e => (e.id === dbUser.employeeId ? { ...e, lastLoginAt: nowIso } : e));
+        erpStorage.saveEmployees(next);
+        return next;
+      });
+    }
 
     sessionManager.saveSession({
       user: res.user,
@@ -1231,6 +1324,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     recordAuthEvent({
       userId: dbUser.id,
+      companyId: boundCompanyId,
       userEmail: trimmedEmail,
       userName: dbUser.name,
       userRole: boundRole,
@@ -1586,6 +1680,16 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUsers(erpStorage.getUsers());
     setEmployees(erpStorage.getEmployees());
 
+    addAuditLog({
+      companyId: params.companyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Access Control',
+      action: 'User Account Provisioned',
+      details: `Provisioned account for ${params.name} (${trimmedEmail}) with role ${targetRole}.`
+    });
+
     addSystemLog({
       module: 'User Administration',
       action: 'Account Provisioning',
@@ -1663,6 +1767,16 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       erpStorage.saveEmployees(updatedEmps);
     }
 
+    addAuditLog({
+      companyId: targetUser.companyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Access Control',
+      action: 'User Role / Status Updated',
+      details: `Updated ${targetUser.name} (${targetUser.email}): role=${nextRole}, status=${nextStatus}.`
+    });
+
     addSystemLog({
       module: 'User Administration',
       action: 'User Access Updated',
@@ -1707,6 +1821,18 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setModulePermissions(merged);
     erpStorage.saveModulePermissions(merged);
 
+    const grantedCount = nextUserRows.filter(r => r.hasAccess).length;
+    const revokedCount = nextUserRows.filter(r => !r.hasAccess).length;
+    addAuditLog({
+      companyId: targetUser.companyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Access Control',
+      action: 'Module Permissions Updated',
+      details: `Updated module access overrides for ${targetUser.name} (${targetUser.email}): ${grantedCount} granted, ${revokedCount} explicitly revoked.`
+    });
+
     addSystemLog({
       module: 'Access Control',
       action: 'Granular Module Permissions Saved',
@@ -1715,6 +1841,28 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       user: currentUserName
     });
 
+    return { success: true };
+  };
+
+  const resetUserModulePermissions = (userId: number): { success: boolean; error?: string } => {
+    const targetUser = users.find(u => u.id === userId);
+    if (!targetUser) return { success: false, error: 'Target user not found.' };
+    if (!canManageUserRecord(realUserRole, currentUser?.companyId, targetUser)) {
+      return { success: false, error: 'Permission Denied: Cannot reset permissions for this user.' };
+    }
+    const remaining = modulePermissions.filter(m => m.userId !== userId);
+    setModulePermissions(remaining);
+    erpStorage.saveModulePermissions(remaining);
+
+    addAuditLog({
+      companyId: targetUser.companyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Access Control',
+      action: 'Module Permissions Reset',
+      details: `Cleared custom module overrides for ${targetUser.name} (${targetUser.email}); restored ${targetUser.role} defaults.`
+    });
     return { success: true };
   };
 
@@ -1743,6 +1891,16 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     setRoles(updatedRoles);
     erpStorage.saveRoles(updatedRoles);
+
+    addAuditLog({
+      companyId: activeCompanyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Access Control',
+      action: 'Role Template Updated',
+      details: `Updated platform role template "${targetRole.name}" (${(updates.moduleKeys ?? targetRole.moduleKeys).length} modules enabled).`
+    });
     return { success: true };
   };
 
@@ -2192,7 +2350,10 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           remoteLoanPayments,
           remotePayrollRuns,
           remotePayslips,
-          remoteChatMessages
+          remoteChatMessages,
+          remoteAuditLogs,
+          remoteSystemLogs,
+          remoteAuthSessionLogs
         ] = await Promise.all([
           supabaseService.fetchTable<RoleDefinition>('roles'),
           supabaseService.fetchTable<User>('users'),
@@ -2256,7 +2417,10 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           supabaseService.fetchTable<LoanPaymentRecord>('loan_payments'),
           supabaseService.fetchTable<PayrollRun>('payroll_runs'),
           supabaseService.fetchTable<Payslip>('payslips'),
-          supabaseService.fetchTable<ChatMessage>('chat_messages')
+          supabaseService.fetchTable<ChatMessage>('chat_messages'),
+          supabaseService.fetchTable<AuditLog>('audit_logs', 'created_at'),
+          supabaseService.fetchTable<SystemLog>('system_logs', 'created_at'),
+          supabaseService.fetchTable<AuthSessionLog>('auth_session_logs', 'timestamp')
         ]);
 
         if (cancelled) return;
@@ -2554,6 +2718,21 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (remoteChatMessages && remoteChatMessages.length > 0) {
             setChatMessages(remoteChatMessages);
             erpStorage.saveChatMessages(remoteChatMessages);
+          }
+          if (remoteAuditLogs && remoteAuditLogs.length > 0) {
+            const sortedAudits = [...remoteAuditLogs].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+            setAuditLogs(sortedAudits);
+            erpStorage.saveAuditLogs(sortedAudits);
+          }
+          if (remoteSystemLogs && remoteSystemLogs.length > 0) {
+            const sortedSys = [...remoteSystemLogs].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+            setSystemLogs(sortedSys);
+            erpStorage.saveSystemLogs(sortedSys);
+          }
+          if (remoteAuthSessionLogs && remoteAuthSessionLogs.length > 0) {
+            const sortedAuth = [...remoteAuthSessionLogs].sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+            setAuthLogs(sortedAuth);
+            erpStorage.saveAuthSessionLogs(sortedAuth);
           }
         } catch (err) {
           console.warn('Authenticated Supabase hydration notice:', err);
@@ -4103,6 +4282,15 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!canPerform('settings', 'edit') && !canPerform('requisitions', 'manage')) return;
     setMandatoryRequisitionOfficesState(offices);
     erpStorage.saveMandatoryRequisitionOffices(offices);
+    addAuditLog({
+      companyId: tenantCompanyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Settings',
+      action: 'Requisition Policy Updated',
+      details: `Updated mandatory requisition approver offices (${offices.length} offices configured).`
+    });
   };
 
   // Payroll Structure & Calculation
@@ -4110,46 +4298,157 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!canPerform('payroll', 'manage') && !canPerform('payroll', 'edit')) return;
     setPayrollStructureState(structure);
     erpStorage.savePayrollStructure(structure);
+    addAuditLog({
+      companyId: tenantCompanyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Payroll',
+      action: 'Payroll Structure Updated',
+      details: `Updated payroll calculation structure "${structure.name}" (${structure.items.length} components).`
+    });
   };
 
   const processPayrollMonth = (monthYear: string, customItems?: PayrollCalculationItem[]) => {
     if (!canPerform('payroll', 'create')) return;
-    payrollService.processPayrollMonth(monthYear, customItems);
+    const run = payrollService.processPayrollMonth(monthYear, customItems, tenantCompanyId);
     setPayrollRuns(erpStorage.getPayrollRuns());
     setPayslips(erpStorage.getPayslips());
     setEmployeeLoans(erpStorage.getEmployeeLoans());
+    addAuditLog({
+      companyId: tenantCompanyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Payroll',
+      action: 'Payroll Draft Generated',
+      details: `Generated Draft payroll run for ${monthYear} (${run.employeeCount} employees, Gross: ${activeCompany.currency}${run.totalGross.toLocaleString()}, Net: ${activeCompany.currency}${run.totalNet.toLocaleString()}).`
+    });
   };
 
   const finalizePayrollRun = (runId: number) => {
     if (!canPerform('payroll', 'approve') && !canPerform('payroll', 'manage')) return;
+    const targetRun = payrollRuns.find(r => r.id === runId);
     payrollService.finalizePayrollRun(runId);
     setPayrollRuns(erpStorage.getPayrollRuns());
+    addAuditLog({
+      companyId: targetRun?.companyId || tenantCompanyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Payroll',
+      action: 'Payroll Run Finalized',
+      details: `Finalized payroll run for ${targetRun?.monthYear || `#${runId}`}; individual payslip components are now locked.`
+    });
   };
 
   const markPayrollPaid = (runId: number) => {
     if (!canPerform('payroll', 'approve') && !canPerform('payroll', 'manage')) return;
+    const targetRun = payrollRuns.find(r => r.id === runId);
     payrollService.markPayrollPaid(runId);
     setPayrollRuns(erpStorage.getPayrollRuns());
     setPayslips(erpStorage.getPayslips());
+    addAuditLog({
+      companyId: targetRun?.companyId || tenantCompanyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Payroll',
+      action: 'Payroll Marked Paid',
+      details: `Marked payroll run ${targetRun?.monthYear || `#${runId}`} as Paid and disbursed net salaries.`
+    });
   };
 
   const importPayrollCSV = (csvContent: string) => {
     if (!canPerform('payroll', 'create')) {
       return { success: false, error: 'Permission Denied: Payroll creation rights required.' };
     }
-    const res = payrollService.importPayrollCSV(csvContent);
+    const res = payrollService.importPayrollCSV(csvContent, tenantCompanyId);
     if (res.success) {
       setPayrollRuns(erpStorage.getPayrollRuns());
       setPayslips(erpStorage.getPayslips());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Payroll',
+        action: 'Payroll CSV Imported',
+        details: `Imported CSV payroll batch (${res.run?.employeeCount || 0} staff) into Draft status.`
+      });
+    }
+    return res;
+  };
+
+  const updatePayslipComponents = (
+    payslipId: number,
+    updates: {
+      basicSalary: number;
+      itemBreakdown: PayslipItemBreakdown[];
+      loanDeduction: number;
+      recomputePercentageItems?: boolean;
+    }
+  ) => {
+    if (!canPerform('payroll', 'edit') && !canPerform('payroll', 'manage')) {
+      return { success: false, error: 'Permission Denied: Payroll edit rights required to modify payslip components.' };
+    }
+    const res = payrollService.updatePayslipComponents(payslipId, updates);
+    if (res.success && res.payslip) {
+      setPayslips(erpStorage.getPayslips());
+      setPayrollRuns(erpStorage.getPayrollRuns());
+      addAuditLog({
+        companyId: res.payslip.companyId || tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Payroll',
+        action: 'Payslip Components Edited',
+        details: `Edited draft payslip for ${res.payslip.employeeName} (${res.payslip.employeeCode}): Gross ${activeCompany.currency}${res.payslip.grossPay.toLocaleString()}, Deductions ${activeCompany.currency}${res.payslip.totalDeductions.toLocaleString()}, Net ${activeCompany.currency}${res.payslip.netPay.toLocaleString()}.`
+      });
+    }
+    return res;
+  };
+
+  const sendPayslipToEmployee = (payslipId: number, deliveryEmail?: string) => {
+    if (!canPerform('payroll', 'edit') && !canPerform('payroll', 'manage') && !canPerform('payroll', 'approve')) {
+      return { success: false, error: 'Permission Denied: Authorized payroll role required to send payslips.' };
+    }
+    const targetSlip = payslips.find(s => s.id === payslipId);
+    const linkedEmp = targetSlip ? employees.find(e => e.id === targetSlip.employeeId) : undefined;
+    const resolvedEmail = deliveryEmail || linkedEmp?.email;
+    const res = payrollService.sendPayslipToEmployee(payslipId, currentUserName || 'Payroll Admin', resolvedEmail);
+    if (res.success && res.payslip) {
+      setPayslips(erpStorage.getPayslips());
+      addAuditLog({
+        companyId: res.payslip.companyId || tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Payroll',
+        action: 'Payslip Sent to Employee',
+        details: `Delivered payslip #${res.payslip.id} directly to ${res.payslip.employeeName}${resolvedEmail ? ` (${resolvedEmail})` : ''}.`
+      });
     }
     return res;
   };
 
   const bulkSendPayslips = (payrollRunId: number) => {
-    if (!canPerform('payroll', 'edit') && !canPerform('payroll', 'manage')) return;
-    const updated = payslips.map(s => s.payrollRunId === payrollRunId ? { ...s, sentToPortal: true } : s);
-    setPayslips(updated);
-    erpStorage.savePayslips(updated);
+    if (!canPerform('payroll', 'edit') && !canPerform('payroll', 'manage') && !canPerform('payroll', 'approve')) {
+      return { success: false, sentCount: 0, error: 'Permission Denied: Authorized payroll role required to send payslips.' };
+    }
+    const res = payrollService.sendRunPayslipsToEmployees(payrollRunId, currentUserName || 'Payroll Admin');
+    setPayslips(erpStorage.getPayslips());
+    const targetRun = payrollRuns.find(r => r.id === payrollRunId);
+    addAuditLog({
+      companyId: targetRun?.companyId || tenantCompanyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Payroll',
+      action: 'Payslips Dispatched to Employees',
+      details: `Dispatched ${res.count} payslip(s) directly to employees for payroll period ${targetRun?.monthYear || `#${payrollRunId}`}.`
+    });
+    return { success: res.success, sentCount: res.count, error: res.error };
   };
 
   // RMC
@@ -4286,19 +4585,25 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Audit & System Logs Handlers
   const addAuditLog = (lData: Omit<AuditLog, 'id' | 'createdAt'>) => {
+    const resolvedCompanyId = lData.companyId ?? (isRealSuperAdmin ? activeCompanyId : (currentUser?.companyId || activeCompanyId));
     const item: AuditLog = {
       ...lData,
-      id: Date.now(),
+      companyId: resolvedCompanyId,
+      id: Date.now() + Math.floor(Math.random() * 100),
       createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19)
     };
-    const updated = [item, ...auditLogs];
-    setAuditLogs(updated);
-    erpStorage.saveAuditLogs(updated);
+    setAuditLogs(prev => {
+      const updated = [item, ...prev].slice(0, 1000);
+      erpStorage.saveAuditLogs(updated);
+      return updated;
+    });
   };
 
   const addSystemLog = (sData: { module: string; message?: string; logType?: 'info' | 'warning' | 'error' | 'security'; action?: string; description?: string; severity?: 'info' | 'warning' | 'error' | 'security'; user?: string }) => {
+    const resolvedCompanyId = isRealSuperAdmin ? activeCompanyId : (currentUser?.companyId || activeCompanyId);
     const item: SystemLog = {
-      id: Date.now(),
+      id: Date.now() + Math.floor(Math.random() * 100),
+      companyId: resolvedCompanyId,
       module: sData.module,
       logType: sData.logType || sData.severity || 'info',
       message: sData.message || sData.description || (sData.action ? `${sData.action}: ${sData.description || ''}` : 'System operation executed'),
@@ -4308,9 +4613,11 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       user: sData.user,
       createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19)
     };
-    const updated = [item, ...systemLogs];
-    setSystemLogs(updated);
-    erpStorage.saveSystemLogs(updated);
+    setSystemLogs(prev => {
+      const updated = [item, ...prev].slice(0, 1000);
+      erpStorage.saveSystemLogs(updated);
+      return updated;
+    });
   };
 
   const tenantCompanyId = isRealSuperAdmin ? activeCompanyId : (currentUser?.companyId || activeCompanyId);
@@ -4358,6 +4665,18 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => filterRecordsByCompany(payslips, tenantCompanyId, isRealSuperAdmin),
     [payslips, tenantCompanyId, isRealSuperAdmin]
   );
+  const scopedAuditLogs = React.useMemo(
+    () => (isRealSuperAdmin ? auditLogs : auditLogs.filter(l => !l.companyId || Number(l.companyId) === Number(tenantCompanyId))),
+    [auditLogs, tenantCompanyId, isRealSuperAdmin]
+  );
+  const scopedAuthLogs = React.useMemo(() => {
+    if (isRealSuperAdmin) return authLogs;
+    if (!currentUser) return [];
+    const emailLower = (currentUser.email || '').toLowerCase();
+    return authLogs.filter(
+      l => (l.userId && Number(l.userId) === Number(currentUser.id)) || (l.userEmail && l.userEmail.toLowerCase() === emailLower)
+    );
+  }, [authLogs, currentUser, isRealSuperAdmin]);
 
   return (
     <ERPContext.Provider
@@ -4540,6 +4859,8 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         finalizePayrollRun,
         markPayrollPaid,
         importPayrollCSV,
+        updatePayslipComponents,
+        sendPayslipToEmployee,
         bulkSendPayslips,
         mixDesigns,
         batchRecords,
@@ -4569,10 +4890,11 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addMaintenanceRecord,
         updateMaintenanceRecord,
         addFuelConsumption,
-        auditLogs,
+        auditLogs: scopedAuditLogs,
         systemLogs,
         addAuditLog,
         addSystemLog,
+        refreshAuditLogs,
         supabaseUser,
         supabaseSession,
         authLoading,
@@ -4584,6 +4906,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createOrLinkUserAccount,
         updateUserRoleAndStatus,
         saveUserModulePermissions,
+        resetUserModulePermissions,
         updateRoleDefinition,
         supplierInvoices,
         addSupplierInvoice,
@@ -4592,8 +4915,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         companyLeavePolicy,
         updateCompanyLeavePolicy,
         setEmployeeCustomEntitlement,
-        authLogs,
+        authLogs: scopedAuthLogs,
         recordAuthEvent,
+        refreshAuthLogs,
         registerCompanyWorkspace,
         provisionEmployeeAccount,
         updateEmployeeLoginStatus,

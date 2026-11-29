@@ -33,6 +33,11 @@ ALTER TABLE IF EXISTS public.module_permissions
     ADD COLUMN IF NOT EXISTS can_export BOOLEAN DEFAULT false,
     ADD COLUMN IF NOT EXISTS can_manage BOOLEAN DEFAULT false;
 
+ALTER TABLE IF EXISTS public.payslips
+    ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS sent_by VARCHAR(150),
+    ADD COLUMN IF NOT EXISTS delivery_email VARCHAR(150);
+
 -- Ensure all tenant-scoped tables carry company_id
 DO $$
 DECLARE
@@ -1160,24 +1165,99 @@ BEGIN
     END LOOP;
 END $$;
 
--- 5E. Audit & System Logs (Append-only for active tenant users; read gated by audit_logs/settings/users)
+-- 5E. Separated Audit Logs, System Integrity Logs & Login Activity Logs
+-- Business Audit Logs: company-scoped for authorized users (audit_logs or settings view) and Super Admin
+CREATE POLICY "audit_logs_select" ON public.audit_logs FOR SELECT USING (
+    public.is_super_admin()
+    OR (
+        public.is_active_erp_user()
+        AND company_id = public.current_user_company_id()
+        AND (
+            public.has_module_permission('audit_logs', 'view')
+            OR public.has_module_permission('settings', 'view')
+        )
+    )
+);
+CREATE POLICY "audit_logs_insert" ON public.audit_logs FOR INSERT WITH CHECK (
+    public.is_super_admin()
+    OR (public.is_active_erp_user() AND company_id = public.current_user_company_id())
+);
+CREATE POLICY "audit_logs_admin_delete" ON public.audit_logs FOR DELETE USING (public.is_super_admin());
+
+-- System Integrity Logs: platform-level operational/diagnostic events restricted to Super Admin
+CREATE POLICY "system_logs_select" ON public.system_logs FOR SELECT USING (public.is_super_admin());
+CREATE POLICY "system_logs_insert" ON public.system_logs FOR INSERT WITH CHECK (
+    public.is_super_admin()
+    OR (public.is_active_erp_user() AND company_id = public.current_user_company_id())
+);
+CREATE POLICY "system_logs_admin_delete" ON public.system_logs FOR DELETE USING (public.is_super_admin());
+
+-- Login Activity Logs: Super Admin views all staff login activity (never storing passwords/credentials);
+-- standard users may only view their own session records.
+CREATE POLICY "auth_session_logs_select" ON public.auth_session_logs FOR SELECT USING (
+    public.is_super_admin()
+    OR (public.is_active_erp_user() AND user_id = public.current_user_id())
+);
+CREATE POLICY "auth_session_logs_insert" ON public.auth_session_logs FOR INSERT WITH CHECK (
+    auth.uid() IS NOT NULL
+);
+CREATE POLICY "auth_session_logs_admin_delete" ON public.auth_session_logs FOR DELETE USING (public.is_super_admin());
+
+-- ==============================================================================
+-- 6. SAFE, NON-DESTRUCTIVE SUPER ADMIN DATABASE CLEANUP
+-- Consolidates legacy Super Admin role aliases and drops genuinely obsolete empty
+-- legacy tables without ever deleting active roles, permissions, user accounts, or data.
+-- ==============================================================================
 DO $$
 DECLARE
-    tbl text;
-    log_tables text[] := ARRAY['audit_logs', 'system_logs', 'auth_session_logs'];
+    legacy_tbl TEXT;
+    legacy_tables TEXT[] := ARRAY[
+        'super_admins',
+        'super_admin_users',
+        'super_admin_settings',
+        'employee_module_access'
+    ];
+    row_cnt BIGINT;
+    canonical_sa_exists BOOLEAN;
 BEGIN
-    FOREACH tbl IN ARRAY log_tables LOOP
-        EXECUTE format(
-            'CREATE POLICY "%s_select" ON public.%I FOR SELECT USING (public.is_super_admin() OR (public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (public.has_module_permission(''audit_logs'', ''view'') OR public.has_module_permission(''settings'', ''view'') OR public.has_module_permission(''users'', ''view''))));',
-            tbl, tbl
-        );
-        EXECUTE format(
-            'CREATE POLICY "%s_insert" ON public.%I FOR INSERT WITH CHECK (public.is_super_admin() OR (public.is_active_erp_user() AND company_id = public.current_user_company_id()));',
-            tbl, tbl
-        );
-        EXECUTE format(
-            'CREATE POLICY "%s_admin_modify" ON public.%I FOR DELETE USING (public.is_super_admin());',
-            tbl, tbl
-        );
+    -- 1. Normalize legacy Super Admin role aliases on existing user records to canonical 'Super Admin'
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users') THEN
+        UPDATE public.users
+        SET role = 'Super Admin', updated_at = NOW()
+        WHERE lower(trim(COALESCE(role, ''))) IN ('super administrator', 'super_admin', 'superadmin')
+          AND role <> 'Super Admin';
+    END IF;
+
+    -- 2. Remove duplicate obsolete Super Admin alias rows in public.roles ONLY if canonical 'Super Admin' exists
+    --    and zero users reference the duplicate alias name.
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'roles') THEN
+        SELECT EXISTS (SELECT 1 FROM public.roles WHERE name = 'Super Admin') INTO canonical_sa_exists;
+        IF canonical_sa_exists THEN
+            DELETE FROM public.roles r
+            WHERE lower(trim(r.name)) IN ('super administrator', 'super_admin', 'superadmin')
+              AND r.name <> 'Super Admin'
+              AND NOT EXISTS (
+                  SELECT 1 FROM public.users u WHERE u.role = r.name
+              );
+        END IF;
+    END IF;
+
+    -- 3. Drop obsolete legacy Super Admin / duplicate permission tables ONLY if they exist AND contain 0 rows
+    FOREACH legacy_tbl IN ARRAY legacy_tables LOOP
+        IF EXISTS (
+            SELECT 1
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+              AND table_name = legacy_tbl
+              AND table_type = 'BASE TABLE'
+        ) THEN
+            EXECUTE format('SELECT count(*) FROM public.%I', legacy_tbl) INTO row_cnt;
+            IF row_cnt = 0 THEN
+                EXECUTE format('DROP TABLE public.%I;', legacy_tbl);
+                RAISE NOTICE 'Dropped obsolete empty legacy table: public.%', legacy_tbl;
+            ELSE
+                RAISE NOTICE 'Preserved non-empty table public.% (% rows)', legacy_tbl, row_cnt;
+            END IF;
+        END IF;
     END LOOP;
 END $$;

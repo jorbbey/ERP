@@ -139,7 +139,7 @@ const STORAGE_KEY_TO_MODULE: Record<string, ModuleKey> = {
   payroll_runs: 'payroll',
   payslips: 'payroll',
   chat_messages: 'chat',
-  audit_logs: 'settings',
+  audit_logs: 'audit_logs',
   system_logs: 'settings',
   auth_audit_logs: 'settings'
 };

@@ -27,6 +27,7 @@ import {
   Printer
 } from 'lucide-react';
 import { ERP_MODULES, normalizeRoleName, resolveEffectivePermissions } from '../../../services/rbacService';
+import { ensurePayslipBreakdown } from '../../../services/payrollService';
 
 interface EmployeeProfileModalProps {
   isOpen: boolean;
@@ -832,50 +833,72 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 <Text fontWeight="semibold">{viewingPayslip.department}</Text>
               </Flex>
 
-              <Box my={2} p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
-                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#2563eb" mb={2}>Earnings</Text>
-                <Flex justify="space-between" py={0.5}>
-                  <Text color="#64748b">Basic Wage:</Text>
-                  <Text fontWeight="semibold">{activeCompany.currency} {viewingPayslip.basicSalary.toLocaleString()}</Text>
-                </Flex>
-                <Flex justify="space-between" py={0.5}>
-                  <Text color="#64748b">Housing & Transport Allowances:</Text>
-                  <Text fontWeight="semibold">{activeCompany.currency} {viewingPayslip.allowances.toLocaleString()}</Text>
-                </Flex>
-                <Flex justify="space-between" py={1} borderTop="1px solid #e2e8f0" mt={1}>
-                  <Text fontWeight="bold">Total Gross Pay:</Text>
-                  <Text fontWeight="bold">{activeCompany.currency} {viewingPayslip.grossPay.toLocaleString()}</Text>
-                </Flex>
-              </Box>
+              {(() => {
+                const breakdown = ensurePayslipBreakdown(viewingPayslip);
+                const earningItems = breakdown.filter(b => b.category === 'earning');
+                const deductionItems = breakdown.filter(b => b.category === 'deduction');
+                return (
+                  <>
+                    <Box my={2} p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                      <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#2563eb" mb={2}>Earnings & Allowances</Text>
+                      <Flex justify="space-between" py={0.5}>
+                        <Text color="#64748b">Basic Salary:</Text>
+                        <Text fontWeight="semibold">{activeCompany.currency} {viewingPayslip.basicSalary.toLocaleString()}</Text>
+                      </Flex>
+                      {earningItems.map((item, idx) => (
+                        <Flex key={item.itemId || `earn-${idx}`} justify="space-between" py={0.5}>
+                          <Text color="#64748b">
+                            {item.name}
+                            {!item.isFixed && item.percentage > 0 ? ` (${item.percentage}%)` : ''}:
+                          </Text>
+                          <Text fontWeight="semibold">{activeCompany.currency} {item.amount.toLocaleString()}</Text>
+                        </Flex>
+                      ))}
+                      <Flex justify="space-between" py={0.5} borderTop="1px dashed #cbd5e1" mt={1} pt={1}>
+                        <Text color="#475569" fontWeight="medium">Total Allowances / Additions:</Text>
+                        <Text fontWeight="semibold">{activeCompany.currency} {viewingPayslip.allowances.toLocaleString()}</Text>
+                      </Flex>
+                      <Flex justify="space-between" py={1} borderTop="1px solid #e2e8f0" mt={1}>
+                        <Text fontWeight="bold">Total Gross Pay:</Text>
+                        <Text fontWeight="bold">{activeCompany.currency} {viewingPayslip.grossPay.toLocaleString()}</Text>
+                      </Flex>
+                    </Box>
 
-              <Box my={1} p={3} bg="#fff1f2" borderRadius="8px" border="1px solid #fecdd3">
-                <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#e11d48" mb={2}>Statutory Deductions</Text>
-                <Flex justify="space-between" py={0.5}>
-                  <Text color="#64748b">PAYE Income Tax:</Text>
-                  <Text fontWeight="semibold" color="#e11d48">-{activeCompany.currency} {viewingPayslip.tax.toLocaleString()}</Text>
-                </Flex>
-                <Flex justify="space-between" py={0.5}>
-                  <Text color="#64748b">Pension Contribution (8%):</Text>
-                  <Text fontWeight="semibold" color="#e11d48">-{activeCompany.currency} {viewingPayslip.pension.toLocaleString()}</Text>
-                </Flex>
-                {viewingPayslip.loanDeduction > 0 && (
-                  <Flex justify="space-between" py={0.5}>
-                    <Text color="#64748b">Advance / Loan Recovery:</Text>
-                    <Text fontWeight="semibold" color="#e11d48">-{activeCompany.currency} {viewingPayslip.loanDeduction.toLocaleString()}</Text>
-                  </Flex>
-                )}
-                <Flex justify="space-between" py={1} borderTop="1px solid #fecdd3" mt={1}>
-                  <Text fontWeight="bold" color="#9f1239">Total Deductions:</Text>
-                  <Text fontWeight="bold" color="#9f1239">-{activeCompany.currency} {viewingPayslip.totalDeductions.toLocaleString()}</Text>
-                </Flex>
-              </Box>
+                    <Box my={1} p={3} bg="#fff1f2" borderRadius="8px" border="1px solid #fecdd3">
+                      <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#e11d48" mb={2}>Statutory & Other Deductions</Text>
+                      {deductionItems.map((item, idx) => (
+                        <Flex key={item.itemId || `ded-${idx}`} justify="space-between" py={0.5}>
+                          <Text color="#64748b">
+                            {item.name}
+                            {!item.isFixed && item.percentage > 0 ? ` (${item.percentage}%)` : ''}:
+                          </Text>
+                          <Text fontWeight="semibold" color="#e11d48">-{activeCompany.currency} {item.amount.toLocaleString()}</Text>
+                        </Flex>
+                      ))}
+                      {viewingPayslip.loanDeduction > 0 && (
+                        <Flex justify="space-between" py={0.5}>
+                          <Text color="#64748b">Advance / Loan Recovery:</Text>
+                          <Text fontWeight="semibold" color="#e11d48">-{activeCompany.currency} {viewingPayslip.loanDeduction.toLocaleString()}</Text>
+                        </Flex>
+                      )}
+                      {deductionItems.length === 0 && viewingPayslip.loanDeduction === 0 && (
+                        <Text color="#64748b" fontSize="xs">No deductions applied.</Text>
+                      )}
+                      <Flex justify="space-between" py={1} borderTop="1px solid #fecdd3" mt={1}>
+                        <Text fontWeight="bold" color="#9f1239">Total Deductions:</Text>
+                        <Text fontWeight="bold" color="#9f1239">-{activeCompany.currency} {viewingPayslip.totalDeductions.toLocaleString()}</Text>
+                      </Flex>
+                    </Box>
 
-              <Flex justify="space-between" p={3} bg="#ecfdf5" borderRadius="8px" border="1px solid #a7f3d0" align="center">
-                <Text fontWeight="bold" color="#065f46" fontSize="sm">NET TAKE-HOME PAY:</Text>
-                <Text fontWeight="bold" color="#047857" fontSize="md" fontFamily="mono">
-                  {activeCompany.currency} {viewingPayslip.netPay.toLocaleString()}
-                </Text>
-              </Flex>
+                    <Flex justify="space-between" p={3} bg="#ecfdf5" borderRadius="8px" border="1px solid #a7f3d0" align="center">
+                      <Text fontWeight="bold" color="#065f46" fontSize="sm">NET TAKE-HOME PAY:</Text>
+                      <Text fontWeight="bold" color="#047857" fontSize="md" fontFamily="mono">
+                        {activeCompany.currency} {viewingPayslip.netPay.toLocaleString()}
+                      </Text>
+                    </Flex>
+                  </>
+                );
+              })()}
             </Stack>
 
             <Flex justify="flex-end" gap={2} mt={5}>

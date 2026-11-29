@@ -22,6 +22,7 @@ import { PortalsPage } from './features/portals/PortalsPage';
 import { DocumentsPage } from './features/documents/DocumentsPage';
 import { EquipmentPage } from './features/equipment/EquipmentPage';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { AuditLogsPage } from './features/audit/AuditLogsPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { LandingPage } from './features/landing/LandingPage';
 import { FeaturesPage } from './features/landing/pages/FeaturesPage';
@@ -140,7 +141,7 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<LoginPage />} />
             <Route element={<AppLayout />}>
-              <Route path="/dashboard" element={<ModuleGuard moduleKey="dashboard" moduleName="Company Overview & Dashboard"><DashboardPage /></ModuleGuard>} />
+              <Route path="/dashboard" element={<ModuleGuard moduleKey="dashboard" moduleName="Dashboard"><DashboardPage /></ModuleGuard>} />
               <Route path="/assistant" element={<ModuleGuard moduleKey="assistant" moduleName="ERP Assistant"><AIAssistantPage /></ModuleGuard>} />
               <Route path="/projects" element={<ModuleGuard moduleKey="projects" moduleName="Projects & Sites"><ProjectsPage /></ModuleGuard>} />
               <Route path="/projects/new" element={<ModuleGuard moduleKey="projects" moduleName="Create Project"><ProjectCreatePage /></ModuleGuard>} />
@@ -158,6 +159,7 @@ export default function App() {
               <Route path="/chat" element={<ModuleGuard moduleKey="chat" moduleName="Team Live Chat"><ChatPage /></ModuleGuard>} />
               <Route path="/workflow" element={<ModuleGuard moduleKey="workflow" moduleName="Approval Workflows"><WorkflowPage /></ModuleGuard>} />
               <Route path="/portals" element={<ModuleGuard moduleKey="portals" moduleName="Role Portals Hub"><PortalsPage /></ModuleGuard>} />
+              <Route path="/audit-logs" element={<ModuleGuard moduleKey={['audit_logs', 'settings']} moduleName="Audit Logs"><AuditLogsPage /></ModuleGuard>} />
               <Route path="/settings" element={<ModuleGuard moduleKey={['settings', 'users', 'roles']} moduleName="ERP Settings & Access Control"><SettingsPage /></ModuleGuard>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

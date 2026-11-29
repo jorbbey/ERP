@@ -119,6 +119,7 @@ export const authAuditService = {
   },
 
   recordAuthEvent: (event: {
+    companyId?: number;
     userId?: number;
     userEmail?: string;
     userName?: string;
@@ -130,20 +131,46 @@ export const authAuditService = {
     notes?: string;
   }): AuthSessionLog => {
     const logs = authAuditService.getAuthLogs();
-    const newId = logs.length > 0 ? Math.max(...logs.map(l => l.id)) + 1 : 1;
-    
+    const newId = Math.max(Date.now(), logs.length > 0 ? Math.max(...logs.map(l => l.id)) + 1 : 1);
+
+    // Strip any accidental secret/token strings from diagnostic notes
+    const sanitizeText = (val?: string) =>
+      val ? val.replace(/(password|token|secret|apikey|bearer)\s*[:=]\s*\S+/gi, '$1=[REDACTED]') : undefined;
+
     // Auto-detect browser/platform environment if not explicitly provided
     let detectedDevice = event.deviceInfo;
     if (!detectedDevice && typeof navigator !== 'undefined') {
       const ua = navigator.userAgent;
       const isMobile = /mobile/i.test(ua);
-      const browser = ua.includes('Chrome') ? 'Chrome' : ua.includes('Firefox') ? 'Firefox' : ua.includes('Safari') ? 'Safari' : 'Browser';
-      const os = ua.includes('Mac') ? 'macOS' : ua.includes('Win') ? 'Windows' : ua.includes('Linux') ? 'Linux' : 'OS';
+      const browser = ua.includes('Edg/')
+        ? 'Edge'
+        : ua.includes('Chrome')
+        ? 'Chrome'
+        : ua.includes('Firefox')
+        ? 'Firefox'
+        : ua.includes('Safari')
+        ? 'Safari'
+        : 'Browser';
+      const os = ua.includes('Mac')
+        ? 'macOS'
+        : ua.includes('Win')
+        ? 'Windows'
+        : ua.includes('Android')
+        ? 'Android'
+        : ua.includes('iPhone') || ua.includes('iPad')
+        ? 'iOS'
+        : ua.includes('Linux')
+        ? 'Linux'
+        : 'OS';
       detectedDevice = `${browser} / ${os} ${isMobile ? '(Mobile)' : '(Workstation)'}`;
     }
 
+    const safeReason = sanitizeText(event.failureReason);
+    const safeNotes = sanitizeText(event.notes);
+
     const newLog: AuthSessionLog = {
       id: newId,
+      companyId: event.companyId,
       userId: event.userId,
       userEmail: event.userEmail || (event.userName ? `${event.userName.toLowerCase().replace(/\s+/g, '.')}@construction-erp.internal` : 'guest@erp.internal'),
       userName: event.userName || 'Unknown User',
@@ -151,17 +178,17 @@ export const authAuditService = {
       eventType: event.eventType,
       timestamp: new Date().toISOString().replace('T', ' ').slice(0, 19),
       sessionId: `sess_${Math.random().toString(36).substring(2, 10)}_${Date.now().toString().slice(-4)}`,
-      ipAddress: event.ipAddress || '197.210.64.12',
+      ipAddress: event.ipAddress || 'Browser Client',
       deviceInfo: detectedDevice || 'Enterprise Secure Workstation',
-      failureReason: event.failureReason,
+      failureReason: safeReason,
       status: event.eventType === 'successful_login' ? 'Success' :
               event.eventType === 'failed_login' ? 'Failed' :
               event.eventType === 'logout' ? 'Success' :
               event.eventType === 'admin_terminated' ? 'Terminated' : 'Expired',
-      notes: event.notes || (
+      notes: safeNotes || (
         event.eventType === 'successful_login' ? 'User successfully authenticated session' :
         event.eventType === 'logout' ? 'Explicit user sign-out from ERP application' :
-        event.eventType === 'failed_login' ? `Login failed: ${event.failureReason || 'Credentials rejected'}` :
+        event.eventType === 'failed_login' ? `Login failed: ${safeReason || 'Credentials rejected'}` :
         event.eventType === 'admin_terminated' ? 'Session terminated by security administrator' :
         'Session expired'
       )

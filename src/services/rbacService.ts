@@ -22,9 +22,9 @@ export interface ERPModuleDefinition {
 export const ERP_MODULES: ERPModuleDefinition[] = [
   {
     key: 'dashboard',
-    label: 'Company Overview',
+    label: 'Dashboard',
     category: 'Overview & Sites',
-    description: 'Executive summary KPIs, financial trends, and pending workspace alerts.',
+    description: 'Dynamic role-based ERP dashboard displaying permitted KPIs, operations, and activity summaries.',
     routePrefixes: ['/dashboard']
   },
   {
@@ -126,6 +126,13 @@ export const ERP_MODULES: ERPModuleDefinition[] = [
     routePrefixes: ['/chat']
   },
   {
+    key: 'audit_logs',
+    label: 'Audit Logs',
+    category: 'Settings & Tools',
+    description: 'Compliance audit trail of user actions, approvals, payroll edits, and access changes.',
+    routePrefixes: ['/audit-logs']
+  },
+  {
     key: 'portals',
     label: 'Role Portals Hub',
     category: 'Settings & Tools',
@@ -137,7 +144,7 @@ export const ERP_MODULES: ERPModuleDefinition[] = [
     key: 'settings',
     label: 'ERP Settings',
     category: 'Settings & Tools',
-    description: 'Company profile, mandatory approval policy, audit logs, and system settings.',
+    description: 'Central company properties, business configuration, and user administration.',
     routePrefixes: ['/settings']
   },
   {
@@ -247,7 +254,7 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinition[] = [
     moduleKeys: [
       'dashboard', 'assistant', 'projects', 'requisitions', 'inventory', 'procurement',
       'rmc', 'equipment', 'hr', 'payroll', 'contracts', 'accounting',
-      'documents', 'workflow', 'chat', 'settings', 'users'
+      'documents', 'workflow', 'chat', 'audit_logs', 'settings', 'users'
     ],
     permissions: buildPermissionMap({
       dashboard: { view: true, export: true, manage: true },
@@ -265,6 +272,7 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinition[] = [
       documents: { manage: true },
       workflow: { manage: true },
       chat: { view: true, create: true, edit: true, delete: true },
+      audit_logs: { view: true, export: true },
       settings: { view: true, edit: true, manage: true },
       users: { view: true, create: true, edit: true, approve: true, manage: true }
     })
@@ -302,7 +310,7 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinition[] = [
     privilegeLevel: 'Management',
     moduleKeys: [
       'dashboard', 'assistant', 'accounting', 'payroll', 'procurement',
-      'requisitions', 'contracts', 'documents', 'workflow', 'chat'
+      'requisitions', 'contracts', 'documents', 'workflow', 'chat', 'audit_logs'
     ],
     permissions: buildPermissionMap({
       dashboard: { view: true, export: true },
@@ -314,7 +322,8 @@ export const DEFAULT_ROLE_DEFINITIONS: RoleDefinition[] = [
       contracts: { view: true, approve: true, export: true },
       documents: { view: true, create: true, export: true },
       workflow: { view: true, approve: true },
-      chat: { view: true, create: true }
+      chat: { view: true, create: true },
+      audit_logs: { view: true, export: true }
     })
   },
   {

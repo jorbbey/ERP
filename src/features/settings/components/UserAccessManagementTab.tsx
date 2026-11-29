@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Flex,
@@ -26,6 +26,14 @@ import {
   X,
   Check,
   Building2,
+  Clock,
+  Activity,
+  RefreshCw,
+  RotateCcw,
+  Lock,
+  CheckCircle2,
+  XCircle,
+  LogOut as LogOutIcon
 } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -49,7 +57,13 @@ const ACTION_KEYS: Array<{ key: keyof ModuleActionPermissions; label: string }> 
   { key: 'manage', label: 'Manage' },
 ];
 
-export const UserAccessManagementTab: React.FC = () => {
+interface UserAccessManagementTabProps {
+  initialSubView?: 'users' | 'roles' | 'logins';
+}
+
+export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = ({
+  initialSubView = 'users'
+}) => {
   const {
     users,
     employees,
@@ -63,8 +77,11 @@ export const UserAccessManagementTab: React.FC = () => {
     createOrLinkUserAccount,
     updateUserRoleAndStatus,
     saveUserModulePermissions,
+    resetUserModulePermissions,
     sendPasswordResetEmail,
     updateRoleDefinition,
+    authLogs,
+    refreshAuthLogs
   } = useERP();
 
   const realRole = currentUser ? normalizeRoleName(currentUser.role) : activeRole;
@@ -72,9 +89,28 @@ export const UserAccessManagementTab: React.FC = () => {
   const canCreateUsers = isSuperAdmin || canPerform('users', 'create');
   const canEditUsers = isSuperAdmin || canPerform('users', 'edit');
 
-  const [subView, setSubView] = useState<'users' | 'roles'>('users');
+  const [subView, setSubView] = useState<'users' | 'roles' | 'logins'>(() =>
+    initialSubView === 'logins' && !isSuperAdmin ? 'users' : initialSubView
+  );
+
+  useEffect(() => {
+    if (initialSubView === 'logins' && !isSuperAdmin) {
+      setSubView('users');
+    } else {
+      setSubView(initialSubView);
+    }
+  }, [initialSubView, isSuperAdmin]);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'locked'>('all');
+
+  // Login Activity Filters (Super Admin)
+  const [loginSearch, setLoginSearch] = useState('');
+  const [loginUserFilter, setLoginUserFilter] = useState<string>('all');
+  const [loginEventFilter, setLoginEventFilter] = useState<string>('all');
+  const [loginDateFrom, setLoginDateFrom] = useState('');
+  const [loginDateTo, setLoginDateTo] = useState('');
+  const [refreshingLogins, setRefreshingLogins] = useState(false);
 
   // Provision / Create User Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -122,6 +158,34 @@ export const UserAccessManagementTab: React.FC = () => {
     });
   }, [employees, users, isSuperAdmin, activeCompany.id]);
 
+  // Compute latest successful login timestamp per user (combining user.lastLogin & authLogs)
+  const lastLoginByEmail = useMemo(() => {
+    const map = new Map<string, string>();
+    authLogs.forEach(log => {
+      if (log.eventType === 'successful_login' && log.userEmail && log.timestamp) {
+        const key = log.userEmail.toLowerCase();
+        const existing = map.get(key);
+        if (!existing || String(log.timestamp) > existing) {
+          map.set(key, String(log.timestamp));
+        }
+      }
+    });
+    return map;
+  }, [authLogs]);
+
+  const formatTimestamp = (ts?: string) => {
+    if (!ts) return 'Never signed in';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return ts;
+    return d.toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
   const filteredUsers = useMemo(() => {
     return users.filter(u => {
       if (!isSuperAdmin && Number(u.companyId) !== Number(activeCompany.id)) return false;
@@ -137,6 +201,46 @@ export const UserAccessManagementTab: React.FC = () => {
       return true;
     });
   }, [users, isSuperAdmin, activeCompany.id, statusFilter, searchQuery]);
+
+  // Filtered Login Activity (Super Admin)
+  const filteredLoginLogs = useMemo(() => {
+    const q = loginSearch.trim().toLowerCase();
+    return authLogs.filter(log => {
+      if (loginUserFilter !== 'all') {
+        const emailLower = (log.userEmail || '').toLowerCase();
+        if (emailLower !== loginUserFilter.toLowerCase()) return false;
+      }
+      if (loginEventFilter !== 'all' && log.eventType !== loginEventFilter) return false;
+      const datePart = String(log.timestamp || '').slice(0, 10);
+      if (loginDateFrom && datePart && datePart < loginDateFrom) return false;
+      if (loginDateTo && datePart && datePart > loginDateTo) return false;
+      if (q) {
+        const hay = `${log.userName || ''} ${log.userEmail || ''} ${log.userRole || ''} ${log.deviceInfo || ''} ${log.ipAddress || ''} ${log.notes || ''} ${log.failureReason || ''} ${log.sessionId || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [authLogs, loginUserFilter, loginEventFilter, loginDateFrom, loginDateTo, loginSearch]);
+
+  const loginStats = useMemo(() => {
+    const successful = authLogs.filter(l => l.eventType === 'successful_login').length;
+    const failed = authLogs.filter(l => l.eventType === 'failed_login').length;
+    const logouts = authLogs.filter(l => ['logout', 'session_expired', 'admin_terminated'].includes(l.eventType)).length;
+    return { total: authLogs.length, successful, failed, logouts };
+  }, [authLogs]);
+
+  const uniqueLoginUsers = useMemo(() => {
+    const map = new Map<string, string>();
+    users.forEach(u => {
+      if (u.email) map.set(u.email.toLowerCase(), `${u.name} (${u.email})`);
+    });
+    authLogs.forEach(l => {
+      if (l.userEmail && !map.has(l.userEmail.toLowerCase())) {
+        map.set(l.userEmail.toLowerCase(), l.userName ? `${l.userName} (${l.userEmail})` : l.userEmail);
+      }
+    });
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+  }, [users, authLogs]);
 
   const handleSelectEmployee = (empIdStr: string) => {
     setSelectedEmployeeId(empIdStr);
@@ -196,6 +300,23 @@ export const UserAccessManagementTab: React.FC = () => {
     setPermTargetUser(user);
   };
 
+  const toggleModuleGrant = (modKey: ModuleKey) => {
+    setPermDraft(prev => {
+      const cur = prev[modKey] || { view: false };
+      const currentlyGranted = Boolean(cur.view || cur.manage);
+      if (currentlyGranted) {
+        return {
+          ...prev,
+          [modKey]: { view: false, create: false, edit: false, delete: false, approve: false, export: false, manage: false }
+        };
+      }
+      return {
+        ...prev,
+        [modKey]: { view: true, create: true, edit: true, delete: false, approve: false, export: true, manage: false }
+      };
+    });
+  };
+
   const togglePermAction = (modKey: ModuleKey, actionKey: keyof ModuleActionPermissions) => {
     setPermDraft(prev => {
       const cur = prev[modKey] || { view: false, create: false, edit: false, delete: false, approve: false, export: false, manage: false };
@@ -224,6 +345,46 @@ export const UserAccessManagementTab: React.FC = () => {
     });
   };
 
+  const handleGrantAllDraft = () => {
+    const next: Record<string, ModuleActionPermissions> = {};
+    assignableModules.forEach(mod => {
+      next[mod.key] = { view: true, create: true, edit: true, delete: false, approve: true, export: true, manage: false };
+    });
+    setPermDraft(next);
+  };
+
+  const handleRevokeAllDraft = () => {
+    const next: Record<string, ModuleActionPermissions> = {};
+    assignableModules.forEach(mod => {
+      next[mod.key] = {
+        view: mod.key === 'dashboard',
+        create: false,
+        edit: false,
+        delete: false,
+        approve: false,
+        export: false,
+        manage: false
+      };
+    });
+    setPermDraft(next);
+  };
+
+  const handleResetToRoleDefaults = () => {
+    if (!permTargetUser) return;
+    const res = resetUserModulePermissions(permTargetUser.id);
+    if (!res.success) {
+      notify({ title: 'Reset Failed', description: res.error, type: 'error' });
+    } else {
+      const baseline = resolveRolePermissions(permTargetUser.role, roles);
+      setPermDraft(JSON.parse(JSON.stringify(baseline)));
+      notify({
+        title: 'Permissions Reset to Role Defaults',
+        description: `${permTargetUser.name} now inherits standard ${permTargetUser.role} module permissions.`,
+        type: 'info'
+      });
+    }
+  };
+
   const handleSavePermMatrix = () => {
     if (!permTargetUser) return;
     const entries = assignableModules.map(mod => {
@@ -240,10 +401,19 @@ export const UserAccessManagementTab: React.FC = () => {
     } else {
       notify({
         title: 'Permissions Updated',
-        description: `Granular module access saved for ${permTargetUser.name}.`,
+        description: `Module access changes saved for ${permTargetUser.name} and applied immediately across navigation and routes.`,
         type: 'success',
       });
       setPermTargetUser(null);
+    }
+  };
+
+  const handleRefreshLoginLogs = async () => {
+    setRefreshingLogins(true);
+    try {
+      await refreshAuthLogs();
+    } finally {
+      setRefreshingLogins(false);
     }
   };
 
@@ -282,6 +452,23 @@ export const UserAccessManagementTab: React.FC = () => {
     }
   };
 
+  const eventLabel = (evt: string) => {
+    switch (evt) {
+      case 'successful_login':
+        return { text: 'Successful Login', color: 'green' };
+      case 'failed_login':
+        return { text: 'Failed Attempt', color: 'red' };
+      case 'logout':
+        return { text: 'Signed Out', color: 'gray' };
+      case 'session_expired':
+        return { text: 'Session Expired', color: 'orange' };
+      case 'admin_terminated':
+        return { text: 'Admin Revoked', color: 'red' };
+      default:
+        return { text: evt, color: 'blue' };
+    }
+  };
+
   return (
     <VStack align="stretch" gap={5}>
       {/* Sub-header */}
@@ -300,15 +487,19 @@ export const UserAccessManagementTab: React.FC = () => {
           <HStack gap={2} mb={1}>
             <Icon as={ShieldCheck} boxSize={5} color="blue.600" />
             <Heading size="sm" color="slate.900">
-              User Accounts, Role Assignment & Module Access Control
+              {subView === 'logins'
+                ? 'User Login Activity & Session History (Super Admin)'
+                : 'User Accounts, Role Assignment & Module Access Control'}
             </Heading>
           </HStack>
           <Text fontSize="xs" color="slate.600">
-            Manage authenticated ERP accounts, link employee records, enforce least-privilege module access, and trigger password resets.
+            {subView === 'logins'
+              ? 'Inspect authenticated user login history, timestamps, devices, and failed sign-in attempts across the platform. Passwords and credentials are never exposed.'
+              : 'Grant, manage, or revoke staff access to specific ERP modules. Changes take effect immediately across navigation, routes, and protected operations.'}
           </Text>
         </Box>
 
-        <HStack gap={2}>
+        <HStack gap={2} wrap="wrap">
           <Button
             size="sm"
             variant={subView === 'users' ? 'solid' : 'outline'}
@@ -327,7 +518,18 @@ export const UserAccessManagementTab: React.FC = () => {
             <Sliders size={15} />
             Role Policy Matrix
           </Button>
-          {canCreateUsers && (
+          {isSuperAdmin && (
+            <Button
+              size="sm"
+              variant={subView === 'logins' ? 'solid' : 'outline'}
+              colorPalette={subView === 'logins' ? 'purple' : 'gray'}
+              onClick={() => setSubView('logins')}
+            >
+              <Activity size={15} />
+              Login Activity ({authLogs.length})
+            </Button>
+          )}
+          {canCreateUsers && subView !== 'logins' && (
             <Button
               size="sm"
               colorPalette="green"
@@ -388,6 +590,7 @@ export const UserAccessManagementTab: React.FC = () => {
         </Flex>
       )}
 
+      {/* USERS VIEW */}
       {subView === 'users' && (
         <VStack align="stretch" gap={4}>
           {/* Search & Filters */}
@@ -421,7 +624,7 @@ export const UserAccessManagementTab: React.FC = () => {
             </HStack>
           </Flex>
 
-          {/* User Cards / Table */}
+          {/* User Cards */}
           {filteredUsers.length === 0 ? (
             <Box p={8} textAlign="center" bg="white" borderRadius="xl" borderWidth="1px" borderColor="slate.200">
               <Text fontSize="sm" fontWeight="600" color="slate.700">
@@ -441,6 +644,8 @@ export const UserAccessManagementTab: React.FC = () => {
                 const resolvedCount = Object.values(resolveEffectivePermissions(u, roles, modulePermissions)).filter(
                   p => p.view || p.manage
                 ).length;
+                const customOverrideCount = modulePermissions.filter(mp => mp.userId === u.id).length;
+                const latestLogin = u.lastLogin || lastLoginByEmail.get(u.email.toLowerCase()) || linkedEmp?.lastLoginAt;
 
                 return (
                   <Box
@@ -474,6 +679,11 @@ export const UserAccessManagementTab: React.FC = () => {
                           <Badge colorPalette={userRoleNormalized === 'Super Admin' ? 'purple' : 'blue'} size="sm">
                             {userRoleNormalized}
                           </Badge>
+                          {customOverrideCount > 0 && userRoleNormalized !== 'Super Admin' && (
+                            <Badge colorPalette="orange" variant="subtle" size="sm">
+                              Custom Module Access
+                            </Badge>
+                          )}
                           {currentUser?.id === u.id && (
                             <Badge colorPalette="teal" size="sm">
                               YOU
@@ -499,6 +709,10 @@ export const UserAccessManagementTab: React.FC = () => {
                               ? 'All Modules (Platform-Wide)'
                               : `${resolvedCount} Module${resolvedCount === 1 ? '' : 's'} Accessible`}
                           </Text>
+                          <HStack gap={1} color="slate.500">
+                            <Clock size={12} />
+                            <Text>Last Login: <strong>{formatTimestamp(latestLogin)}</strong></Text>
+                          </HStack>
                         </HStack>
                       </Box>
 
@@ -536,7 +750,22 @@ export const UserAccessManagementTab: React.FC = () => {
                         {manageable && canEditUsers && userRoleNormalized !== 'Super Admin' && (
                           <Button size="xs" variant="outline" colorPalette="blue" onClick={() => openPermEditor(u)}>
                             <KeyRound size={13} />
-                            Permissions
+                            Module Access
+                          </Button>
+                        )}
+
+                        {isSuperAdmin && (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            colorPalette="purple"
+                            onClick={() => {
+                              setLoginUserFilter(u.email.toLowerCase());
+                              setSubView('logins');
+                            }}
+                          >
+                            <Activity size={13} />
+                            Login History
                           </Button>
                         )}
 
@@ -591,6 +820,7 @@ export const UserAccessManagementTab: React.FC = () => {
         </VStack>
       )}
 
+      {/* ROLE POLICY MATRIX VIEW */}
       {subView === 'roles' && (
         <Box bg="white" borderRadius="xl" borderWidth="1px" borderColor="slate.200" p={5}>
           <Flex justify="space-between" align="center" wrap="wrap" gap={3} mb={4}>
@@ -687,6 +917,202 @@ export const UserAccessManagementTab: React.FC = () => {
             </Box>
           )}
         </Box>
+      )}
+
+      {/* SUPER ADMIN LOGIN ACTIVITY VIEW */}
+      {subView === 'logins' && isSuperAdmin && (
+        <VStack align="stretch" gap={4}>
+          {/* Privacy/Security Notice */}
+          <Flex
+            p={3}
+            bg="purple.50"
+            borderRadius="xl"
+            border="1px solid"
+            borderColor="purple.200"
+            align="center"
+            justify="space-between"
+            wrap="wrap"
+            gap={2}
+          >
+            <HStack gap={2} color="purple.900">
+              <Lock size={15} />
+              <Text fontSize="xs" fontWeight="600">
+                Credential Protection Active: Only authentication timestamps, account metadata, device/browser, IP, and session status are recorded. Passwords, hashes, and tokens are never stored or displayed.
+              </Text>
+            </HStack>
+            <Button
+              size="xs"
+              variant="outline"
+              bg="white"
+              colorPalette="purple"
+              onClick={handleRefreshLoginLogs}
+              loading={refreshingLogins}
+            >
+              <RefreshCw size={12} />
+              Sync from Database
+            </Button>
+          </Flex>
+
+          {/* Login Summary Cards */}
+          <SimpleGrid columns={{ base: 2, md: 4 }} gap={3}>
+            <Box bg="white" p={3.5} borderRadius="xl" border="1px solid" borderColor="slate.200">
+              <HStack justify="space-between" mb={1}>
+                <Text fontSize="11px" fontWeight="700" color="slate.500" textTransform="uppercase">Total Events</Text>
+                <Activity size={14} color="#6366f1" />
+              </HStack>
+              <Text fontSize="xl" fontWeight="900" color="slate.900">{loginStats.total}</Text>
+            </Box>
+            <Box bg="white" p={3.5} borderRadius="xl" border="1px solid" borderColor="slate.200">
+              <HStack justify="space-between" mb={1}>
+                <Text fontSize="11px" fontWeight="700" color="slate.500" textTransform="uppercase">Successful Logins</Text>
+                <CheckCircle2 size={14} color="#16a34a" />
+              </HStack>
+              <Text fontSize="xl" fontWeight="900" color="green.700">{loginStats.successful}</Text>
+            </Box>
+            <Box bg="white" p={3.5} borderRadius="xl" border="1px solid" borderColor="slate.200">
+              <HStack justify="space-between" mb={1}>
+                <Text fontSize="11px" fontWeight="700" color="slate.500" textTransform="uppercase">Failed Attempts</Text>
+                <XCircle size={14} color="#dc2626" />
+              </HStack>
+              <Text fontSize="xl" fontWeight="900" color="red.600">{loginStats.failed}</Text>
+            </Box>
+            <Box bg="white" p={3.5} borderRadius="xl" border="1px solid" borderColor="slate.200">
+              <HStack justify="space-between" mb={1}>
+                <Text fontSize="11px" fontWeight="700" color="slate.500" textTransform="uppercase">Logouts / Expired</Text>
+                <LogOutIcon size={14} color="#64748b" />
+              </HStack>
+              <Text fontSize="xl" fontWeight="900" color="slate.700">{loginStats.logouts}</Text>
+            </Box>
+          </SimpleGrid>
+
+          {/* Filters */}
+          <Flex gap={2.5} wrap="wrap" align="center" bg="white" p={3.5} borderRadius="xl" border="1px solid" borderColor="slate.200">
+            <Flex position="relative" flex="1" minW="200px">
+              <Box position="absolute" left={3} top="50%" transform="translateY(-50%)" color="slate.400" pointerEvents="none">
+                <Search size={14} />
+              </Box>
+              <Input
+                pl={9}
+                size="sm"
+                bg="slate.50"
+                placeholder="Search user, IP, device, session, or notes..."
+                value={loginSearch}
+                onChange={e => setLoginSearch(e.target.value)}
+              />
+            </Flex>
+
+            <select
+              aria-label="Filter by user"
+              value={loginUserFilter}
+              onChange={e => setLoginUserFilter(e.target.value)}
+              style={{ fontSize: '12px', padding: '6px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 600 }}
+            >
+              <option value="all">All Users</option>
+              {uniqueLoginUsers.map(([email, label]) => (
+                <option key={email} value={email}>{label}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by event type"
+              value={loginEventFilter}
+              onChange={e => setLoginEventFilter(e.target.value)}
+              style={{ fontSize: '12px', padding: '6px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 600 }}
+            >
+              <option value="all">All Events</option>
+              <option value="successful_login">Successful Logins</option>
+              <option value="failed_login">Failed Attempts</option>
+              <option value="logout">Logouts</option>
+              <option value="session_expired">Session Expired</option>
+              <option value="admin_terminated">Admin Revoked</option>
+            </select>
+
+            <Input type="date" size="sm" w="135px" bg="slate.50" value={loginDateFrom} onChange={e => setLoginDateFrom(e.target.value)} />
+            <Input type="date" size="sm" w="135px" bg="slate.50" value={loginDateTo} onChange={e => setLoginDateTo(e.target.value)} />
+
+            {(loginSearch || loginUserFilter !== 'all' || loginEventFilter !== 'all' || loginDateFrom || loginDateTo) && (
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => {
+                  setLoginSearch('');
+                  setLoginUserFilter('all');
+                  setLoginEventFilter('all');
+                  setLoginDateFrom('');
+                  setLoginDateTo('');
+                }}
+              >
+                Reset Filters
+              </Button>
+            )}
+          </Flex>
+
+          {/* Login History Table */}
+          <Box bg="white" borderRadius="xl" border="1px solid" borderColor="slate.200" overflow="hidden">
+            {filteredLoginLogs.length === 0 ? (
+              <VStack py={12} gap={2}>
+                <Activity size={24} color="#94a3b8" />
+                <Text fontSize="sm" fontWeight="700" color="slate.700">No login activity found</Text>
+                <Text fontSize="xs" color="slate.500">Sign-ins, failed attempts, and logouts will appear here automatically.</Text>
+              </VStack>
+            ) : (
+              <Box overflowX="auto">
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                  <thead>
+                    <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 14px', fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Timestamp</th>
+                      <th style={{ padding: '10px 14px', fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>User Account</th>
+                      <th style={{ padding: '10px 14px', fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Company & Role</th>
+                      <th style={{ padding: '10px 14px', fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Event / Status</th>
+                      <th style={{ padding: '10px 14px', fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Device & IP</th>
+                      <th style={{ padding: '10px 14px', fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Session & Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredLoginLogs.map(log => {
+                      const badge = eventLabel(log.eventType);
+                      const comp = companies.find(c => Number(c.id) === Number(log.companyId));
+                      return (
+                        <tr key={log.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', fontFamily: 'monospace', color: '#334155' }}>
+                            {formatTimestamp(log.timestamp)}
+                          </td>
+                          <td style={{ padding: '10px 14px' }}>
+                            <Text fontWeight="700" color="slate.900" fontSize="xs">{log.userName || 'Unidentified User'}</Text>
+                            <Text fontSize="11px" color="slate.500">{log.userEmail || '—'}</Text>
+                          </td>
+                          <td style={{ padding: '10px 14px' }}>
+                            <Badge colorPalette={log.userRole === 'Super Admin' ? 'purple' : 'blue'} size="xs">
+                              {log.userRole || 'Staff'}
+                            </Badge>
+                            {comp && (
+                              <Text fontSize="10px" color="slate.500" mt={0.5}>{comp.name}</Text>
+                            )}
+                          </td>
+                          <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
+                            <Badge colorPalette={badge.color} variant="subtle" size="xs">
+                              {badge.text}
+                            </Badge>
+                          </td>
+                          <td style={{ padding: '10px 14px' }}>
+                            <Text fontSize="11px" color="slate.700" fontWeight="600">{log.deviceInfo || 'Web Browser'}</Text>
+                            <Text fontSize="10px" fontFamily="monospace" color="slate.500">{log.ipAddress || '—'}</Text>
+                          </td>
+                          <td style={{ padding: '10px 14px', maxWidth: '280px' }}>
+                            <Text fontSize="10px" fontFamily="monospace" color="slate.400">{log.sessionId}</Text>
+                            <Text fontSize="11px" color={log.failureReason ? 'red.600' : 'slate.600'}>
+                              {log.failureReason || log.notes || '—'}
+                            </Text>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Box>
+            )}
+          </Box>
+        </VStack>
       )}
 
       {/* Create / Link User Account Modal */}
@@ -831,9 +1257,9 @@ export const UserAccessManagementTab: React.FC = () => {
           <Box
             bg="white"
             borderRadius="2xl"
-            maxW="820px"
+            maxW="900px"
             w="full"
-            maxH="86vh"
+            maxH="88vh"
             display="flex"
             flexDirection="column"
             overflow="hidden"
@@ -842,10 +1268,10 @@ export const UserAccessManagementTab: React.FC = () => {
             <Flex justify="space-between" align="center" p={5} borderBottomWidth="1px" borderColor="slate.200">
               <Box>
                 <Heading size="md" color="slate.900">
-                  Module Permissions — {permTargetUser.name}
+                  Module Access Control — {permTargetUser.name}
                 </Heading>
                 <Text fontSize="xs" color="slate.500">
-                  Base Role: {permTargetUser.role} • Grant or revoke individual module actions
+                  Base Role: {permTargetUser.role} • Grant, fine-tune, or revoke access to specific ERP modules
                 </Text>
               </Box>
               <Button size="xs" variant="ghost" onClick={() => setPermTargetUser(null)}>
@@ -853,11 +1279,31 @@ export const UserAccessManagementTab: React.FC = () => {
               </Button>
             </Flex>
 
+            {/* Quick Bulk Actions Bar */}
+            <Flex px={5} py={3} bg="slate.50" borderBottomWidth="1px" borderColor="slate.200" justify="space-between" align="center" wrap="wrap" gap={2}>
+              <Text fontSize="xs" color="slate.600" fontWeight="600">
+                Toggle module status or customize individual actions below:
+              </Text>
+              <HStack gap={2} wrap="wrap">
+                <Button size="xs" variant="outline" colorPalette="green" onClick={handleGrantAllDraft}>
+                  Grant All Permitted
+                </Button>
+                <Button size="xs" variant="outline" colorPalette="red" onClick={handleRevokeAllDraft}>
+                  Revoke All Modules
+                </Button>
+                <Button size="xs" variant="outline" colorPalette="gray" onClick={handleResetToRoleDefaults}>
+                  <RotateCcw size={12} />
+                  Reset to Role Defaults
+                </Button>
+              </HStack>
+            </Flex>
+
             <Box p={5} overflowY="auto" flex="1">
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                     <th style={{ textAlign: 'left', padding: '10px' }}>ERP Module</th>
+                    <th style={{ textAlign: 'center', padding: '10px' }}>Access</th>
                     {ACTION_KEYS.map(ak => (
                       <th key={ak.key} style={{ textAlign: 'center', padding: '10px' }}>
                         {ak.label}
@@ -868,15 +1314,35 @@ export const UserAccessManagementTab: React.FC = () => {
                 <tbody>
                   {assignableModules.map(mod => {
                     const p = permDraft[mod.key] || {};
+                    const isGranted = Boolean(p.view || p.manage);
                     return (
-                      <tr key={mod.key} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <tr key={mod.key} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: isGranted ? '#ffffff' : '#fafafa' }}>
                         <td style={{ padding: '10px' }}>
-                          <Text fontWeight="600" color="slate.800" fontSize="xs">
+                          <Text fontWeight="600" color={isGranted ? 'slate.900' : 'slate.500'} fontSize="xs">
                             {mod.label}
                           </Text>
                           <Text fontSize="11px" color="slate.500">
                             {mod.description}
                           </Text>
+                        </td>
+                        <td style={{ textAlign: 'center', padding: '8px' }}>
+                          <button
+                            type="button"
+                            onClick={() => toggleModuleGrant(mod.key)}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: '999px',
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              border: isGranted ? '1px solid #16a34a' : '1px solid #fca5a5',
+                              background: isGranted ? '#dcfce7' : '#fee2e2',
+                              color: isGranted ? '#15803d' : '#b91c1c',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {isGranted ? 'Granted' : 'Revoked'}
+                          </button>
                         </td>
                         {ACTION_KEYS.map(ak => {
                           const active = Boolean(p[ak.key] || p.manage);
@@ -915,7 +1381,7 @@ export const UserAccessManagementTab: React.FC = () => {
                 Cancel
               </Button>
               <Button size="sm" colorPalette="blue" onClick={handleSavePermMatrix}>
-                Save Permission Overrides
+                Save Module Access
               </Button>
             </Flex>
           </Box>

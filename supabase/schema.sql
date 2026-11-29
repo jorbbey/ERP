@@ -1113,6 +1113,9 @@ CREATE TABLE IF NOT EXISTS public.payslips (
     total_deductions NUMERIC(15, 2) NOT NULL DEFAULT 0,
     net_pay NUMERIC(15, 2) NOT NULL DEFAULT 0,
     sent_to_portal BOOLEAN DEFAULT false,
+    sent_at TIMESTAMPTZ,
+    sent_by VARCHAR(150),
+    delivery_email VARCHAR(150),
     item_breakdown JSONB DEFAULT '[]'::jsonb
 );
 
@@ -1206,6 +1209,11 @@ ALTER TABLE IF EXISTS public.module_permissions
     ADD COLUMN IF NOT EXISTS can_approve BOOLEAN DEFAULT false,
     ADD COLUMN IF NOT EXISTS can_export BOOLEAN DEFAULT false,
     ADD COLUMN IF NOT EXISTS can_manage BOOLEAN DEFAULT false;
+
+ALTER TABLE IF EXISTS public.payslips
+    ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS sent_by VARCHAR(150),
+    ADD COLUMN IF NOT EXISTS delivery_email VARCHAR(150);
 
 DO $$
 DECLARE

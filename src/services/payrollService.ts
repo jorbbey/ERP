@@ -1,5 +1,197 @@
-import { PayrollRun, Payslip, PayrollCalculationStructure, PayrollCalculationItem, PayslipItemBreakdown } from '../types';
+import {
+  PayrollRun,
+  Payslip,
+  PayrollCalculationStructure,
+  PayrollCalculationItem,
+  PayslipItemBreakdown
+} from '../types';
 import { erpStorage } from './erpStorage';
+
+const round2 = (n: number): number => Math.round((Number(n) || 0) * 100) / 100;
+
+/**
+ * Ensures every payslip has an explicit component breakdown array, even for legacy/imported slips.
+ */
+export function ensurePayslipBreakdown(slip: Payslip): PayslipItemBreakdown[] {
+  if (Array.isArray(slip.itemBreakdown) && slip.itemBreakdown.length > 0) {
+    return slip.itemBreakdown.map(item => ({
+      ...item,
+      amount: round2(item.amount),
+      percentage: Number(item.percentage) || 0
+    }));
+  }
+
+  const fallback: PayslipItemBreakdown[] = [];
+  if (slip.allowances > 0) {
+    fallback.push({
+      itemId: 'allowances_summary',
+      name: 'Allowances & Earnings',
+      category: 'earning',
+      percentage: slip.basicSalary > 0 ? round2((slip.allowances / slip.basicSalary) * 100) : 0,
+      basedOn: 'basic',
+      amount: round2(slip.allowances),
+      isFixed: true
+    });
+  }
+  if (slip.tax > 0) {
+    fallback.push({
+      itemId: 'paye',
+      name: 'PAYE Income Tax',
+      category: 'deduction',
+      percentage: slip.grossPay > 0 ? round2((slip.tax / slip.grossPay) * 100) : 0,
+      basedOn: 'gross',
+      amount: round2(slip.tax),
+      isFixed: true
+    });
+  }
+  if (slip.pension > 0) {
+    fallback.push({
+      itemId: 'pension',
+      name: 'Statutory Pension Contribution',
+      category: 'deduction',
+      percentage: slip.basicSalary > 0 ? round2((slip.pension / slip.basicSalary) * 100) : 0,
+      basedOn: 'basic',
+      amount: round2(slip.pension),
+      isFixed: true
+    });
+  }
+  const otherStatutory = round2(
+    Math.max(0, slip.totalDeductions - slip.tax - slip.pension - (slip.loanDeduction || 0))
+  );
+  if (otherStatutory > 0) {
+    fallback.push({
+      itemId: 'other_statutory',
+      name: 'Other Statutory Deductions (e.g. NHF)',
+      category: 'deduction',
+      percentage: slip.basicSalary > 0 ? round2((otherStatutory / slip.basicSalary) * 100) : 0,
+      basedOn: 'basic',
+      amount: otherStatutory,
+      isFixed: true
+    });
+  }
+  return fallback;
+}
+
+/**
+ * Authoritative gross pay, deductions, and net pay computation from individual components.
+ * - Gross Pay = Basic Salary + sum(all earning/allowance components)
+ * - Total Deductions = sum(all deduction components) + Loan/Advance Recovery
+ * - Net Pay = Gross Pay - Total Deductions
+ */
+export function recalculatePayslipTotals(params: {
+  basicSalary: number;
+  itemBreakdown: PayslipItemBreakdown[];
+  loanDeduction: number;
+  recomputePercentageItems?: boolean;
+}): {
+  basicSalary: number;
+  allowances: number;
+  grossPay: number;
+  tax: number;
+  pension: number;
+  otherStatutoryDeductions: number;
+  loanDeduction: number;
+  totalDeductions: number;
+  netPay: number;
+  itemBreakdown: PayslipItemBreakdown[];
+} {
+  const basic = Math.max(0, round2(params.basicSalary));
+  const loanDeduction = Math.max(0, round2(params.loanDeduction));
+  const rawItems = Array.isArray(params.itemBreakdown) ? params.itemBreakdown : [];
+
+  const earningItems = rawItems.filter(i => i.category === 'earning');
+  const deductionItems = rawItems.filter(i => i.category === 'deduction');
+
+  // 1. Compute basic-based and fixed earnings first
+  const computedEarnings: PayslipItemBreakdown[] = earningItems.map(item => {
+    const pct = Math.max(0, Number(item.percentage) || 0);
+    if (params.recomputePercentageItems && !item.isFixed && item.basedOn === 'basic') {
+      return { ...item, percentage: pct, amount: round2(basic * (pct / 100)) };
+    }
+    return { ...item, percentage: pct, amount: Math.max(0, round2(item.amount)) };
+  });
+
+  // 2. If any earning is percentage-based on gross (rare), resolve against provisional subtotal
+  const baseEarningsSum = computedEarnings
+    .filter(i => !(params.recomputePercentageItems && !i.isFixed && i.basedOn === 'gross'))
+    .reduce((sum, i) => sum + i.amount, 0);
+  const provisionalGross = round2(basic + baseEarningsSum);
+
+  const finalizedEarnings: PayslipItemBreakdown[] = computedEarnings.map(item => {
+    if (params.recomputePercentageItems && !item.isFixed && item.basedOn === 'gross') {
+      return { ...item, amount: round2(provisionalGross * (item.percentage / 100)) };
+    }
+    return item;
+  });
+
+  const allowances = round2(finalizedEarnings.reduce((sum, item) => sum + item.amount, 0));
+  const grossPay = round2(basic + allowances);
+
+  // 3. Compute all deductions accurately from either basic or finalized gross pay
+  let tax = 0;
+  let pension = 0;
+  let otherStatutoryDeductions = 0;
+
+  const finalizedDeductions: PayslipItemBreakdown[] = deductionItems.map(item => {
+    const pct = Math.max(0, Number(item.percentage) || 0);
+    const baseVal = item.basedOn === 'gross' ? grossPay : basic;
+    const amt =
+      params.recomputePercentageItems && !item.isFixed
+        ? round2(baseVal * (pct / 100))
+        : Math.max(0, round2(item.amount));
+
+    const lower = (item.name || '').toLowerCase();
+    if (lower.includes('tax') || lower.includes('paye')) {
+      tax = round2(tax + amt);
+    } else if (lower.includes('pension')) {
+      pension = round2(pension + amt);
+    } else {
+      otherStatutoryDeductions = round2(otherStatutoryDeductions + amt);
+    }
+
+    return {
+      ...item,
+      percentage: pct,
+      amount: amt
+    };
+  });
+
+  const statutorySum = round2(finalizedDeductions.reduce((sum, item) => sum + item.amount, 0));
+  const totalDeductions = round2(statutorySum + loanDeduction);
+  const netPay = round2(grossPay - totalDeductions);
+
+  return {
+    basicSalary: basic,
+    allowances,
+    grossPay,
+    tax,
+    pension,
+    otherStatutoryDeductions,
+    loanDeduction,
+    totalDeductions,
+    netPay,
+    itemBreakdown: [...finalizedEarnings, ...finalizedDeductions]
+  };
+}
+
+function recalculateParentRun(runId: number, runs: PayrollRun[], slips: Payslip[]): PayrollRun[] {
+  const runSlips = slips.filter(s => s.payrollRunId === runId);
+  const totalGross = round2(runSlips.reduce((sum, s) => sum + (Number(s.grossPay) || 0), 0));
+  const totalDeductions = round2(runSlips.reduce((sum, s) => sum + (Number(s.totalDeductions) || 0), 0));
+  const totalNet = round2(runSlips.reduce((sum, s) => sum + (Number(s.netPay) || 0), 0));
+
+  return runs.map(r =>
+    r.id === runId
+      ? {
+          ...r,
+          totalGross,
+          totalDeductions,
+          totalNet,
+          employeeCount: runSlips.length
+        }
+      : r
+  );
+}
 
 export const payrollService = {
   getPayrollRuns: (): PayrollRun[] => {
@@ -22,12 +214,22 @@ export const payrollService = {
     erpStorage.savePayrollStructure(structure);
   },
 
-  processPayrollMonth: (monthYear: string, customItems?: PayrollCalculationItem[]): PayrollRun => {
-    const employees = erpStorage.getEmployees().filter(e => e.status === 'Active');
+  processPayrollMonth: (
+    monthYear: string,
+    customItems?: PayrollCalculationItem[],
+    companyId?: number
+  ): PayrollRun => {
+    const activeCompanyId = companyId ?? erpStorage.getActiveCompanyId();
+    const employees = erpStorage
+      .getEmployees()
+      .filter(
+        e =>
+          e.status === 'Active' &&
+          (!activeCompanyId || !e.companyId || Number(e.companyId) === Number(activeCompanyId))
+      );
     const loans = erpStorage.getEmployeeLoans();
     const advances = erpStorage.getSalaryAdvances();
 
-    // Use passed customItems or loaded persistent structure
     const currentStructure = erpStorage.getPayrollStructure();
     const itemsToUse = customItems && customItems.length > 0 ? customItems : currentStructure.items;
 
@@ -37,149 +239,247 @@ export const payrollService = {
     const runs = erpStorage.getPayrollRuns();
     const newRunId = runs.length > 0 ? Math.max(...runs.map(r => r.id)) + 1 : 1;
 
-    let totalGross = 0;
-    let totalDeductions = 0;
-    let totalNet = 0;
-
     const allPayslips = erpStorage.getPayslips();
     let nextSlipId = allPayslips.length > 0 ? Math.max(...allPayslips.map(s => s.id)) + 1 : 1;
 
     const newPayslips: Payslip[] = [];
 
     employees.forEach(emp => {
-      const basic = emp.salary || 4000;
-      const itemBreakdown: PayslipItemBreakdown[] = [];
-
-      // Calculate configured earnings
-      let totalAllowances = 0;
-      activeEarnings.forEach(item => {
-        const amt = Math.round(basic * (item.percentage / 100));
-        totalAllowances += amt;
-        itemBreakdown.push({
+      const basic = round2(emp.salary || 0);
+      const seedBreakdown: PayslipItemBreakdown[] = [
+        ...activeEarnings.map(item => ({
           itemId: item.id,
           name: item.name,
-          category: 'earning',
+          category: 'earning' as const,
           percentage: item.percentage,
           basedOn: item.basedOn,
-          amount: amt
-        });
-      });
-
-      const gross = basic + totalAllowances;
-
-      // Calculate configured deductions
-      let statutoryDeductionsTotal = 0;
-      let taxAmount = 0;
-      let pensionAmount = 0;
-
-      activeDeductions.forEach(item => {
-        const baseVal = item.basedOn === 'gross' ? gross : basic;
-        const amt = Math.round(baseVal * (item.percentage / 100));
-        statutoryDeductionsTotal += amt;
-
-        const lowerName = item.name.toLowerCase();
-        if (lowerName.includes('tax') || lowerName.includes('paye')) {
-          taxAmount += amt;
-        } else if (lowerName.includes('pension')) {
-          pensionAmount += amt;
-        }
-
-        itemBreakdown.push({
+          amount: 0,
+          isFixed: false
+        })),
+        ...activeDeductions.map(item => ({
           itemId: item.id,
           name: item.name,
-          category: 'deduction',
+          category: 'deduction' as const,
           percentage: item.percentage,
           basedOn: item.basedOn,
-          amount: amt
-        });
-      });
+          amount: 0,
+          isFixed: false
+        }))
+      ];
 
-      // If no specific tax or pension item was tagged, allocate appropriately
-      if (taxAmount === 0 && statutoryDeductionsTotal > 0) {
-        taxAmount = Math.round(statutoryDeductionsTotal * 0.65);
-      }
-      if (pensionAmount === 0 && statutoryDeductionsTotal > 0) {
-        pensionAmount = statutoryDeductionsTotal - taxAmount;
-      }
-
-      // Check active loan deduction
+      // Active loan deduction
       let loanDeduction = 0;
       const activeLoan = loans.find(l => l.employeeId === emp.id && l.status === 'Active');
       if (activeLoan) {
-        // Staff may have made outside payments via 'Record Payment'; only deduct what is left if less than monthly deduction
         const remainingLoan = Math.max(0, activeLoan.totalAmount - (activeLoan.repaidAmount || 0));
         if (remainingLoan > 0) {
           loanDeduction = Math.min(activeLoan.monthlyDeduction, remainingLoan);
-          activeLoan.repaidAmount = (activeLoan.repaidAmount || 0) + loanDeduction;
+          activeLoan.repaidAmount = round2((activeLoan.repaidAmount || 0) + loanDeduction);
           if (activeLoan.repaidAmount >= activeLoan.totalAmount) {
             activeLoan.status = 'Settled';
           }
         } else {
-          loanDeduction = 0;
           activeLoan.status = 'Settled';
         }
       }
 
-      // Check salary advance deduction for this month
+      // Approved salary advance deduction for this month
       const activeAdvance = advances.find(
-        a => a.employeeId === emp.id && a.status === 'Approved' && a.deductionMonth.toLowerCase() === monthYear.toLowerCase()
+        a =>
+          a.employeeId === emp.id &&
+          a.status === 'Approved' &&
+          a.deductionMonth.toLowerCase() === monthYear.toLowerCase()
       );
       const advanceDeduction = activeAdvance ? activeAdvance.amount : 0;
+      const otherDeductions = round2(loanDeduction + advanceDeduction);
 
-      const otherDeductions = loanDeduction + advanceDeduction;
-      const deductions = statutoryDeductionsTotal + otherDeductions;
-      const net = gross - deductions;
-
-      totalGross += gross;
-      totalDeductions += deductions;
-      totalNet += net;
+      const calc = recalculatePayslipTotals({
+        basicSalary: basic,
+        itemBreakdown: seedBreakdown,
+        loanDeduction: otherDeductions,
+        recomputePercentageItems: true
+      });
 
       newPayslips.push({
         id: nextSlipId++,
+        companyId: emp.companyId ?? activeCompanyId,
         payrollRunId: newRunId,
         employeeId: emp.id,
         employeeName: emp.name,
         employeeCode: emp.code,
         department: emp.department,
-        basicSalary: basic,
-        allowances: totalAllowances,
-        grossPay: gross,
-        tax: taxAmount,
-        pension: pensionAmount,
-        loanDeduction: otherDeductions,
-        totalDeductions: deductions,
-        netPay: net,
+        basicSalary: calc.basicSalary,
+        allowances: calc.allowances,
+        grossPay: calc.grossPay,
+        tax: calc.tax,
+        pension: calc.pension,
+        loanDeduction: calc.loanDeduction,
+        totalDeductions: calc.totalDeductions,
+        netPay: calc.netPay,
         sentToPortal: false,
-        itemBreakdown
+        deliveryEmail: emp.email,
+        itemBreakdown: calc.itemBreakdown
       });
     });
 
+    const totalGross = round2(newPayslips.reduce((sum, p) => sum + p.grossPay, 0));
+    const totalDeductions = round2(newPayslips.reduce((sum, p) => sum + p.totalDeductions, 0));
+    const totalNet = round2(newPayslips.reduce((sum, p) => sum + p.netPay, 0));
+
+    // Create payroll run in 'Draft' status so authorized users can review & edit payslip components before finalizing
     const newRun: PayrollRun = {
       id: newRunId,
+      companyId: activeCompanyId,
       monthYear,
       totalGross,
       totalDeductions,
       totalNet,
-      employeeCount: employees.length,
+      employeeCount: newPayslips.length,
       processedDate: new Date().toISOString().split('T')[0],
-      status: 'Finalized'
+      status: 'Draft'
     };
 
-    runs.unshift(newRun);
-    erpStorage.savePayrollRuns(runs);
-    erpStorage.savePayslips([...newPayslips, ...allPayslips]);
+    const nextRuns = [newRun, ...runs];
+    const nextPayslips = [...newPayslips, ...allPayslips];
+
+    erpStorage.savePayrollRuns(nextRuns);
+    erpStorage.savePayslips(nextPayslips);
     erpStorage.saveEmployeeLoans(loans);
 
     return newRun;
   },
 
+  updatePayslipComponents: (
+    payslipId: number,
+    updates: {
+      basicSalary: number;
+      itemBreakdown: PayslipItemBreakdown[];
+      loanDeduction: number;
+      recomputePercentageItems?: boolean;
+    }
+  ): { success: boolean; payslip?: Payslip; run?: PayrollRun; error?: string } => {
+    const slips = erpStorage.getPayslips();
+    const runs = erpStorage.getPayrollRuns();
+    const target = slips.find(s => s.id === payslipId);
+    if (!target) {
+      return { success: false, error: 'Payslip not found.' };
+    }
+
+    const parentRun = runs.find(r => r.id === target.payrollRunId);
+    if (parentRun && parentRun.status !== 'Draft') {
+      return {
+        success: false,
+        error: `Cannot edit payslip components because payroll run "${parentRun.monthYear}" is already ${parentRun.status}.`
+      };
+    }
+
+    const calc = recalculatePayslipTotals({
+      basicSalary: updates.basicSalary,
+      itemBreakdown: updates.itemBreakdown,
+      loanDeduction: updates.loanDeduction,
+      recomputePercentageItems: updates.recomputePercentageItems ?? false
+    });
+
+    const updatedSlip: Payslip = {
+      ...target,
+      basicSalary: calc.basicSalary,
+      allowances: calc.allowances,
+      grossPay: calc.grossPay,
+      tax: calc.tax,
+      pension: calc.pension,
+      loanDeduction: calc.loanDeduction,
+      totalDeductions: calc.totalDeductions,
+      netPay: calc.netPay,
+      itemBreakdown: calc.itemBreakdown
+    };
+
+    const nextSlips = slips.map(s => (s.id === payslipId ? updatedSlip : s));
+    const nextRuns = recalculateParentRun(target.payrollRunId, runs, nextSlips);
+
+    erpStorage.savePayslips(nextSlips);
+    erpStorage.savePayrollRuns(nextRuns);
+
+    return {
+      success: true,
+      payslip: updatedSlip,
+      run: nextRuns.find(r => r.id === target.payrollRunId)
+    };
+  },
+
+  sendPayslipToEmployee: (
+    payslipId: number,
+    sentBy: string,
+    deliveryEmail?: string
+  ): { success: boolean; payslip?: Payslip; error?: string } => {
+    const slips = erpStorage.getPayslips();
+    const target = slips.find(s => s.id === payslipId);
+    if (!target) {
+      return { success: false, error: 'Payslip not found.' };
+    }
+
+    const employees = erpStorage.getEmployees();
+    const emp = employees.find(
+      e => e.id === target.employeeId || e.code.toLowerCase() === target.employeeCode.toLowerCase()
+    );
+    const resolvedEmail = deliveryEmail || target.deliveryEmail || emp?.email || emp?.loginEmail;
+    const nowIso = new Date().toISOString();
+
+    const updatedSlip: Payslip = {
+      ...target,
+      sentToPortal: true,
+      sentAt: nowIso,
+      sentBy,
+      deliveryEmail: resolvedEmail
+    };
+
+    const nextSlips = slips.map(s => (s.id === payslipId ? updatedSlip : s));
+    erpStorage.savePayslips(nextSlips);
+
+    return { success: true, payslip: updatedSlip };
+  },
+
+  sendRunPayslipsToEmployees: (
+    runId: number,
+    sentBy: string
+  ): { success: boolean; count: number; error?: string } => {
+    const slips = erpStorage.getPayslips();
+    const employees = erpStorage.getEmployees();
+    const nowIso = new Date().toISOString();
+    let count = 0;
+
+    const nextSlips = slips.map(s => {
+      if (s.payrollRunId !== runId) return s;
+      count += 1;
+      const emp = employees.find(
+        e => e.id === s.employeeId || e.code.toLowerCase() === s.employeeCode.toLowerCase()
+      );
+      return {
+        ...s,
+        sentToPortal: true,
+        sentAt: nowIso,
+        sentBy,
+        deliveryEmail: s.deliveryEmail || emp?.email || emp?.loginEmail
+      };
+    });
+
+    if (count === 0) {
+      return { success: false, count: 0, error: 'No payslips found for this payroll run.' };
+    }
+
+    erpStorage.savePayslips(nextSlips);
+    return { success: true, count };
+  },
+
   finalizePayrollRun: (runId: number): boolean => {
     const runs = erpStorage.getPayrollRuns();
+    const slips = erpStorage.getPayslips();
     const run = runs.find(r => r.id === runId);
     if (!run) return false;
 
-    run.status = 'Finalized';
-    erpStorage.savePayrollRuns(runs);
+    const recalculatedRuns = recalculateParentRun(runId, runs, slips).map(r =>
+      r.id === runId ? { ...r, status: 'Finalized' as const } : r
+    );
+    erpStorage.savePayrollRuns(recalculatedRuns);
     return true;
   },
 
@@ -188,29 +488,22 @@ export const payrollService = {
     const run = runs.find(r => r.id === runId);
     if (!run) return false;
 
-    run.status = 'Paid';
-    erpStorage.savePayrollRuns(runs);
-
-    // Update payslips sentToPortal
-    const slips = erpStorage.getPayslips();
-    slips.forEach(s => {
-      if (s.payrollRunId === runId) {
-        s.sentToPortal = true;
-      }
-    });
-    erpStorage.savePayslips(slips);
-
+    const updatedRuns = runs.map(r => (r.id === runId ? { ...r, status: 'Paid' as const } : r));
+    erpStorage.savePayrollRuns(updatedRuns);
     return true;
   },
 
-  importPayrollCSV: (csvContent: string): { success: boolean; run?: PayrollRun; error?: string } => {
+  importPayrollCSV: (
+    csvContent: string,
+    companyId?: number
+  ): { success: boolean; run?: PayrollRun; error?: string } => {
     try {
       const lines = csvContent.trim().split('\n');
       if (lines.length < 2) {
         return { success: false, error: 'CSV file contains no data rows.' };
       }
 
-      // Expected format: employee_code,payroll_month,basic_salary,allowances,deductions
+      const activeCompanyId = companyId ?? erpStorage.getActiveCompanyId();
       const employees = erpStorage.getEmployees();
       const runs = erpStorage.getPayrollRuns();
       const allPayslips = erpStorage.getPayslips();
@@ -219,9 +512,6 @@ export const payrollService = {
       let nextSlipId = allPayslips.length > 0 ? Math.max(...allPayslips.map(s => s.id)) + 1 : 1;
 
       let month = 'Imported Month';
-      let totalGross = 0;
-      let totalDeductions = 0;
-      let totalNet = 0;
       const importedPayslips: Payslip[] = [];
 
       for (let i = 1; i < lines.length; i++) {
@@ -232,46 +522,92 @@ export const payrollService = {
 
         if (pMonth) month = pMonth;
 
-        const basic = Number(basicStr) || 0;
-        const allowance = Number(allowStr) || 0;
-        const deductions = Number(dedStr) || 0;
-        const gross = basic + allowance;
-        const net = gross - deductions;
+        const basic = round2(Number(basicStr) || 0);
+        const allowance = round2(Number(allowStr) || 0);
+        const deductions = round2(Number(dedStr) || 0);
+        const taxAmt = round2(deductions * 0.65);
+        const pensionAmt = round2(deductions - taxAmt);
+
+        const itemBreakdown: PayslipItemBreakdown[] = [];
+        if (allowance > 0) {
+          itemBreakdown.push({
+            itemId: 'csv_allowances',
+            name: 'Imported Allowances',
+            category: 'earning',
+            percentage: basic > 0 ? round2((allowance / basic) * 100) : 0,
+            basedOn: 'basic',
+            amount: allowance,
+            isFixed: true
+          });
+        }
+        if (taxAmt > 0) {
+          itemBreakdown.push({
+            itemId: 'paye',
+            name: 'PAYE Income Tax',
+            category: 'deduction',
+            percentage: basic + allowance > 0 ? round2((taxAmt / (basic + allowance)) * 100) : 0,
+            basedOn: 'gross',
+            amount: taxAmt,
+            isFixed: true
+          });
+        }
+        if (pensionAmt > 0) {
+          itemBreakdown.push({
+            itemId: 'pension',
+            name: 'Statutory Pension Contribution',
+            category: 'deduction',
+            percentage: basic > 0 ? round2((pensionAmt / basic) * 100) : 0,
+            basedOn: 'basic',
+            amount: pensionAmt,
+            isFixed: true
+          });
+        }
+
+        const calc = recalculatePayslipTotals({
+          basicSalary: basic,
+          itemBreakdown,
+          loanDeduction: 0,
+          recomputePercentageItems: false
+        });
 
         const emp = employees.find(e => e.code.toLowerCase() === code.toLowerCase());
 
-        totalGross += gross;
-        totalDeductions += deductions;
-        totalNet += net;
-
         importedPayslips.push({
           id: nextSlipId++,
+          companyId: emp?.companyId ?? activeCompanyId,
           payrollRunId: newRunId,
           employeeId: emp?.id || 999,
           employeeName: emp?.name || `Employee (${code})`,
           employeeCode: code,
           department: emp?.department || 'Operations',
-          basicSalary: basic,
-          allowances: allowance,
-          grossPay: gross,
-          tax: Math.round(deductions * 0.6),
-          pension: Math.round(deductions * 0.4),
-          loanDeduction: 0,
-          totalDeductions: deductions,
-          netPay: net,
-          sentToPortal: true
+          basicSalary: calc.basicSalary,
+          allowances: calc.allowances,
+          grossPay: calc.grossPay,
+          tax: calc.tax,
+          pension: calc.pension,
+          loanDeduction: calc.loanDeduction,
+          totalDeductions: calc.totalDeductions,
+          netPay: calc.netPay,
+          sentToPortal: false,
+          deliveryEmail: emp?.email || emp?.loginEmail,
+          itemBreakdown: calc.itemBreakdown
         });
       }
 
+      const totalGross = round2(importedPayslips.reduce((sum, p) => sum + p.grossPay, 0));
+      const totalDeductions = round2(importedPayslips.reduce((sum, p) => sum + p.totalDeductions, 0));
+      const totalNet = round2(importedPayslips.reduce((sum, p) => sum + p.netPay, 0));
+
       const newRun: PayrollRun = {
         id: newRunId,
+        companyId: activeCompanyId,
         monthYear: month,
         totalGross,
         totalDeductions,
         totalNet,
         employeeCount: importedPayslips.length,
         processedDate: new Date().toISOString().split('T')[0],
-        status: 'Paid'
+        status: 'Draft'
       };
 
       runs.unshift(newRun);
@@ -304,61 +640,44 @@ export const payrollService = {
     const activeEarnings = itemsToUse.filter(i => i.category === 'earning' && i.isActive);
     const activeDeductions = itemsToUse.filter(i => i.category === 'deduction' && i.isActive);
 
-    const basic = params.customBasic !== undefined ? params.customBasic : (emp.salary || 4000);
-    const itemBreakdown: PayslipItemBreakdown[] = [];
+    const basic = params.customBasic !== undefined ? round2(params.customBasic) : round2(emp.salary || 0);
+    const seedBreakdown: PayslipItemBreakdown[] = [];
 
-    let totalAllowances = 0;
     if (params.customAllowances !== undefined) {
-      totalAllowances = params.customAllowances;
+      seedBreakdown.push({
+        itemId: 'custom_allowances',
+        name: 'Custom Allowances',
+        category: 'earning',
+        percentage: basic > 0 ? round2((params.customAllowances / basic) * 100) : 0,
+        basedOn: 'basic',
+        amount: round2(params.customAllowances),
+        isFixed: true
+      });
     } else {
       activeEarnings.forEach(item => {
-        const amt = Math.round(basic * (item.percentage / 100));
-        totalAllowances += amt;
-        itemBreakdown.push({
+        seedBreakdown.push({
           itemId: item.id,
           name: item.name,
           category: 'earning',
           percentage: item.percentage,
           basedOn: item.basedOn,
-          amount: amt
+          amount: 0,
+          isFixed: false
         });
       });
     }
 
-    const gross = basic + totalAllowances;
-
-    let statutoryDeductions = 0;
-    let tax = 0;
-    let pension = 0;
-
     activeDeductions.forEach(item => {
-      const baseVal = item.basedOn === 'gross' ? gross : basic;
-      const amt = Math.round(baseVal * (item.percentage / 100));
-      statutoryDeductions += amt;
-
-      const lowerName = item.name.toLowerCase();
-      if (lowerName.includes('tax') || lowerName.includes('paye')) {
-        tax += amt;
-      } else if (lowerName.includes('pension')) {
-        pension += amt;
-      }
-
-      itemBreakdown.push({
+      seedBreakdown.push({
         itemId: item.id,
         name: item.name,
         category: 'deduction',
         percentage: item.percentage,
         basedOn: item.basedOn,
-        amount: amt
+        amount: 0,
+        isFixed: false
       });
     });
-
-    if (tax === 0 && statutoryDeductions > 0) {
-      tax = Math.round(statutoryDeductions * 0.65);
-    }
-    if (pension === 0 && statutoryDeductions > 0) {
-      pension = statutoryDeductions - tax;
-    }
 
     let loanDeduction = 0;
     const activeLoan = loans.find(l => l.employeeId === emp.id && l.status === 'Active');
@@ -368,26 +687,32 @@ export const payrollService = {
     }
 
     const activeAdvance = advances.find(
-      a => a.employeeId === emp.id && a.status === 'Approved' && a.deductionMonth.toLowerCase() === params.monthYear.toLowerCase()
+      a =>
+        a.employeeId === emp.id &&
+        a.status === 'Approved' &&
+        a.deductionMonth.toLowerCase() === params.monthYear.toLowerCase()
     );
     const advanceDeduction = activeAdvance ? activeAdvance.amount : 0;
 
-    const otherDeductions = loanDeduction + advanceDeduction;
-    const totalDeductions = statutoryDeductions + otherDeductions;
-    const netPay = gross - totalDeductions;
+    const calc = recalculatePayslipTotals({
+      basicSalary: basic,
+      itemBreakdown: seedBreakdown,
+      loanDeduction: round2(loanDeduction + advanceDeduction),
+      recomputePercentageItems: true
+    });
 
     return {
       employee: emp,
-      basicSalary: basic,
-      allowances: totalAllowances,
-      grossPay: gross,
-      tax,
-      pension,
-      loanDeduction: otherDeductions,
-      statutoryDeductions,
-      totalDeductions,
-      netPay,
-      itemBreakdown
+      basicSalary: calc.basicSalary,
+      allowances: calc.allowances,
+      grossPay: calc.grossPay,
+      tax: calc.tax,
+      pension: calc.pension,
+      loanDeduction: calc.loanDeduction,
+      statutoryDeductions: round2(calc.totalDeductions - calc.loanDeduction),
+      totalDeductions: calc.totalDeductions,
+      netPay: calc.netPay,
+      itemBreakdown: calc.itemBreakdown
     };
   },
 
@@ -408,10 +733,10 @@ export const payrollService = {
     const allPayslips = erpStorage.getPayslips();
     const runs = erpStorage.getPayrollRuns();
 
-    // Check for duplicate entry for same employee in the same period
     const existingSlip = allPayslips.find(
-      p => p.employeeId === emp.id &&
-           runs.find(r => r.id === p.payrollRunId)?.monthYear.toLowerCase() === params.monthYear.toLowerCase()
+      p =>
+        p.employeeId === emp.id &&
+        runs.find(r => r.id === p.payrollRunId)?.monthYear.toLowerCase() === params.monthYear.toLowerCase()
     );
 
     if (existingSlip) {
@@ -432,7 +757,6 @@ export const payrollService = {
       return { success: false, error: 'Failed to calculate payroll deductions.' };
     }
 
-    // Find or create payroll run for this monthYear
     let run = runs.find(r => r.monthYear.toLowerCase() === params.monthYear.toLowerCase());
     let runId: number;
 
@@ -440,6 +764,7 @@ export const payrollService = {
       runId = runs.length > 0 ? Math.max(...runs.map(r => r.id)) + 1 : 1;
       run = {
         id: runId,
+        companyId: emp.companyId ?? erpStorage.getActiveCompanyId(),
         monthYear: params.monthYear,
         totalGross: calc.grossPay,
         totalDeductions: calc.totalDeductions,
@@ -451,15 +776,12 @@ export const payrollService = {
       runs.unshift(run);
     } else {
       runId = run.id;
-      run.totalGross += calc.grossPay;
-      run.totalDeductions += calc.totalDeductions;
-      run.totalNet += calc.netPay;
-      run.employeeCount += 1;
     }
 
     const nextSlipId = allPayslips.length > 0 ? Math.max(...allPayslips.map(s => s.id)) + 1 : 1;
     const newPayslip: Payslip = {
       id: nextSlipId,
+      companyId: emp.companyId ?? erpStorage.getActiveCompanyId(),
       payrollRunId: runId,
       employeeId: emp.id,
       employeeName: emp.name,
@@ -473,17 +795,21 @@ export const payrollService = {
       loanDeduction: calc.loanDeduction,
       totalDeductions: calc.totalDeductions,
       netPay: calc.netPay,
-      sentToPortal: false
+      sentToPortal: false,
+      deliveryEmail: emp.email || emp.loginEmail,
+      itemBreakdown: calc.itemBreakdown
     };
 
-    allPayslips.unshift(newPayslip);
-    erpStorage.savePayrollRuns(runs);
-    erpStorage.savePayslips(allPayslips);
+    const nextSlips = [newPayslip, ...allPayslips];
+    const nextRuns = recalculateParentRun(runId, runs, nextSlips);
+
+    erpStorage.savePayrollRuns(nextRuns);
+    erpStorage.savePayslips(nextSlips);
 
     return {
       success: true,
       payslip: newPayslip,
-      run
+      run: nextRuns.find(r => r.id === runId)
     };
   }
 };

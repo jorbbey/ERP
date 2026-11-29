@@ -37,6 +37,7 @@ export type ModuleKey =
   | 'documents'
   | 'workflow'
   | 'chat'
+  | 'audit_logs'
   | 'portals'
   | 'settings'
   | 'users'
@@ -957,6 +958,8 @@ export interface PayslipItemBreakdown {
   percentage: number;
   basedOn: 'basic' | 'gross';
   amount: number;
+  isCustom?: boolean;
+  isFixed?: boolean;
 }
 
 export interface PayrollRun {
@@ -988,6 +991,9 @@ export interface Payslip {
   totalDeductions: number;
   netPay: number;
   sentToPortal: boolean;
+  sentAt?: string;
+  sentBy?: string;
+  deliveryEmail?: string;
   itemBreakdown?: PayslipItemBreakdown[];
 }
 
@@ -1327,6 +1333,7 @@ export interface SupplierInvoice {
 
 export interface AuditLog {
   id: number;
+  companyId?: number;
   userId?: number;
   userName: string;
   userRole: string;
@@ -1339,6 +1346,7 @@ export interface AuditLog {
 
 export interface SystemLog {
   id: number;
+  companyId?: number;
   logType: 'info' | 'warning' | 'error' | 'security';
   module: string;
   message: string;
@@ -1358,6 +1366,7 @@ export type AuthEventType =
 
 export interface AuthSessionLog {
   id: number;
+  companyId?: number;
   userId?: number;
   userEmail?: string;
   userName?: string;
