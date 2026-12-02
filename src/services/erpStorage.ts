@@ -28,6 +28,8 @@ import {
   ContractAdminContract,
   ContractAdminEvent,
   ChatMessage,
+  ChatGroup,
+  ChatUserPrefs,
   AccountLedgerEntry,
   Customer,
   InventoryCategory,
@@ -382,8 +384,162 @@ export const erpStorage = {
   getContractEvents: () => getStored<ContractAdminEvent[]>('contract_events', initialContractEvents),
   saveContractEvents: (e: ContractAdminEvent[]) => setStored('contract_events', e),
 
-  getChatMessages: () => getStored<ChatMessage[]>('chat_messages', initialChatMessages),
-  saveChatMessages: (m: ChatMessage[]) => setStored('chat_messages', m),
+  getChatMessages: () => {
+    const base = getStored<ChatMessage[]>('chat_messages', initialChatMessages);
+    const metaMap = getStored<Record<string, Partial<ChatMessage>>>('chat_messages_meta', {});
+    return base.map(msg => {
+      const overlay = metaMap[String(msg.id)];
+      return overlay ? { ...msg, ...overlay, id: msg.id } : msg;
+    });
+  },
+  saveChatMessages: (m: ChatMessage[]) => {
+    // Persist rich WhatsApp metadata overlay so Supabase base-column hydration never strips reactions/polls/replies/voice notes
+    const metaMap: Record<string, Partial<ChatMessage>> = {};
+    m.forEach(msg => {
+      const rich: Partial<ChatMessage> = {};
+      if (msg.createdAtIso) rich.createdAtIso = msg.createdAtIso;
+      if (msg.senderId !== undefined) rich.senderId = msg.senderId;
+      if (msg.messageType) rich.messageType = msg.messageType;
+      if (msg.attachmentData) rich.attachmentData = msg.attachmentData;
+      if (msg.voiceDuration !== undefined) rich.voiceDuration = msg.voiceDuration;
+      if (msg.voiceWaveform) rich.voiceWaveform = msg.voiceWaveform;
+      if (msg.replyTo) rich.replyTo = msg.replyTo;
+      if (msg.reactions && Object.keys(msg.reactions).length > 0) rich.reactions = msg.reactions;
+      if (msg.isEdited) rich.isEdited = msg.isEdited;
+      if (msg.editedAt) rich.editedAt = msg.editedAt;
+      if (msg.deletedForEveryone) rich.deletedForEveryone = msg.deletedForEveryone;
+      if (msg.deletedFor && msg.deletedFor.length > 0) rich.deletedFor = msg.deletedFor;
+      if (msg.isForwarded) rich.isForwarded = msg.isForwarded;
+      if (msg.forwardedFrom) rich.forwardedFrom = msg.forwardedFrom;
+      if (msg.starredBy && msg.starredBy.length > 0) rich.starredBy = msg.starredBy;
+      if (msg.isPinned) rich.isPinned = msg.isPinned;
+      if (msg.pinnedBy) rich.pinnedBy = msg.pinnedBy;
+      if (msg.pinnedAt) rich.pinnedAt = msg.pinnedAt;
+      if (msg.status) rich.status = msg.status;
+      if (msg.deliveredTo && msg.deliveredTo.length > 0) rich.deliveredTo = msg.deliveredTo;
+      if (msg.readBy && msg.readBy.length > 0) rich.readBy = msg.readBy;
+      if (msg.poll) rich.poll = msg.poll;
+      if (msg.mentions && msg.mentions.length > 0) rich.mentions = msg.mentions;
+      if (Object.keys(rich).length > 0) {
+        metaMap[String(msg.id)] = rich;
+      }
+    });
+    try {
+      localStorage.setItem('erp_chat_messages_meta', JSON.stringify(metaMap));
+    } catch {
+      // Ignore quota overflow for large attachments
+    }
+    setStored('chat_messages', m);
+  },
+
+  getChatGroups: (): ChatGroup[] => {
+    const defaultGroups: ChatGroup[] = [
+      {
+        id: 'general-operations',
+        name: 'General Operations',
+        description: 'Cross-functional site, yard & procurement coordination',
+        type: 'channel',
+        members: [],
+        admins: ['Super Admin', 'Managing Director'],
+        avatarColor: '#00a884',
+        createdBy: 'System',
+        createdAt: '2026-01-01',
+        isSystem: true
+      },
+      {
+        id: 'site-engineers',
+        name: 'Site Engineers',
+        description: 'Concrete pours, daily site logs, weather conditions & QA',
+        type: 'channel',
+        members: [],
+        admins: ['Super Admin', 'Project Manager'],
+        avatarColor: '#0284c7',
+        createdBy: 'System',
+        createdAt: '2026-01-01',
+        isSystem: true
+      },
+      {
+        id: 'procurement-vendors',
+        name: 'Procurement & Vendors',
+        description: 'Requisition reviews, supplier quotes, waybills & delivery tracking',
+        type: 'channel',
+        members: [],
+        admins: ['Super Admin', 'Procurement Officer'],
+        avatarColor: '#d97706',
+        createdBy: 'System',
+        createdAt: '2026-01-01',
+        isSystem: true
+      },
+      {
+        id: 'executive-briefing',
+        name: 'Executive Briefing',
+        description: 'Contract variations, tender awards, finance IPC approvals & payroll',
+        type: 'channel',
+        members: [],
+        admins: ['Super Admin', 'Managing Director'],
+        avatarColor: '#7c3aed',
+        createdBy: 'System',
+        createdAt: '2026-01-01',
+        isSystem: true
+      },
+      {
+        id: 'safety-compliance',
+        name: 'Safety & HSE Compliance',
+        description: 'Toolbox talks, HSE incidents, PPE compliance & safety audits',
+        type: 'channel',
+        members: [],
+        admins: ['Super Admin', 'Project Manager'],
+        avatarColor: '#dc2626',
+        createdBy: 'System',
+        createdAt: '2026-01-01',
+        isSystem: true
+      }
+    ];
+    return getStored<ChatGroup[]>('chat_groups', defaultGroups);
+  },
+  saveChatGroups: (groups: ChatGroup[]) => {
+    try {
+      localStorage.setItem('erp_chat_groups', JSON.stringify(groups));
+    } catch {
+      // Ignore storage error
+    }
+  },
+
+  getChatUserPrefs: (userKey: string): ChatUserPrefs => {
+    const empty: ChatUserPrefs = {
+      pinnedChats: ['general-operations'],
+      mutedChats: [],
+      archivedChats: [],
+      manualUnread: [],
+      lastReadByChannel: {},
+      draftsByChannel: {}
+    };
+    try {
+      const raw = localStorage.getItem(`erp_chat_prefs_${userKey.toLowerCase().replace(/[^a-z0-9]/g, '_')}`);
+      if (!raw) return empty;
+      const parsed = JSON.parse(raw);
+      return {
+        pinnedChats: Array.isArray(parsed.pinnedChats) ? parsed.pinnedChats : empty.pinnedChats,
+        mutedChats: Array.isArray(parsed.mutedChats) ? parsed.mutedChats : [],
+        archivedChats: Array.isArray(parsed.archivedChats) ? parsed.archivedChats : [],
+        manualUnread: Array.isArray(parsed.manualUnread) ? parsed.manualUnread : [],
+        lastReadByChannel: parsed.lastReadByChannel && typeof parsed.lastReadByChannel === 'object' ? parsed.lastReadByChannel : {},
+        draftsByChannel: parsed.draftsByChannel && typeof parsed.draftsByChannel === 'object' ? parsed.draftsByChannel : {}
+      };
+    } catch {
+      return empty;
+    }
+  },
+  saveChatUserPrefs: (userKey: string, prefs: ChatUserPrefs) => {
+    try {
+      localStorage.setItem(
+        `erp_chat_prefs_${userKey.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+        JSON.stringify(prefs)
+      );
+    } catch {
+      // Ignore storage error
+    }
+  },
 
   getAccountsLedger: () => getStored<AccountLedgerEntry[]>('accounts_ledger', initialAccountsLedger),
   saveAccountsLedger: (a: AccountLedgerEntry[]) => setStored('accounts_ledger', a),

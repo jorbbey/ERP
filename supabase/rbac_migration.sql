@@ -38,6 +38,9 @@ ALTER TABLE IF EXISTS public.payslips
     ADD COLUMN IF NOT EXISTS sent_by VARCHAR(150),
     ADD COLUMN IF NOT EXISTS delivery_email VARCHAR(150);
 
+ALTER TABLE IF EXISTS public.chat_messages
+    ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}'::jsonb;
+
 -- Ensure all tenant-scoped tables carry company_id
 DO $$
 DECLARE

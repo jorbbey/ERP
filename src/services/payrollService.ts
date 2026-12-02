@@ -73,6 +73,31 @@ export function ensurePayslipBreakdown(slip: Payslip): PayslipItemBreakdown[] {
 }
 
 /**
+ * Builds an individual payslip item breakdown from a company's configured payroll structure.
+ */
+export function buildBreakdownFromStructure(
+  basicSalary: number,
+  structureItems: PayrollCalculationItem[]
+): PayslipItemBreakdown[] {
+  const activeItems = (structureItems || []).filter(i => i.isActive);
+  const seed: PayslipItemBreakdown[] = activeItems.map(item => ({
+    itemId: item.id,
+    name: item.name,
+    category: item.category,
+    percentage: Number(item.percentage) || 0,
+    basedOn: item.basedOn || 'basic',
+    amount: 0,
+    isFixed: false
+  }));
+  return recalculatePayslipTotals({
+    basicSalary,
+    itemBreakdown: seed,
+    loanDeduction: 0,
+    recomputePercentageItems: true
+  }).itemBreakdown;
+}
+
+/**
  * Authoritative gross pay, deductions, and net pay computation from individual components.
  * - Gross Pay = Basic Salary + sum(all earning/allowance components)
  * - Total Deductions = sum(all deduction components) + Loan/Advance Recovery
@@ -98,6 +123,7 @@ export function recalculatePayslipTotals(params: {
   const basic = Math.max(0, round2(params.basicSalary));
   const loanDeduction = Math.max(0, round2(params.loanDeduction));
   const rawItems = Array.isArray(params.itemBreakdown) ? params.itemBreakdown : [];
+  const shouldRecomputePct = Boolean(params.recomputePercentageItems);
 
   const earningItems = rawItems.filter(i => i.category === 'earning');
   const deductionItems = rawItems.filter(i => i.category === 'deduction');
@@ -105,7 +131,7 @@ export function recalculatePayslipTotals(params: {
   // 1. Compute basic-based and fixed earnings first
   const computedEarnings: PayslipItemBreakdown[] = earningItems.map(item => {
     const pct = Math.max(0, Number(item.percentage) || 0);
-    if (params.recomputePercentageItems && !item.isFixed && item.basedOn === 'basic') {
+    if (shouldRecomputePct && !item.isFixed && item.basedOn === 'basic') {
       return { ...item, percentage: pct, amount: round2(basic * (pct / 100)) };
     }
     return { ...item, percentage: pct, amount: Math.max(0, round2(item.amount)) };
@@ -113,12 +139,12 @@ export function recalculatePayslipTotals(params: {
 
   // 2. If any earning is percentage-based on gross (rare), resolve against provisional subtotal
   const baseEarningsSum = computedEarnings
-    .filter(i => !(params.recomputePercentageItems && !i.isFixed && i.basedOn === 'gross'))
+    .filter(i => !(shouldRecomputePct && !i.isFixed && i.basedOn === 'gross'))
     .reduce((sum, i) => sum + i.amount, 0);
   const provisionalGross = round2(basic + baseEarningsSum);
 
   const finalizedEarnings: PayslipItemBreakdown[] = computedEarnings.map(item => {
-    if (params.recomputePercentageItems && !item.isFixed && item.basedOn === 'gross') {
+    if (shouldRecomputePct && !item.isFixed && item.basedOn === 'gross') {
       return { ...item, amount: round2(provisionalGross * (item.percentage / 100)) };
     }
     return item;
@@ -136,7 +162,7 @@ export function recalculatePayslipTotals(params: {
     const pct = Math.max(0, Number(item.percentage) || 0);
     const baseVal = item.basedOn === 'gross' ? grossPay : basic;
     const amt =
-      params.recomputePercentageItems && !item.isFixed
+      shouldRecomputePct && !item.isFixed
         ? round2(baseVal * (pct / 100))
         : Math.max(0, round2(item.amount));
 
@@ -172,6 +198,12 @@ export function recalculatePayslipTotals(params: {
     netPay,
     itemBreakdown: [...finalizedEarnings, ...finalizedDeductions]
   };
+}
+
+export function isPayrollRunEditableStatus(status?: string): boolean {
+  if (!status) return true;
+  const normalized = status.trim().toLowerCase();
+  return normalized === 'draft' || normalized === 'processed';
 }
 
 function recalculateParentRun(runId: number, runs: PayrollRun[], slips: Payslip[]): PayrollRun[] {

@@ -1205,19 +1205,99 @@ export interface ContractAdminEvent {
   supportingDocumentName?: string;
 }
 
+export interface ChatReplyRef {
+  id: number;
+  sender: string;
+  message: string;
+  attachmentName?: string;
+  messageType?: 'text' | 'image' | 'file' | 'voice' | 'poll' | 'system';
+}
+
+export interface ChatPollOption {
+  id: string;
+  text: string;
+  votes: string[];
+}
+
+export interface ChatPoll {
+  question: string;
+  allowMultiple: boolean;
+  options: ChatPollOption[];
+}
+
+export interface ChatReadReceipt {
+  name: string;
+  readAt: string;
+}
+
 export interface ChatMessage {
   id: number;
+  companyId?: number;
   channelId?: string;
   sender: string;
+  senderId?: number;
   role: string;
   message: string;
   timestamp: string;
+  createdAtIso?: string;
   isSelf?: boolean;
   avatar?: string;
+  messageType?: 'text' | 'image' | 'file' | 'voice' | 'poll' | 'system';
   attachmentName?: string;
   attachmentType?: string;
   attachmentSize?: string;
   attachmentData?: string;
+  voiceDuration?: number;
+  voiceWaveform?: number[];
+  replyTo?: ChatReplyRef | null;
+  reactions?: Record<string, string[]>;
+  isEdited?: boolean;
+  editedAt?: string;
+  deletedForEveryone?: boolean;
+  deletedFor?: string[];
+  isForwarded?: boolean;
+  forwardedFrom?: string;
+  starredBy?: string[];
+  isPinned?: boolean;
+  pinnedBy?: string;
+  pinnedAt?: string;
+  status?: 'sending' | 'sent' | 'delivered' | 'read';
+  deliveredTo?: string[];
+  readBy?: ChatReadReceipt[];
+  poll?: ChatPoll | null;
+  mentions?: string[];
+}
+
+export interface ChatGroup {
+  id: string;
+  companyId?: number;
+  name: string;
+  description: string;
+  type: 'channel' | 'group';
+  members: string[];
+  admins: string[];
+  avatarColor?: string;
+  createdBy: string;
+  createdAt: string;
+  isSystem?: boolean;
+}
+
+export interface ChatUserPrefs {
+  pinnedChats: string[];
+  mutedChats: string[];
+  archivedChats: string[];
+  manualUnread: string[];
+  lastReadByChannel: Record<string, number>;
+  draftsByChannel: Record<string, string>;
+}
+
+export interface ChatPresenceUser {
+  key: string;
+  userId?: number;
+  name: string;
+  role: string;
+  activeChannelId?: string;
+  onlineAt: string;
 }
 
 export interface AccountLedgerEntry {

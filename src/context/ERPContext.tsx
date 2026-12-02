@@ -30,6 +30,10 @@ import {
   ContractAdminContract,
   ContractAdminEvent,
   ChatMessage,
+  ChatGroup,
+  ChatPoll,
+  ChatReplyRef,
+  ChatPresenceUser,
   AccountLedgerEntry,
   Customer,
   ProjectLabourBudget,
@@ -98,6 +102,7 @@ import { authAuditService } from '../services/authAuditService';
 import { supplierInvoiceService } from '../services/supplierInvoiceService';
 import { companyService, CompanyRegistrationData, ProvisionAccountData } from '../services/companyService';
 import { sessionManager } from '../services/sessionManager';
+import { chatRealtimeService, ChatRealtimeStatus } from '../services/chatRealtimeService';
 import {
   DEFAULT_ROLE_DEFINITIONS,
   normalizeRoleName,
@@ -459,9 +464,41 @@ interface ERPContextType {
   addContract: (c: Omit<ContractAdminContract, 'id'>) => void;
   addContractEvent: (e: Omit<ContractAdminEvent, 'id'>) => void;
 
-  // Chat
+  // Chat (Full WhatsApp-Grade Real-Time Team Chat)
   chatMessages: ChatMessage[];
-  sendMessage: (text: string, channelId?: string, attachment?: { name: string; type: string; size: string; data?: string }) => void;
+  chatGroups: ChatGroup[];
+  onlineChatUsers: ChatPresenceUser[];
+  typingByChannel: Record<string, string[]>;
+  chatRealtimeStatus: ChatRealtimeStatus;
+  sendMessage: (
+    text: string,
+    channelId?: string,
+    attachment?: { name: string; type: string; size: string; data?: string },
+    options?: {
+      replyTo?: ChatReplyRef | null;
+      messageType?: ChatMessage['messageType'];
+      voiceDuration?: number;
+      voiceWaveform?: number[];
+      poll?: ChatPoll | null;
+      mentions?: string[];
+      isForwarded?: boolean;
+      forwardedFrom?: string;
+    }
+  ) => ChatMessage | null;
+  editChatMessage: (messageId: number, newText: string) => void;
+  deleteChatMessage: (messageId: number, forEveryone: boolean) => void;
+  toggleChatReaction: (messageId: number, emoji: string) => void;
+  toggleStarChatMessage: (messageId: number) => void;
+  togglePinChatMessage: (messageId: number) => void;
+  forwardChatMessages: (messageIds: number[], targetChannelIds: string[]) => void;
+  voteChatPoll: (messageId: number, optionId: string) => void;
+  clearChannelMessages: (channelId: string) => void;
+  markChannelMessagesRead: (channelId: string) => void;
+  createChatGroup: (data: { name: string; description: string; members: string[]; avatarColor?: string }) => ChatGroup;
+  updateChatGroup: (groupId: string, updates: Partial<Pick<ChatGroup, 'name' | 'description' | 'members' | 'admins' | 'avatarColor'>>) => void;
+  leaveChatGroup: (groupId: string) => void;
+  broadcastTyping: (channelId: string, isTyping: boolean) => void;
+  setChatPresenceChannel: (channelId: string) => void;
 
   // Accounting
   accountsLedger: AccountLedgerEntry[];
@@ -636,6 +673,10 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [contractEvents, setContractEvents] = useState<ContractAdminEvent[]>(() => erpStorage.getContractEvents());
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => erpStorage.getChatMessages());
+  const [chatGroups, setChatGroups] = useState<ChatGroup[]>(() => erpStorage.getChatGroups());
+  const [onlineChatUsers, setOnlineChatUsers] = useState<ChatPresenceUser[]>([]);
+  const [typingByChannel, setTypingByChannel] = useState<Record<string, string[]>>({});
+  const [chatRealtimeStatus, setChatRealtimeStatus] = useState<ChatRealtimeStatus>('disconnected');
   const [accountsLedger, setAccountsLedger] = useState<AccountLedgerEntry[]>(() => erpStorage.getAccountsLedger());
 
   // Equipment & Fleet State
@@ -2716,8 +2757,14 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             erpStorage.savePayslips(remotePayslips);
           }
           if (remoteChatMessages && remoteChatMessages.length > 0) {
-            setChatMessages(remoteChatMessages);
-            erpStorage.saveChatMessages(remoteChatMessages);
+            const localWithMeta = erpStorage.getChatMessages();
+            const localById = new Map<number, ChatMessage>(localWithMeta.map(m => [Number(m.id), m]));
+            const merged = remoteChatMessages.map(rm => {
+              const local = localById.get(Number(rm.id));
+              return local ? { ...local, ...rm, id: Number(rm.id) } : { ...rm, id: Number(rm.id) };
+            });
+            setChatMessages(merged);
+            erpStorage.saveChatMessages(merged);
           }
           if (remoteAuditLogs && remoteAuditLogs.length > 0) {
             const sortedAudits = [...remoteAuditLogs].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
@@ -4499,29 +4546,575 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     erpStorage.saveContractEvents(updated);
   };
 
-  // Chat
+  // Real-Time Team Chat Subscription (Supabase Realtime Presence/Broadcast/Postgres + BroadcastChannel)
+  useEffect(() => {
+    if (!currentUserName || !activeCompany?.id) return;
+    const typingTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+
+    chatRealtimeService.connect(
+      activeCompany.id,
+      {
+        userId: currentUser?.id,
+        name: currentUserName,
+        role: activeRole
+      },
+      {
+        onPresenceChange: (users) => {
+          setOnlineChatUsers(users);
+        },
+        onStatusChange: (status) => {
+          setChatRealtimeStatus(status);
+        },
+        onEvent: (event) => {
+          if (event.type === 'chat:message') {
+            const incoming = event.message;
+            setChatMessages((prev) => {
+              // Idempotent guard: skip if message ID already exists
+              if (prev.some((m) => Number(m.id) === Number(incoming.id))) {
+                return prev;
+              }
+              const next = [...prev, { ...incoming, isSelf: incoming.sender === currentUserName }];
+              erpStorage.saveChatMessages(next);
+              return next;
+            });
+          } else if (event.type === 'chat:update') {
+            const incoming = event.message;
+            setChatMessages((prev) => {
+              const exists = prev.some((m) => Number(m.id) === Number(incoming.id));
+              const next = exists
+                ? prev.map((m) => (Number(m.id) === Number(incoming.id) ? { ...m, ...incoming } : m))
+                : [...prev, incoming];
+              erpStorage.saveChatMessages(next);
+              return next;
+            });
+          } else if (event.type === 'chat:delete') {
+            setChatMessages((prev) => {
+              const next = prev.map((m) => {
+                if (Number(m.id) !== Number(event.messageId)) return m;
+                if (event.forEveryone) {
+                  return {
+                    ...m,
+                    message: 'This message was deleted',
+                    deletedForEveryone: true,
+                    attachmentName: undefined,
+                    attachmentType: undefined,
+                    attachmentSize: undefined,
+                    attachmentData: undefined,
+                    poll: null,
+                    isPinned: false
+                  };
+                }
+                const list = Array.from(new Set([...(m.deletedFor || []), event.actor]));
+                return { ...m, deletedFor: list };
+              });
+              erpStorage.saveChatMessages(next);
+              return next;
+            });
+          } else if (event.type === 'chat:read') {
+            const idSet = new Set(event.messageIds.map(Number));
+            setChatMessages((prev) => {
+              let changed = false;
+              const next = prev.map((m) => {
+                if (!idSet.has(Number(m.id))) return m;
+                const existingReaders = m.readBy || [];
+                if (existingReaders.some((r) => r.name === event.readerName)) return m;
+                changed = true;
+                return {
+                  ...m,
+                  status: 'read' as const,
+                  readBy: [...existingReaders, { name: event.readerName, readAt: event.readAt }]
+                };
+              });
+              if (changed) erpStorage.saveChatMessages(next);
+              return changed ? next : prev;
+            });
+          } else if (event.type === 'chat:typing') {
+            const key = `${event.channelId}::${event.userName}`;
+            const existing = typingTimeouts.get(key);
+            if (existing) clearTimeout(existing);
+
+            setTypingByChannel((prev) => {
+              const curr = prev[event.channelId] || [];
+              const nextList = event.isTyping
+                ? Array.from(new Set([...curr, event.userName]))
+                : curr.filter((n) => n !== event.userName);
+              return { ...prev, [event.channelId]: nextList };
+            });
+
+            if (event.isTyping) {
+              const timer = setTimeout(() => {
+                setTypingByChannel((prev) => ({
+                  ...prev,
+                  [event.channelId]: (prev[event.channelId] || []).filter((n) => n !== event.userName)
+                }));
+                typingTimeouts.delete(key);
+              }, 4000);
+              typingTimeouts.set(key, timer);
+            }
+          } else if (event.type === 'chat:group_upsert') {
+            setChatGroups((prev) => {
+              const exists = prev.some((g) => g.id === event.group.id);
+              const next = exists
+                ? prev.map((g) => (g.id === event.group.id ? event.group : g))
+                : [...prev, event.group];
+              erpStorage.saveChatGroups(next);
+              return next;
+            });
+          }
+        }
+      }
+    );
+
+    return () => {
+      typingTimeouts.forEach((t) => clearTimeout(t));
+      typingTimeouts.clear();
+      chatRealtimeService.disconnect();
+    };
+  }, [activeCompany?.id, currentUser?.id, currentUserName, activeRole]);
+
+  // Chat Actions
   const sendMessage = (
-    text: string, 
-    channelId?: string, 
-    attachment?: { name: string; type: string; size: string; data?: string }
-  ) => {
-    if (!text.trim() && !attachment) return;
+    text: string,
+    channelId?: string,
+    attachment?: { name: string; type: string; size: string; data?: string },
+    options?: {
+      replyTo?: ChatReplyRef | null;
+      messageType?: ChatMessage['messageType'];
+      voiceDuration?: number;
+      voiceWaveform?: number[];
+      poll?: ChatPoll | null;
+      mentions?: string[];
+      isForwarded?: boolean;
+      forwardedFrom?: string;
+    }
+  ): ChatMessage | null => {
+    if (!text.trim() && !attachment && !options?.poll) return null;
+    const now = new Date();
+    const inferredType: ChatMessage['messageType'] =
+      options?.messageType ||
+      (options?.poll
+        ? 'poll'
+        : attachment?.type?.startsWith('audio/')
+        ? 'voice'
+        : attachment?.type?.startsWith('image/')
+        ? 'image'
+        : attachment
+        ? 'file'
+        : 'text');
+
     const newMsg: ChatMessage = {
-      id: Date.now(),
-      channelId: channelId || 'operations',
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      companyId: activeCompany?.id,
+      channelId: channelId || 'general-operations',
       sender: currentUserName,
+      senderId: currentUser?.id,
       role: activeRole,
-      message: text.trim(),
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      message: text.trim() || (options?.poll ? `Poll: ${options.poll.question}` : ''),
+      timestamp: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      createdAtIso: now.toISOString(),
       isSelf: true,
+      messageType: inferredType,
       attachmentName: attachment?.name,
       attachmentType: attachment?.type,
       attachmentSize: attachment?.size,
-      attachmentData: attachment?.data
+      attachmentData: attachment?.data,
+      voiceDuration: options?.voiceDuration,
+      voiceWaveform: options?.voiceWaveform,
+      replyTo: options?.replyTo || null,
+      reactions: {},
+      poll: options?.poll || null,
+      mentions: options?.mentions || [],
+      isForwarded: options?.isForwarded || false,
+      forwardedFrom: options?.forwardedFrom,
+      status: onlineChatUsers.length > 1 ? 'delivered' : 'sent',
+      deliveredTo: onlineChatUsers.filter(u => u.name !== currentUserName).map(u => u.name),
+      readBy: []
     };
-    const updated = [...chatMessages, newMsg];
-    setChatMessages(updated);
-    erpStorage.saveChatMessages(updated);
+
+    setChatMessages((prev) => {
+      const updated = [...prev, newMsg];
+      erpStorage.saveChatMessages(updated);
+      return updated;
+    });
+
+    chatRealtimeService.emit({
+      type: 'chat:message',
+      message: newMsg,
+      senderClientId: chatRealtimeService.getClientId()
+    });
+
+    return newMsg;
+  };
+
+  const editChatMessage = (messageId: number, newText: string) => {
+    const trimmed = newText.trim();
+    if (!trimmed) return;
+    let editedMessage: ChatMessage | null = null;
+    setChatMessages((prev) => {
+      const updated = prev.map((m) => {
+        if (m.id !== messageId) return m;
+        if (m.sender !== currentUserName && !m.isSelf) return m;
+        editedMessage = {
+          ...m,
+          message: trimmed,
+          isEdited: true,
+          editedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        return editedMessage;
+      });
+      erpStorage.saveChatMessages(updated);
+      return updated;
+    });
+    if (editedMessage) {
+      chatRealtimeService.emit({
+        type: 'chat:update',
+        message: editedMessage,
+        senderClientId: chatRealtimeService.getClientId()
+      });
+    }
+  };
+
+  const deleteChatMessage = (messageId: number, forEveryone: boolean) => {
+    setChatMessages((prev) => {
+      const updated = prev.map((m) => {
+        if (m.id !== messageId) return m;
+        if (forEveryone && (m.sender === currentUserName || m.isSelf || activeRole === 'Super Admin')) {
+          return {
+            ...m,
+            message: 'This message was deleted',
+            deletedForEveryone: true,
+            attachmentName: undefined,
+            attachmentType: undefined,
+            attachmentSize: undefined,
+            attachmentData: undefined,
+            poll: null,
+            isPinned: false
+          };
+        }
+        return {
+          ...m,
+          deletedFor: Array.from(new Set([...(m.deletedFor || []), currentUserName]))
+        };
+      });
+      erpStorage.saveChatMessages(updated);
+      return updated;
+    });
+
+    if (forEveryone) {
+      chatRealtimeService.emit({
+        type: 'chat:delete',
+        messageId,
+        forEveryone: true,
+        actor: currentUserName,
+        senderClientId: chatRealtimeService.getClientId()
+      });
+    }
+  };
+
+  const toggleChatReaction = (messageId: number, emoji: string) => {
+    let updatedMsg: ChatMessage | null = null;
+    setChatMessages((prev) => {
+      const updated = prev.map((m) => {
+        if (m.id !== messageId) return m;
+        const currentReactions: Record<string, string[]> = { ...(m.reactions || {}) };
+        const usersForEmoji = currentReactions[emoji] || [];
+        if (usersForEmoji.includes(currentUserName)) {
+          const remaining = usersForEmoji.filter((u) => u !== currentUserName);
+          if (remaining.length === 0) {
+            delete currentReactions[emoji];
+          } else {
+            currentReactions[emoji] = remaining;
+          }
+        } else {
+          currentReactions[emoji] = [...usersForEmoji, currentUserName];
+        }
+        updatedMsg = { ...m, reactions: currentReactions };
+        return updatedMsg;
+      });
+      erpStorage.saveChatMessages(updated);
+      return updated;
+    });
+    if (updatedMsg) {
+      chatRealtimeService.emit({
+        type: 'chat:update',
+        message: updatedMsg,
+        senderClientId: chatRealtimeService.getClientId()
+      });
+    }
+  };
+
+  const toggleStarChatMessage = (messageId: number) => {
+    setChatMessages((prev) => {
+      const updated = prev.map((m) => {
+        if (m.id !== messageId) return m;
+        const list = m.starredBy || [];
+        const nextList = list.includes(currentUserName)
+          ? list.filter((u) => u !== currentUserName)
+          : [...list, currentUserName];
+        return { ...m, starredBy: nextList };
+      });
+      erpStorage.saveChatMessages(updated);
+      return updated;
+    });
+  };
+
+  const togglePinChatMessage = (messageId: number) => {
+    let updatedMsg: ChatMessage | null = null;
+    setChatMessages((prev) => {
+      const target = prev.find((m) => m.id === messageId);
+      if (!target) return prev;
+      const nextPinned = !target.isPinned;
+      const updated = prev.map((m) => {
+        if (m.id === messageId) {
+          updatedMsg = {
+            ...m,
+            isPinned: nextPinned,
+            pinnedBy: nextPinned ? currentUserName : undefined,
+            pinnedAt: nextPinned ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : undefined
+          };
+          return updatedMsg;
+        }
+        // Only one pinned banner message per channel at a time for clean UX
+        if (nextPinned && m.channelId === target.channelId && m.isPinned) {
+          return { ...m, isPinned: false };
+        }
+        return m;
+      });
+      erpStorage.saveChatMessages(updated);
+      return updated;
+    });
+    if (updatedMsg) {
+      chatRealtimeService.emit({
+        type: 'chat:update',
+        message: updatedMsg,
+        senderClientId: chatRealtimeService.getClientId()
+      });
+    }
+  };
+
+  const forwardChatMessages = (messageIds: number[], targetChannelIds: string[]) => {
+    const originals = chatMessages.filter((m) => messageIds.includes(m.id) && !m.deletedForEveryone);
+    if (originals.length === 0 || targetChannelIds.length === 0) return;
+
+    const now = new Date();
+    const created: ChatMessage[] = [];
+    let offset = 1;
+
+    targetChannelIds.forEach((channelId) => {
+      originals.forEach((orig) => {
+        const msg: ChatMessage = {
+          id: Date.now() + offset++,
+          companyId: activeCompany?.id,
+          channelId,
+          sender: currentUserName,
+          senderId: currentUser?.id,
+          role: activeRole,
+          message: orig.message,
+          timestamp: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          createdAtIso: now.toISOString(),
+          isSelf: true,
+          messageType: orig.messageType || 'text',
+          attachmentName: orig.attachmentName,
+          attachmentType: orig.attachmentType,
+          attachmentSize: orig.attachmentSize,
+          attachmentData: orig.attachmentData,
+          voiceDuration: orig.voiceDuration,
+          voiceWaveform: orig.voiceWaveform,
+          poll: orig.poll ? { ...orig.poll, options: orig.poll.options.map(o => ({ ...o, votes: [] })) } : null,
+          isForwarded: true,
+          forwardedFrom: orig.sender,
+          status: 'sent',
+          reactions: {},
+          readBy: []
+        };
+        created.push(msg);
+      });
+    });
+
+    setChatMessages((prev) => {
+      const updated = [...prev, ...created];
+      erpStorage.saveChatMessages(updated);
+      return updated;
+    });
+
+    created.forEach((msg) => {
+      chatRealtimeService.emit({
+        type: 'chat:message',
+        message: msg,
+        senderClientId: chatRealtimeService.getClientId()
+      });
+    });
+  };
+
+  const voteChatPoll = (messageId: number, optionId: string) => {
+    let updatedMsg: ChatMessage | null = null;
+    setChatMessages((prev) => {
+      const updated = prev.map((m) => {
+        if (m.id !== messageId || !m.poll) return m;
+        const allowMultiple = m.poll.allowMultiple;
+        const nextOptions = m.poll.options.map((opt) => {
+          const hasVoted = opt.votes.includes(currentUserName);
+          if (opt.id === optionId) {
+            return {
+              ...opt,
+              votes: hasVoted
+                ? opt.votes.filter((v) => v !== currentUserName)
+                : [...opt.votes, currentUserName]
+            };
+          }
+          if (!allowMultiple && hasVoted) {
+            return {
+              ...opt,
+              votes: opt.votes.filter((v) => v !== currentUserName)
+            };
+          }
+          return opt;
+        });
+        updatedMsg = {
+          ...m,
+          poll: { ...m.poll, options: nextOptions }
+        };
+        return updatedMsg;
+      });
+      erpStorage.saveChatMessages(updated);
+      return updated;
+    });
+    if (updatedMsg) {
+      chatRealtimeService.emit({
+        type: 'chat:update',
+        message: updatedMsg,
+        senderClientId: chatRealtimeService.getClientId()
+      });
+    }
+  };
+
+  const clearChannelMessages = (channelId: string) => {
+    setChatMessages((prev) => {
+      const updated = prev.map((m) => {
+        const msgChan = m.channelId || 'general-operations';
+        if (msgChan !== channelId) return m;
+        return {
+          ...m,
+          deletedFor: Array.from(new Set([...(m.deletedFor || []), currentUserName]))
+        };
+      });
+      erpStorage.saveChatMessages(updated);
+      return updated;
+    });
+  };
+
+  const markChannelMessagesRead = (channelId: string) => {
+    const readAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const markedIds: number[] = [];
+
+    setChatMessages((prev) => {
+      let changed = false;
+      const updated = prev.map((m) => {
+        const msgChan = m.channelId || 'general-operations';
+        if (msgChan !== channelId) return m;
+        if (m.sender === currentUserName || m.isSelf) return m;
+        const existing = m.readBy || [];
+        if (existing.some((r) => r.name === currentUserName)) return m;
+        changed = true;
+        markedIds.push(m.id);
+        return {
+          ...m,
+          status: 'read' as const,
+          readBy: [...existing, { name: currentUserName, readAt }]
+        };
+      });
+      if (changed) erpStorage.saveChatMessages(updated);
+      return changed ? updated : prev;
+    });
+
+    if (markedIds.length > 0) {
+      chatRealtimeService.emit({
+        type: 'chat:read',
+        channelId,
+        readerName: currentUserName,
+        readAt,
+        messageIds: markedIds,
+        senderClientId: chatRealtimeService.getClientId()
+      });
+    }
+  };
+
+  const createChatGroup = (data: { name: string; description: string; members: string[]; avatarColor?: string }): ChatGroup => {
+    const slug = data.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 32);
+    const group: ChatGroup = {
+      id: `grp-${slug || 'team'}-${Date.now().toString(36)}`,
+      companyId: activeCompany?.id,
+      name: data.name.trim(),
+      description: data.description.trim() || 'Team collaboration group',
+      type: 'group',
+      members: Array.from(new Set([currentUserName, ...data.members])),
+      admins: [currentUserName],
+      avatarColor: data.avatarColor || '#00a884',
+      createdBy: currentUserName,
+      createdAt: new Date().toISOString().split('T')[0],
+      isSystem: false
+    };
+    setChatGroups((prev) => {
+      const updated = [...prev, group];
+      erpStorage.saveChatGroups(updated);
+      return updated;
+    });
+    chatRealtimeService.emit({
+      type: 'chat:group_upsert',
+      group,
+      senderClientId: chatRealtimeService.getClientId()
+    });
+    sendMessage(`${currentUserName} created group "${group.name}"`, group.id, undefined, { messageType: 'system' });
+    return group;
+  };
+
+  const updateChatGroup = (
+    groupId: string,
+    updates: Partial<Pick<ChatGroup, 'name' | 'description' | 'members' | 'admins' | 'avatarColor'>>
+  ) => {
+    let savedGroup: ChatGroup | null = null;
+    setChatGroups((prev) => {
+      const updated = prev.map((g) => {
+        if (g.id !== groupId) return g;
+        savedGroup = { ...g, ...updates };
+        return savedGroup;
+      });
+      erpStorage.saveChatGroups(updated);
+      return updated;
+    });
+    if (savedGroup) {
+      chatRealtimeService.emit({
+        type: 'chat:group_upsert',
+        group: savedGroup,
+        senderClientId: chatRealtimeService.getClientId()
+      });
+    }
+  };
+
+  const leaveChatGroup = (groupId: string) => {
+    const target = chatGroups.find((g) => g.id === groupId);
+    if (!target || target.isSystem) return;
+    const remainingMembers = target.members.filter((m) => m !== currentUserName);
+    updateChatGroup(groupId, { members: remainingMembers });
+    sendMessage(`${currentUserName} left the group`, groupId, undefined, { messageType: 'system' });
+  };
+
+  const broadcastTyping = (channelId: string, isTyping: boolean) => {
+    chatRealtimeService.emit({
+      type: 'chat:typing',
+      channelId,
+      userName: currentUserName,
+      isTyping,
+      senderClientId: chatRealtimeService.getClientId()
+    });
+  };
+
+  const setChatPresenceChannel = (channelId: string) => {
+    chatRealtimeService.updateActiveChannel(channelId);
   };
 
   // Fleet & Equipment Handlers
@@ -4873,7 +5466,25 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addContract,
         addContractEvent,
         chatMessages,
+        chatGroups,
+        onlineChatUsers,
+        typingByChannel,
+        chatRealtimeStatus,
         sendMessage,
+        editChatMessage,
+        deleteChatMessage,
+        toggleChatReaction,
+        toggleStarChatMessage,
+        togglePinChatMessage,
+        forwardChatMessages,
+        voteChatPoll,
+        clearChannelMessages,
+        markChannelMessagesRead,
+        createChatGroup,
+        updateChatGroup,
+        leaveChatGroup,
+        broadcastTyping,
+        setChatPresenceChannel,
         accountsLedger,
         updateDocument,
         deleteDocument,

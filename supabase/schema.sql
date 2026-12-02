@@ -1133,6 +1133,7 @@ CREATE TABLE IF NOT EXISTS public.chat_messages (
     attachment_name VARCHAR(255),
     attachment_type VARCHAR(100),
     attachment_size VARCHAR(50),
+    metadata JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -1214,6 +1215,9 @@ ALTER TABLE IF EXISTS public.payslips
     ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS sent_by VARCHAR(150),
     ADD COLUMN IF NOT EXISTS delivery_email VARCHAR(150);
+
+ALTER TABLE IF EXISTS public.chat_messages
+    ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}'::jsonb;
 
 DO $$
 DECLARE
