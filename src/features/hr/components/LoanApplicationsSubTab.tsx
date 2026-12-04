@@ -225,9 +225,9 @@ export const LoanApplicationModal: React.FC<{
                 </NativeSelect.Root>
               </Box>
             ) : (
-              <Flex justify="space-between" align="center" p={3} bg="#f0f9ff" border="1px solid #bae6fd" borderRadius="10px">
+              <Flex justify="space-between" align="center" p={3} bg="#eff6ff" border="1px solid #bfdbfe" borderRadius="10px">
                 <Box>
-                  <Text fontSize="xs" color="#0369a1" fontWeight="bold">Applicant Account</Text>
+                  <Text fontSize="xs" color="#1d4ed8" fontWeight="bold">Applicant Account</Text>
                   <Text fontSize="sm" fontWeight="bold" color="#0f172a">
                     {myEmployee?.name || currentUserName} {myEmployee?.code ? `(${myEmployee.code})` : ''}
                   </Text>
@@ -285,14 +285,14 @@ export const LoanApplicationModal: React.FC<{
             </SimpleGrid>
 
             {amountNum > 0 && (
-              <Flex justify="space-between" align="center" p={3} bg="#ecfdf5" border="1px solid #a7f3d0" borderRadius="10px">
+              <Flex justify="space-between" align="center" p={3} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="10px">
                 <Box>
-                  <Text fontSize="xs" color="#065f46" fontWeight="bold">Estimated Monthly Payroll Deduction</Text>
-                  <Text fontSize="11px" color="#047857">
+                  <Text fontSize="xs" color="#0f172a" fontWeight="bold">Estimated Monthly Payroll Deduction</Text>
+                  <Text fontSize="11px" color="#15803d">
                     Automatically synced to HR Staff Loans &amp; Payroll once all approval stages are completed.
                   </Text>
                 </Box>
-                <Text fontSize="md" fontWeight="black" color="#047857" fontFamily="mono">
+                <Text fontSize="md" fontWeight="black" color="#15803d" fontFamily="mono">
                   {currency}{monthlyEst.toLocaleString()} / mo
                 </Text>
               </Flex>
@@ -316,7 +316,7 @@ export const LoanApplicationModal: React.FC<{
                 <Text fontSize="xs" fontWeight="bold" color="#334155">Supporting Documents (Optional)</Text>
                 <Text fontSize="10px" color="#64748b">PDF, JPG, PNG, DOC/XLS (max 8 MB each)</Text>
               </Flex>
-              <Box p={3} border="1px dashed #cbd5e1" borderRadius="10px" bg="#f8fafc">
+              <Box p={3} border="1px dashed #cbd5e1" borderRadius="10px" bg="#f1f5f9">
                 <Flex align="center" justify="space-between" wrap="wrap" gap={2}>
                   <Flex align="center" gap={2} color="#475569" fontSize="xs">
                     <Upload size={15} />
@@ -365,7 +365,7 @@ export const LoanApplicationModal: React.FC<{
             </Box>
 
             {/* Approval Chain Preview */}
-            <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+            <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
               <Text fontSize="11px" fontWeight="bold" color="#475569" mb={2}>
                 ROUTING APPROVAL CHAIN ({activeStagesPreview.length} STAGE{activeStagesPreview.length !== 1 ? 'S' : ''})
               </Text>
@@ -531,7 +531,7 @@ export const LoanApplicationDetailModal: React.FC<{
                 {application.status}
               </Badge>
               {application.linkedLoanId && (
-                <Badge colorPalette="teal" variant="subtle" size="sm">
+                <Badge colorPalette="blue" variant="subtle" size="sm">
                   Linked Active Loan #{application.linkedLoanId}
                 </Badge>
               )}
@@ -563,25 +563,25 @@ export const LoanApplicationDetailModal: React.FC<{
 
           {/* Key Financial Terms */}
           <SimpleGrid columns={{ base: 2, md: 4 }} gap={3}>
-            <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+            <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
               <Text fontSize="10px" color="#64748b" fontWeight="bold">REQUESTED AMOUNT</Text>
               <Text fontSize="md" fontWeight="black" color="#0f172a" fontFamily="mono">
                 {currency}{application.requestedAmount.toLocaleString()}
               </Text>
             </Box>
-            <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+            <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
               <Text fontSize="10px" color="#64748b" fontWeight="bold">REPAYMENT TENOR</Text>
               <Text fontSize="md" fontWeight="black" color="#0f172a">
                 {application.repaymentMonths} Months
               </Text>
             </Box>
-            <Box p={3} bg="#f0fdf4" borderRadius="10px" border="1px solid #bbf7d0">
-              <Text fontSize="10px" color="#166534" fontWeight="bold">MONTHLY DEDUCTION</Text>
-              <Text fontSize="md" fontWeight="black" color="#15803d" fontFamily="mono">
+            <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
+              <Text fontSize="10px" color="#0f172a" fontWeight="bold">MONTHLY DEDUCTION</Text>
+              <Text fontSize="md" fontWeight="black" color="#0f172a" fontFamily="mono">
                 {currency}{application.monthlyInstallment.toLocaleString()}
               </Text>
             </Box>
-            <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+            <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
               <Text fontSize="10px" color="#64748b" fontWeight="bold">START DATE</Text>
               <Text fontSize="sm" fontWeight="bold" color="#0f172a" mt={0.5}>
                 {application.proposedStartDate}
@@ -612,7 +612,7 @@ export const LoanApplicationDetailModal: React.FC<{
                     borderRadius="10px"
                     border="1px solid"
                     borderColor={isDone ? '#86efac' : isCurrent ? '#93c5fd' : '#e2e8f0'}
-                    bg={isDone ? '#f0fdf4' : isCurrent ? '#eff6ff' : '#ffffff'}
+                    bg={isDone ? '#f8fafc' : isCurrent ? '#eff6ff' : '#ffffff'}
                   >
                     <Flex justify="space-between" align="center" mb={1}>
                       <Text fontSize="10px" fontWeight="bold" color="#64748b">STAGE {stage.stageOrder}</Text>
@@ -640,7 +640,7 @@ export const LoanApplicationDetailModal: React.FC<{
             ) : (
               <Stack gap={2}>
                 {application.attachments.map(doc => (
-                  <Flex key={doc.id} justify="space-between" align="center" p={2.5} bg="#f8fafc" border="1px solid #e2e8f0" borderRadius="8px">
+                  <Flex key={doc.id} justify="space-between" align="center" p={2.5} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="8px">
                     <HStack gap={2}>
                       <FileText size={15} color="#2563eb" />
                       <Box>
@@ -665,12 +665,12 @@ export const LoanApplicationDetailModal: React.FC<{
 
           {/* Info Request Clarification Box (Applicant Action) */}
           {canRespondToInfo && (
-            <Box p={4} bg="#faf5ff" border="1px solid #d8b4fe" borderRadius="12px">
-              <Flex align="center" gap={2} mb={2} color="#6b21a8">
+            <Box p={4} bg="#f8fafc" border="1px solid #bfdbfe" borderRadius="12px">
+              <Flex align="center" gap={2} mb={2} color="#1d4ed8">
                 <HelpCircle size={16} />
                 <Text fontSize="xs" fontWeight="bold">ADDITIONAL INFORMATION REQUESTED BY APPROVER</Text>
               </Flex>
-              <Text fontSize="xs" color="#581c87" bg="white" p={2.5} borderRadius="8px" border="1px solid #e9d5ff" mb={3}>
+              <Text fontSize="xs" color="#1e3a8a" bg="white" p={2.5} borderRadius="8px" border="1px solid #e2e8f0" mb={3}>
                 "{application.infoRequestNote}"
               </Text>
               <Textarea
@@ -695,7 +695,7 @@ export const LoanApplicationDetailModal: React.FC<{
                     <Upload size={13} /> Attach Additional Docs ({responseDocs.length})
                   </Flex>
                 </label>
-                <Button size="sm" bg="#7c3aed" color="white" _hover={{ bg: '#6d28d9' }} onClick={handleSubmitInfoResponse}>
+                <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={handleSubmitInfoResponse}>
                   <Send size={14} /> Submit Response &amp; Resume Review
                 </Button>
               </Flex>
@@ -721,13 +721,13 @@ export const LoanApplicationDetailModal: React.FC<{
                 mb={3}
               />
               <Flex gap={2} wrap="wrap">
-                <Button size="sm" bg="#10b981" color="white" _hover={{ bg: '#059669' }} onClick={() => handleAction('approve')}>
+                <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => handleAction('approve')}>
                   <CheckCircle2 size={14} />
                   {application.currentStageOrder === applicableStages[applicableStages.length - 1]?.stageOrder
                     ? 'Final Approve & Activate Loan'
                     : 'Approve & Forward Stage'}
                 </Button>
-                <Button size="sm" bg="#7c3aed" color="white" _hover={{ bg: '#6d28d9' }} onClick={() => handleAction('info')}>
+                <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => handleAction('info')}>
                   <HelpCircle size={14} /> Request Additional Info
                 </Button>
                 <Button size="sm" variant="outline" borderColor="#ef4444" color="#dc2626" _hover={{ bg: '#fef2f2' }} onClick={() => handleAction('reject')}>
@@ -742,7 +742,7 @@ export const LoanApplicationDetailModal: React.FC<{
             <Text fontSize="xs" fontWeight="bold" color="#334155" mb={2}>APPROVAL HISTORY &amp; AUDIT TRAIL</Text>
             <Stack gap={2}>
               {(application.approvalHistory || []).map(entry => (
-                <Box key={entry.id} p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                <Box key={entry.id} p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                   <Flex justify="space-between" align="center" wrap="wrap" gap={1}>
                     <HStack gap={2}>
                       <Badge
@@ -892,7 +892,7 @@ export const LoanApprovalStagesConfigPanel: React.FC = () => {
       </Flex>
 
       {!canConfigure && (
-        <Box p={3} mb={4} bg="#fffbeb" border="1px solid #fde68a" borderRadius="10px" fontSize="xs" color="#92400e">
+        <Box p={3} mb={4} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="10px" fontSize="xs" color="#0f172a">
           View-only mode: Only authorized administrators (Super Admin, Managing Director, HR Manager, or Settings Managers) can modify loan approval stages.
         </Box>
       )}
@@ -1116,14 +1116,14 @@ export const LoanApplicationsSubTab: React.FC = () => {
           <Text fontSize="xl" fontWeight="black" color="#1d4ed8">{myQueueCount}</Text>
         </Card.Root>
         <Card.Root p={3.5} bg="white" border="1px solid #e2e8f0" borderRadius="12px">
-          <Text fontSize="11px" color="#d97706" fontWeight="bold">PENDING LOAN VALUE</Text>
+          <Text fontSize="11px" color="#b45309" fontWeight="bold">PENDING LOAN VALUE</Text>
           <Text fontSize="lg" fontWeight="black" color="#b45309" fontFamily="mono">
             {currency}{totalPendingAmt.toLocaleString()}
           </Text>
         </Card.Root>
         <Card.Root p={3.5} bg="white" border="1px solid #e2e8f0" borderRadius="12px">
-          <Text fontSize="11px" color="#059669" fontWeight="bold">APPROVED &amp; SYNCED</Text>
-          <Text fontSize="xl" fontWeight="black" color="#059669">
+          <Text fontSize="11px" color="#15803d" fontWeight="bold">APPROVED &amp; SYNCED</Text>
+          <Text fontSize="xl" fontWeight="black" color="#15803d">
             {staffLoanApplications.filter(a => a.status === 'Approved').length}
           </Text>
         </Card.Root>
@@ -1215,13 +1215,13 @@ export const LoanApplicationsSubTab: React.FC = () => {
                       <Text fontWeight="bold" fontSize="xs" fontFamily="mono" color="#0f172a">
                         {currency}{app.requestedAmount.toLocaleString()}
                       </Text>
-                      <Text fontSize="10px" color="#059669" fontFamily="mono">
+                      <Text fontSize="10px" color="#0f172a" fontFamily="mono">
                         {currency}{app.monthlyInstallment.toLocaleString()}/mo × {app.repaymentMonths}m
                       </Text>
                     </Table.Cell>
                     <Table.Cell>
                       {app.status === 'Approved' ? (
-                        <Text fontSize="xs" color="#059669" fontWeight="semibold">
+                        <Text fontSize="xs" color="#15803d" fontWeight="semibold">
                           Completed • Loan #{app.linkedLoanId}
                         </Text>
                       ) : app.status === 'Rejected' || app.status === 'Cancelled' ? (

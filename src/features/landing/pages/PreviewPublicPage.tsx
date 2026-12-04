@@ -195,7 +195,7 @@ export const PreviewPublicPage: React.FC = () => {
                 <Box p={4} borderRadius="12px" bg="#f8fafc" border="1px solid #e2e8f0">
                   <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase">Active Civil Sites</Text>
                   <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>4 Active Sites</Text>
-                  <Text fontSize="11px" color="#16a34a" mt={1}>100% on schedule</Text>
+                  <Text fontSize="11px" color="#15803d" mt={1}>100% on schedule</Text>
                 </Box>
                 <Box p={4} borderRadius="12px" bg="#f8fafc" border="1px solid #e2e8f0">
                   <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase">Contract Book Value</Text>
@@ -205,12 +205,12 @@ export const PreviewPublicPage: React.FC = () => {
                 <Box p={4} borderRadius="12px" bg="#f8fafc" border="1px solid #e2e8f0">
                   <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase">Total Site Workforce</Text>
                   <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>142 Personnel</Text>
-                  <Text fontSize="11px" color="#7c3aed" mt={1}>Biometric attendance 96%</Text>
+                  <Text fontSize="11px" color="#2563eb" mt={1}>Biometric attendance 96%</Text>
                 </Box>
                 <Box p={4} borderRadius="12px" bg="#f8fafc" border="1px solid #e2e8f0">
                   <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase">Stores & Inventory SKUs</Text>
                   <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>{inventory.length} Verified SKUs</Text>
-                  <Text fontSize="11px" color="#16a34a" mt={1}>Optimal re-order status</Text>
+                  <Text fontSize="11px" color="#15803d" mt={1}>Optimal re-order status</Text>
                 </Box>
               </SimpleGrid>
             </Box>
@@ -244,7 +244,7 @@ export const PreviewPublicPage: React.FC = () => {
                       </Box>
                       <Box textAlign="right">
                         <Text fontWeight="black" fontSize="sm" color="#0f172a">{p.progressPercent}% Target</Text>
-                        <Text fontSize="xs" color="#059669">{currency} {(p.spent / 1000).toFixed(0)}k Spent</Text>
+                        <Text fontSize="xs" color="#0f172a">{currency} {(p.spent / 1000).toFixed(0)}k Spent</Text>
                       </Box>
                     </Flex>
                     <Box w="100%" h="6px" bg="#e2e8f0" borderRadius="full" overflow="hidden" mt={2}>
@@ -344,7 +344,7 @@ export const PreviewPublicPage: React.FC = () => {
                   <Text fontSize="11px" color="#64748b" mt={0.5}>Certified by Resident Engineer • Valuation ₦4,850,000</Text>
                   <Flex justify="space-between" fontSize="xs" mt={3} pt={2} borderTop="1px solid #e2e8f0">
                     <Text color="#64748b">Retention (5%): ₦242,500</Text>
-                    <Text fontWeight="bold" color="#16a34a">Approved for Payout</Text>
+                    <Text fontWeight="bold" color="#15803d">Approved for Payout</Text>
                   </Flex>
                 </Box>
                 <Box p={4} bg="#f8fafc" borderRadius="12px" border="1px solid #e2e8f0">

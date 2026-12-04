@@ -128,15 +128,15 @@ export const QualityAssuranceTab: React.FC<QualityAssuranceTabProps> = ({ projec
               <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                 Inspections Passed
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {passedCount} Passed
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <CheckCircle2 size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={2}>
             Full quality standard conformity
           </Text>
         </Card.Root>
@@ -147,11 +147,11 @@ export const QualityAssuranceTab: React.FC<QualityAssuranceTabProps> = ({ projec
               <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                 Conditional Pass
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#d97706" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {conditionalCount} Conditional
               </Text>
             </Box>
-            <Box p={2.5} bg="#fffbeb" color="#d97706" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <AlertTriangle size={20} />
             </Box>
           </Flex>
@@ -239,11 +239,11 @@ export const QualityAssuranceTab: React.FC<QualityAssuranceTabProps> = ({ projec
                         <Box>
                           <Text color="#dc2626" fontSize="11px">Findings: {item.defectsFound}</Text>
                           {item.correctiveAction && (
-                            <Text color="#16a34a" fontSize="11px">Action: {item.correctiveAction}</Text>
+                            <Text color="#0f172a" fontSize="11px">Action: {item.correctiveAction}</Text>
                           )}
                         </Box>
                       ) : (
-                        <Text color="#16a34a">{item.remarks || 'Standard pass certificate signed.'}</Text>
+                        <Text color="#0f172a">{item.remarks || 'Standard pass certificate signed.'}</Text>
                       )}
                     </Table.Cell>
                     <Table.Cell textAlign="right">

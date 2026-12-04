@@ -70,8 +70,8 @@ export const ModulesPage: React.FC = () => {
       category: 'supply',
       name: 'Stores & Central Warehouses',
       icon: Boxes,
-      color: '#059669',
-      bgLight: '#ecfdf5',
+      color: '#2563eb',
+      bgLight: '#eff6ff',
       badge: 'Real-time Stock Ledger',
       summary: 'Multi-warehouse stock holding with automated re-order points, bin cards, and batch tracking.',
       details: [
@@ -87,8 +87,8 @@ export const ModulesPage: React.FC = () => {
       category: 'supply',
       name: 'Procurement & Purchase Orders',
       icon: ShoppingCart,
-      color: '#0284c7',
-      bgLight: '#f0f9ff',
+      color: '#2563eb',
+      bgLight: '#eff6ff',
       badge: 'Commercial Governance',
       summary: 'Automate RFQ vendor bidding, Purchase Order issuance, delivery tracking, and 3-way invoice matching.',
       details: [
@@ -104,8 +104,8 @@ export const ModulesPage: React.FC = () => {
       category: 'engineering',
       name: 'Ready-Mix Concrete (RMC)',
       icon: Truck,
-      color: '#d97706',
-      bgLight: '#fffbeb',
+      color: '#2563eb',
+      bgLight: '#eff6ff',
       badge: 'Batch Plant Telematics',
       summary: 'Comprehensive concrete production management from recipe mix design to transit mixer site dispatch.',
       details: [
@@ -121,8 +121,8 @@ export const ModulesPage: React.FC = () => {
       category: 'engineering',
       name: 'Plant, Machinery & Fleet',
       icon: Building2,
-      color: '#7c3aed',
-      bgLight: '#f5f3ff',
+      color: '#2563eb',
+      bgLight: '#f8fafc',
       badge: 'Asset Readiness',
       summary: 'Heavy equipment fleet monitoring, fuel dispenser telematics, runtime hour meters, and maintenance job cards.',
       details: [
@@ -138,8 +138,8 @@ export const ModulesPage: React.FC = () => {
       category: 'personnel',
       name: 'HR & Biometric Attendance',
       icon: Users,
-      color: '#9333ea',
-      bgLight: '#faf5ff',
+      color: '#2563eb',
+      bgLight: '#f8fafc',
       badge: 'Labor Governance',
       summary: 'Ruggedized site turnstiles, trade skill certifications, safety inductions, and daily muster rolls.',
       details: [
@@ -155,8 +155,8 @@ export const ModulesPage: React.FC = () => {
       category: 'personnel',
       name: 'Computerized Construction Payroll',
       icon: Wallet,
-      color: '#16a34a',
-      bgLight: '#f0fdf4',
+      color: '#2563eb',
+      bgLight: '#eff6ff',
       badge: 'Wage Automation',
       summary: 'Automated payroll generation calculating regular hours, site overtime multipliers, and statutory deductions.',
       details: [
@@ -189,8 +189,8 @@ export const ModulesPage: React.FC = () => {
       category: 'finance',
       name: 'General Accounting & Project Ledgers',
       icon: Scale,
-      color: '#0891b2',
-      bgLight: '#ecfeff',
+      color: '#2563eb',
+      bgLight: '#eff6ff',
       badge: 'Cost Center Ledger',
       summary: 'Full double-entry bookkeeping with project-specific cost codes, accounts payable, accounts receivable, and cashflow.',
       details: [
@@ -223,8 +223,8 @@ export const ModulesPage: React.FC = () => {
       category: 'finance',
       name: 'Role Portals Hub',
       icon: Compass,
-      color: '#6366f1',
-      bgLight: '#eef2ff',
+      color: '#2563eb',
+      bgLight: '#eff6ff',
       badge: 'External Stakeholders',
       summary: 'Dedicated interfaces for Subcontractors, Institutional Clients, Material Suppliers, and Site Agents.',
       details: [
@@ -385,7 +385,7 @@ export const ModulesPage: React.FC = () => {
                       <Stack gap={1.5}>
                         {m.details.map((detail, idx) => (
                           <Flex key={idx} align="start" gap={2}>
-                            <Box color="#10b981" mt={0.5} flexShrink={0}>
+                            <Box color="#0f172a" mt={0.5} flexShrink={0}>
                               <Check size={12} />
                             </Box>
                             <Text fontSize="xs" color="#475569" lineHeight="short">

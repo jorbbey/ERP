@@ -402,7 +402,7 @@ export const FloatingAIAssistant: React.FC = () => {
                     w="24px"
                     h="24px"
                     borderRadius="full"
-                    bg={msg.role === 'user' ? '#2563eb' : '#059669'}
+                    bg={msg.role === 'user' ? '#2563eb' : '#0f172a'}
                     color="white"
                     display="flex"
                     alignItems="center"

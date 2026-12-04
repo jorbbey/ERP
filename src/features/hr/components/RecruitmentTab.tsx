@@ -260,10 +260,10 @@ export const RecruitmentTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Interview Stage</Text>
-              <Heading size="xl" color="#d97706" mt={1}>{inInterviewCount}</Heading>
-              <Text fontSize="11px" color="#d97706" mt={1}>Assessment Scheduled</Text>
+              <Heading size="xl" color="#0f172a" mt={1}>{inInterviewCount}</Heading>
+              <Text fontSize="11px" color="#0f172a" mt={1}>Assessment Scheduled</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#fffbeb" color="#d97706">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <Clock size={22} />
             </Box>
           </Flex>
@@ -273,10 +273,10 @@ export const RecruitmentTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Hired & Onboarded</Text>
-              <Heading size="xl" color="#059669" mt={1}>{hiredCount}</Heading>
-              <Text fontSize="11px" color="#059669" mt={1}>Added to Staff Roster</Text>
+              <Heading size="xl" color="#0f172a" mt={1}>{hiredCount}</Heading>
+              <Text fontSize="11px" color="#0f172a" mt={1}>Added to Staff Roster</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#ecfdf5" color="#059669">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <UserPlus size={22} />
             </Box>
           </Flex>
@@ -415,8 +415,8 @@ export const RecruitmentTab: React.FC = () => {
                       <Table.Cell fontSize="xs">{app.appliedDate}</Table.Cell>
                       <Table.Cell>
                         {app.rating ? (
-                          <Flex align="center" gap={1} color="#d97706" fontSize="xs">
-                            <Award size={14} color="#d97706" />
+                          <Flex align="center" gap={1} color="#0f172a" fontSize="xs">
+                            <Award size={14} color="#0f172a" />
                             <Text fontWeight="bold">{app.rating}/5</Text>
                           </Flex>
                         ) : (
@@ -443,7 +443,7 @@ export const RecruitmentTab: React.FC = () => {
                               <Button
                                 size="xs"
                                 variant="outline"
-                                colorPalette="purple"
+                                colorPalette="blue"
                                 onClick={() => {
                                   setScheduleInterviewApp(app);
                                   setInterviewForm({
@@ -471,7 +471,7 @@ export const RecruitmentTab: React.FC = () => {
                               </Button>
                               <Button
                                 size="xs"
-                                colorPalette="green"
+                                colorPalette="blue"
                                 onClick={() => {
                                   setHireApp(app);
                                   setHireForm({
@@ -542,7 +542,7 @@ export const RecruitmentTab: React.FC = () => {
                   {vac.description}
                 </Text>
 
-                <Stack gap={1.5} fontSize="xs" p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9" mb={4}>
+                <Stack gap={1.5} fontSize="xs" p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9" mb={4}>
                   <Flex justify="space-between">
                     <Text color="#64748b">Open Positions:</Text>
                     <Text fontWeight="bold" color="#0f172a">{vac.openings} headcount</Text>
@@ -561,11 +561,11 @@ export const RecruitmentTab: React.FC = () => {
                   </Flex>
                   <Flex justify="space-between">
                     <Text color="#64748b">Target Salary:</Text>
-                    <Text fontWeight="bold" color="#059669">{vac.salaryRange}</Text>
+                    <Text fontWeight="bold" color="#0f172a">{vac.salaryRange}</Text>
                   </Flex>
                   <Flex justify="space-between" pt={1} borderTop="1px solid #e2e8f0">
                     <Text color="#64748b">Closing Date:</Text>
-                    <Text fontWeight="semibold" color="#d97706">{vac.closingDate}</Text>
+                    <Text fontWeight="semibold" color="#0f172a">{vac.closingDate}</Text>
                   </Flex>
                 </Stack>
 
@@ -889,7 +889,7 @@ export const RecruitmentTab: React.FC = () => {
                   <Button size="sm" variant="outline" onClick={() => setScheduleInterviewApp(null)}>
                     Cancel
                   </Button>
-                  <Button size="sm" colorPalette="purple" type="submit" fontWeight="bold">
+                  <Button size="sm" colorPalette="blue" type="submit" fontWeight="bold">
                     Schedule Assessment
                   </Button>
                 </Flex>
@@ -1030,7 +1030,7 @@ export const RecruitmentTab: React.FC = () => {
                   </NativeSelect.Root>
                 </Box>
 
-                <Box p={3} bg="#ecfdf5" borderRadius="8px" border="1px solid #a7f3d0" fontSize="xs" color="#065f46">
+                <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0" fontSize="xs" color="#0f172a">
                   <Text fontWeight="bold">Automatic Onboarding Action:</Text>
                   <Text mt={0.5}>
                     This will transition the applicant to "Hired" and generate an active employee profile with employee code and initial leave entitlements.
@@ -1041,7 +1041,7 @@ export const RecruitmentTab: React.FC = () => {
                   <Button size="sm" variant="outline" onClick={() => setHireApp(null)}>
                     Cancel
                   </Button>
-                  <Button size="sm" colorPalette="green" type="submit" fontWeight="bold">
+                  <Button size="sm" colorPalette="blue" type="submit" fontWeight="bold">
                     Confirm Hire & Create Employee
                   </Button>
                 </Flex>

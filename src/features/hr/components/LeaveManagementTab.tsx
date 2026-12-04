@@ -150,10 +150,10 @@ export const LeaveManagementTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Pending Applications</Text>
-              <Heading size="xl" color="#d97706" mt={1}>{pendingCount}</Heading>
-              <Text fontSize="11px" color="#d97706" mt={1}>Awaiting Line Manager</Text>
+              <Heading size="xl" color="#b45309" mt={1}>{pendingCount}</Heading>
+              <Text fontSize="11px" color="#b45309" mt={1}>Awaiting Line Manager</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#fffbeb" color="#d97706">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <Clock size={22} />
             </Box>
           </Flex>
@@ -163,10 +163,10 @@ export const LeaveManagementTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Approved Leaves</Text>
-              <Heading size="xl" color="#059669" mt={1}>{approvedCount}</Heading>
-              <Text fontSize="11px" color="#059669" mt={1}>Calendar Year 2026</Text>
+              <Heading size="xl" color="#15803d" mt={1}>{approvedCount}</Heading>
+              <Text fontSize="11px" color="#15803d" mt={1}>Calendar Year 2026</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#ecfdf5" color="#059669">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <CheckCircle2 size={22} />
             </Box>
           </Flex>
@@ -189,10 +189,10 @@ export const LeaveManagementTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Tracked Staff Quotas</Text>
-              <Heading size="xl" color="#7c3aed" mt={1}>{leaveBalances.length}</Heading>
-              <Text fontSize="11px" color="#7c3aed" mt={1}>Annual / Sick / Casual</Text>
+              <Heading size="xl" color="#2563eb" mt={1}>{leaveBalances.length}</Heading>
+              <Text fontSize="11px" color="#2563eb" mt={1}>Annual / Sick / Casual</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#f5f3ff" color="#7c3aed">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#2563eb">
               <UserCheck size={22} />
             </Box>
           </Flex>
@@ -345,7 +345,7 @@ export const LeaveManagementTab: React.FC = () => {
                         {l.department}
                       </Table.Cell>
                       <Table.Cell>
-                        <Badge size="xs" colorPalette="purple" variant="subtle">
+                        <Badge size="xs" colorPalette="blue" variant="subtle">
                           {l.leaveType}
                         </Badge>
                       </Table.Cell>
@@ -368,7 +368,7 @@ export const LeaveManagementTab: React.FC = () => {
                               <>
                                 <Button
                                   size="xs"
-                                  colorPalette="green"
+                                  colorPalette="blue"
                                   onClick={() => {
                                     setDecisionRequest(l);
                                     setDecisionType('Approved');

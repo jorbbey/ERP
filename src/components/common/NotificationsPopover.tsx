@@ -100,7 +100,7 @@ export const NotificationsPopover: React.FC<Props> = ({ isOpen, onClose }) => {
         <Box maxH="380px" overflowY="auto" p={2.5}>
           {totalCount === 0 ? (
             <Box py={8} textAlign="center">
-              <CheckCircle2 size={28} color="#10b981" style={{ margin: '0 auto 8px' }} />
+              <CheckCircle2 size={28} color="#0f172a" style={{ margin: '0 auto 8px' }} />
               <Text fontSize="sm" fontWeight="medium" color="#0f172a">All Workflows Cleared</Text>
               <Text fontSize="xs" color="#64748b" mt={0.5}>No pending requisitions or low inventory warnings.</Text>
             </Box>
@@ -115,19 +115,19 @@ export const NotificationsPopover: React.FC<Props> = ({ isOpen, onClose }) => {
                   textAlign="left"
                   p={2.5}
                   borderRadius="8px"
-                  bg="#fffbeb"
-                  border="1px solid #fef3c7"
-                  _hover={{ bg: '#fef3c7' }}
+                  bg="#f8fafc"
+                  border="1px solid #e2e8f0"
+                  _hover={{ bg: '#f1f5f9' }}
                   onClick={() => handleNavigate('/requisitions')}
                 >
                   <Flex justify="space-between" align="start">
                     <Flex gap={2} align="start">
-                      <ClipboardList size={15} color="#d97706" style={{ marginTop: '2px', flexShrink: 0 }} />
+                      <ClipboardList size={15} color="#0f172a" style={{ marginTop: '2px', flexShrink: 0 }} />
                       <Box>
-                        <Text fontSize="xs" fontWeight="bold" color="#92400e">
+                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                           Requisition {r.requisitionNo}
                         </Text>
-                        <Text fontSize="11px" color="#b45309">
+                        <Text fontSize="11px" color="#0f172a">
                           Awaiting review from {r.requestedBy} ({(r.items || []).length} items)
                         </Text>
                       </Box>
@@ -177,24 +177,24 @@ export const NotificationsPopover: React.FC<Props> = ({ isOpen, onClose }) => {
                   textAlign="left"
                   p={2.5}
                   borderRadius="8px"
-                  bg="#fdf4ff"
-                  border="1px solid #fae8ff"
-                  _hover={{ bg: '#fae8ff' }}
+                  bg="#f8fafc"
+                  border="1px solid #eff6ff"
+                  _hover={{ bg: '#eff6ff' }}
                   onClick={() => handleNavigate('/hr')}
                 >
                   <Flex justify="space-between" align="start">
                     <Flex gap={2} align="start">
-                      <Calendar size={15} color="#9333ea" style={{ marginTop: '2px', flexShrink: 0 }} />
+                      <Calendar size={15} color="#2563eb" style={{ marginTop: '2px', flexShrink: 0 }} />
                       <Box>
-                        <Text fontSize="xs" fontWeight="bold" color="#86198f">
+                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                           Leave Request: {l.employeeName}
                         </Text>
-                        <Text fontSize="11px" color="#a21caf">
+                        <Text fontSize="11px" color="#475569">
                           {l.leaveType} ({l.daysCount} days) • {l.startDate}
                         </Text>
                       </Box>
                     </Flex>
-                    <Badge size="xs" colorPalette="purple">Approval</Badge>
+                    <Badge size="xs" colorPalette="blue">Approval</Badge>
                   </Flex>
                 </Box>
               ))}

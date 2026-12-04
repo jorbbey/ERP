@@ -284,7 +284,7 @@ export const DocumentsPage: React.FC = () => {
       {/* Top Banner */}
       <Flex justify="space-between" align={{ base: 'flex-start', md: 'center' }} direction={{ base: 'column', md: 'row' }} gap={4} mb={6}>
         <Flex align="center" gap={3}>
-          <Box p={3} bg="#0284c7" color="white" borderRadius="14px" boxShadow="sm">
+          <Box p={3} bg="#2563eb" color="white" borderRadius="14px" boxShadow="sm">
             <FolderKanban size={26} />
           </Box>
           <Box>
@@ -316,7 +316,7 @@ export const DocumentsPage: React.FC = () => {
           <Flex align="center" gap={0.5}>
             <Button
               size="sm"
-              bg="#0284c7"
+              bg="#2563eb"
               color="white"
               onClick={() => setShowUploadModal(true)}
             >
@@ -335,7 +335,7 @@ export const DocumentsPage: React.FC = () => {
               Total Documents
               <HelpTip text="Total controlled files archived across projects, legal contracts, and HR folders." size={11} />
             </Text>
-            <FileText size={18} color="#0284c7" />
+            <FileText size={18} color="#2563eb" />
           </Flex>
           <Text fontSize="2xl" fontWeight="black" color="#0f172a">{totalCount}</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>Controlled records cataloged</Text>
@@ -359,9 +359,9 @@ export const DocumentsPage: React.FC = () => {
               Contract Admin
               <HelpTip text="Signed client agreements, performance bonds, variation orders, and Interim Payment Certificates." size={11} />
             </Text>
-            <Building2 size={18} color="#7c3aed" />
+            <Building2 size={18} color="#2563eb" />
           </Flex>
-          <Text fontSize="2xl" fontWeight="black" color="#7c3aed">{contractDocsCount}</Text>
+          <Text fontSize="2xl" fontWeight="black" color="#2563eb">{contractDocsCount}</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>Agreements, variations & IPCs</Text>
         </Card.Root>
 
@@ -371,9 +371,9 @@ export const DocumentsPage: React.FC = () => {
               HR & Personnel
               <HelpTip text="Employee employment letters, ID scans, trade certifications, and medical clearances." size={11} />
             </Text>
-            <Users size={18} color="#059669" />
+            <Users size={18} color="#0f172a" />
           </Flex>
-          <Text fontSize="2xl" fontWeight="black" color="#059669">{employeeDocsCount}</Text>
+          <Text fontSize="2xl" fontWeight="black" color="#0f172a">{employeeDocsCount}</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>Identity, CVs & contracts</Text>
         </Card.Root>
 
@@ -383,9 +383,9 @@ export const DocumentsPage: React.FC = () => {
               Under Review
               <HelpTip text="Revised drawing or contract versions awaiting technical or management sign-off before issue." size={11} />
             </Text>
-            <Clock size={18} color="#d97706" />
+            <Clock size={18} color="#0f172a" />
           </Flex>
-          <Text fontSize="2xl" fontWeight="black" color="#d97706">{underReviewCount}</Text>
+          <Text fontSize="2xl" fontWeight="black" color="#b45309">{underReviewCount}</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>Pending QA/Admin check</Text>
         </Card.Root>
       </SimpleGrid>
@@ -394,7 +394,7 @@ export const DocumentsPage: React.FC = () => {
       <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs" mb={6}>
         <Flex direction={{ base: 'column', md: 'row' }} gap={3} align={{ base: 'stretch', md: 'center' }} justify="space-between">
           <Box flex="1" maxW={{ md: '350px' }}>
-            <Flex align="center" gap={2} bg="#f8fafc" px={3} py={1.5} borderRadius="10px" border="1px solid #e2e8f0">
+            <Flex align="center" gap={2} bg="#f1f5f9" px={3} py={1.5} borderRadius="10px" border="1px solid #e2e8f0">
               <Search size={16} color="#94a3b8" />
               <Input
                 variant="subtle"
@@ -499,8 +499,8 @@ export const DocumentsPage: React.FC = () => {
                             w="36px"
                             h="36px"
                             borderRadius="8px"
-                            bg="#e0f2fe"
-                            color="#0284c7"
+                            bg="#dbeafe"
+                            color="#2563eb"
                             display="flex"
                             alignItems="center"
                             justifyContent="center"
@@ -538,7 +538,7 @@ export const DocumentsPage: React.FC = () => {
 
                       <Table.Cell>
                         <Box>
-                          <Badge size="xs" colorPalette="purple" variant="outline" mb={0.5}>
+                          <Badge size="xs" colorPalette="blue" variant="outline" mb={0.5}>
                             {doc.relatedType || (doc.projectId ? 'Project' : 'General')}
                           </Badge>
                           <Text fontSize="11px" color="#334155" fontWeight="medium">
@@ -548,7 +548,7 @@ export const DocumentsPage: React.FC = () => {
                       </Table.Cell>
 
                       <Table.Cell>
-                        <Badge size="xs" colorPalette="cyan">
+                        <Badge size="xs" colorPalette="blue">
                           {doc.version || 'v1.0'}
                         </Badge>
                       </Table.Cell>
@@ -590,7 +590,7 @@ export const DocumentsPage: React.FC = () => {
                           <Button
                             size="xs"
                             variant="outline"
-                            colorPalette="teal"
+                            colorPalette="blue"
                             onClick={() => handleDownload(doc)}
                             title="Download File to Computer"
                           >
@@ -599,7 +599,7 @@ export const DocumentsPage: React.FC = () => {
                           <Button
                             size="xs"
                             variant="ghost"
-                            colorPalette="purple"
+                            colorPalette="blue"
                             onClick={() => setVersioningDoc(doc)}
                             title="Upload Revision / New Version"
                           >
@@ -648,10 +648,10 @@ export const DocumentsPage: React.FC = () => {
                   borderRadius="12px"
                   bg="#f8fafc"
                   textAlign="center"
-                  _hover={{ borderColor: '#0284c7' }}
+                  _hover={{ borderColor: '#2563eb' }}
                   position="relative"
                 >
-                  <Upload size={28} color="#0284c7" style={{ margin: '0 auto 6px auto' }} />
+                  <Upload size={28} color="#2563eb" style={{ margin: '0 auto 6px auto' }} />
                   <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                     {newDocForm.fileName || 'Click to select or drag and drop a file'}
                   </Text>
@@ -766,7 +766,7 @@ export const DocumentsPage: React.FC = () => {
                   <Button size="sm" variant="outline" onClick={() => setShowUploadModal(false)}>
                     Cancel
                   </Button>
-                  <Button size="sm" bg="#0284c7" color="white" type="submit">
+                  <Button size="sm" bg="#2563eb" color="white" type="submit">
                     <Upload size={14} /> Commit & Catalog Document
                   </Button>
                 </Flex>
@@ -784,7 +784,7 @@ export const DocumentsPage: React.FC = () => {
               <Box>
                 <Flex align="center" gap={2}>
                   <Badge size="xs" colorPalette="blue">{previewDoc.category}</Badge>
-                  <Badge size="xs" colorPalette="cyan">{previewDoc.version || 'v1.0'}</Badge>
+                  <Badge size="xs" colorPalette="blue">{previewDoc.version || 'v1.0'}</Badge>
                   <Badge size="xs" colorPalette={previewDoc.status === 'Approved' ? 'green' : 'orange'}>
                     {previewDoc.status || 'Approved'}
                   </Badge>
@@ -816,7 +816,7 @@ export const DocumentsPage: React.FC = () => {
               border="1px solid #1e293b"
             >
               <Box p={4} bg="rgba(255, 255, 255, 0.08)" borderRadius="full" mb={3}>
-                <FileCheck size={36} color="#38bdf8" />
+                <FileCheck size={36} color="#3b82f6" />
               </Box>
               <Text fontSize="sm" fontWeight="bold" color="white" textAlign="center">
                 {previewDoc.title}
@@ -824,7 +824,7 @@ export const DocumentsPage: React.FC = () => {
               <Text fontSize="xs" color="#94a3b8" mt={1} textAlign="center">
                 Certified Enterprise Document Record • Hash: SHA-256 (Verified)
               </Text>
-              <Text fontSize="11px" color="#38bdf8" mt={2} fontFamily="mono">
+              <Text fontSize="11px" color="#3b82f6" mt={2} fontFamily="mono">
                 {previewDoc.relatedType || 'Project'}: {previewDoc.relatedName || previewDoc.projectName || 'Central Archive'}
               </Text>
               {previewDoc.description && (
@@ -837,7 +837,7 @@ export const DocumentsPage: React.FC = () => {
             </Box>
 
             {/* Metadata Dossier */}
-            <SimpleGrid columns={2} gap={3} p={3.5} bg="#f8fafc" borderRadius="12px" border="1px solid #e2e8f0" mb={4}>
+            <SimpleGrid columns={2} gap={3} p={3.5} bg="#f1f5f9" borderRadius="12px" border="1px solid #e2e8f0" mb={4}>
               <Box>
                 <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#94a3b8">Catalog Date</Text>
                 <Text fontSize="xs" fontWeight="bold" color="#0f172a">{previewDoc.uploadDate}</Text>
@@ -855,7 +855,7 @@ export const DocumentsPage: React.FC = () => {
                 <Flex align="center" gap={1.5} mt={0.5}>
                   <Button
                     size="xs"
-                    colorPalette="green"
+                    colorPalette="blue"
                     variant={previewDoc.status === 'Approved' ? 'solid' : 'outline'}
                     onClick={() => handleStatusChange(previewDoc.id, 'Approved')}
                   >
@@ -863,7 +863,7 @@ export const DocumentsPage: React.FC = () => {
                   </Button>
                   <Button
                     size="xs"
-                    colorPalette="orange"
+                    colorPalette="blue"
                     variant={previewDoc.status === 'Under Review' ? 'solid' : 'outline'}
                     onClick={() => handleStatusChange(previewDoc.id, 'Under Review')}
                   >
@@ -886,7 +886,7 @@ export const DocumentsPage: React.FC = () => {
               <Button size="sm" variant="outline" onClick={() => setPreviewDoc(null)}>
                 Close Preview
               </Button>
-              <Button size="sm" bg="#0284c7" color="white" onClick={() => handleDownload(previewDoc)}>
+              <Button size="sm" bg="#2563eb" color="white" onClick={() => handleDownload(previewDoc)}>
                 <Download size={14} /> Download File ({previewDoc.size})
               </Button>
             </Flex>
@@ -918,7 +918,7 @@ export const DocumentsPage: React.FC = () => {
                   textAlign="center"
                   position="relative"
                 >
-                  <RefreshCw size={24} color="#7c3aed" style={{ margin: '0 auto 6px auto' }} />
+                  <RefreshCw size={24} color="#2563eb" style={{ margin: '0 auto 6px auto' }} />
                   <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                     {versionForm.fileName || 'Select revised file version'}
                   </Text>
@@ -950,7 +950,7 @@ export const DocumentsPage: React.FC = () => {
                   <Button size="sm" variant="outline" onClick={() => setVersioningDoc(null)}>
                     Cancel
                   </Button>
-                  <Button size="sm" bg="#7c3aed" color="white" type="submit">
+                  <Button size="sm" bg="#2563eb" color="white" type="submit">
                     Publish New Revision
                   </Button>
                 </Flex>
@@ -974,7 +974,7 @@ export const DocumentsPage: React.FC = () => {
               </Box>
             </Flex>
 
-            <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" mb={4}>
+            <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" mb={4}>
               <Text fontSize="xs" fontWeight="bold" color="#0f172a">{deleteConfirmDoc.title}</Text>
               <Text fontSize="11px" fontFamily="mono" color="#64748b">{deleteConfirmDoc.fileName} • {deleteConfirmDoc.size}</Text>
             </Box>

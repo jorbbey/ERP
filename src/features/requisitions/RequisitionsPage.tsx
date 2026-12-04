@@ -94,9 +94,9 @@ export const RequisitionsPage: React.FC = () => {
       case 'Pending Review':
         return <Badge size="xs" colorPalette="orange">PENDING REVIEW</Badge>;
       case 'Dispatched':
-        return <Badge size="xs" colorPalette="purple">DISPATCHED</Badge>;
+        return <Badge size="xs" colorPalette="blue">DISPATCHED</Badge>;
       case 'Delivered':
-        return <Badge size="xs" colorPalette="teal">DELIVERED AT SITE</Badge>;
+        return <Badge size="xs" colorPalette="blue">DELIVERED AT SITE</Badge>;
       case 'Rejected':
         return <Badge size="xs" colorPalette="red">REJECTED</Badge>;
       case 'Cancelled':
@@ -175,7 +175,7 @@ export const RequisitionsPage: React.FC = () => {
           <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
             {activeCompany.currency} {totalRequisitionValue.toLocaleString()}
           </Text>
-          <Text fontSize="11px" color="#16a34a" mt={0.5}>{requisitions.length} total site submissions</Text>
+          <Text fontSize="11px" color="#0f172a" mt={0.5}>{requisitions.length} total site submissions</Text>
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
@@ -184,8 +184,8 @@ export const RequisitionsPage: React.FC = () => {
             <HelpTip label="Requests pending verification or executive sign-off by mandatory office approvers." />
           </Flex>
           <Flex align="center" gap={1.5} mt={1}>
-            <Clock size={20} color="#d97706" />
-            <Text fontSize="xl" fontWeight="black" color="#d97706">{pendingCount} Pending</Text>
+            <Clock size={20} color="#b45309" />
+            <Text fontSize="xl" fontWeight="black" color="#b45309">{pendingCount} Pending</Text>
           </Flex>
           <Text fontSize="11px" color="#94a3b8" mt={0.5}>Executive authorization required</Text>
         </Card.Root>
@@ -196,8 +196,8 @@ export const RequisitionsPage: React.FC = () => {
             <HelpTip label="Approved requests ready to reserve stock in Warehouse & Stock or convert into Purchase Orders." />
           </Flex>
           <Flex align="center" gap={1.5} mt={1}>
-            <CheckCircle2 size={20} color="#16a34a" />
-            <Text fontSize="xl" fontWeight="black" color="#16a34a">{approvedCount} Approved</Text>
+            <CheckCircle2 size={20} color="#15803d" />
+            <Text fontSize="xl" fontWeight="black" color="#15803d">{approvedCount} Approved</Text>
           </Flex>
           <Text fontSize="11px" color="#94a3b8" mt={0.5}>Queued in warehouse stores</Text>
         </Card.Root>
@@ -357,7 +357,7 @@ export const RequisitionsPage: React.FC = () => {
                             );
                           })()}
                         </Table.Cell>
-                        <Table.Cell fontSize="xs" fontWeight="bold" color={req.totalEstimatedAmount ? '#16a34a' : '#64748b'}>
+                        <Table.Cell fontSize="xs" fontWeight="bold" color={req.totalEstimatedAmount ? '#0f172a' : '#64748b'}>
                           {req.totalEstimatedAmount !== undefined && req.totalEstimatedAmount !== null
                             ? `${activeCompany.currency} ${req.totalEstimatedAmount.toLocaleString()}`
                             : <Badge size="xs" colorPalette="gray" variant="subtle">Unpriced</Badge>}
@@ -366,7 +366,7 @@ export const RequisitionsPage: React.FC = () => {
                           {getStatusBadge(req.status)}
                           {req.purchaseOrderNo && (
                             <Box mt={1}>
-                              <Badge size="xs" colorPalette="purple" variant="subtle">
+                              <Badge size="xs" colorPalette="blue" variant="subtle">
                                 PO: {req.purchaseOrderNo}
                               </Badge>
                             </Box>

@@ -130,10 +130,10 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ project }) => {
           <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
             Total Invoiced / Billed
           </Text>
-          <Text fontSize="xl" fontWeight="black" color="#7c3aed" mt={1}>
+          <Text fontSize="xl" fontWeight="black" color="#2563eb" mt={1}>
             {currency} {(totalBilled ?? 0).toLocaleString()}
           </Text>
-          <Text fontSize="11px" color="#7c3aed" fontWeight="medium" mt={1}>
+          <Text fontSize="11px" color="#2563eb" fontWeight="medium" mt={1}>
             {billingCoveragePercent}% of Contract Billed
           </Text>
         </Card.Root>
@@ -142,10 +142,10 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ project }) => {
           <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
             Total Received / Paid
           </Text>
-          <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+          <Text fontSize="xl" fontWeight="black" color="#15803d" mt={1}>
             {currency} {(totalPaid ?? 0).toLocaleString()}
           </Text>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={1}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={1}>
             Certified client collections
           </Text>
         </Card.Root>
@@ -214,7 +214,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ project }) => {
                     <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a" textAlign="right">
                       {currency} {(Number(inv?.totalAmount) || 0).toLocaleString()}
                     </Table.Cell>
-                    <Table.Cell fontSize="xs" color="#16a34a" fontWeight="bold" textAlign="right">
+                    <Table.Cell fontSize="xs" color="#0f172a" fontWeight="bold" textAlign="right">
                       {currency} {(Number(inv?.paidAmount) || 0).toLocaleString()}
                     </Table.Cell>
                     <Table.Cell>
@@ -233,7 +233,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ project }) => {
                       {inv.status !== 'paid' && (
                         <Button
                           size="xs"
-                          colorPalette="green"
+                          colorPalette="blue"
                           variant="subtle"
                           onClick={() => handleMarkPaid(inv)}
                           title="Record full payment receipt"

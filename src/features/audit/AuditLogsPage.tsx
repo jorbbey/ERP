@@ -135,7 +135,7 @@ export const AuditLogsPage: React.FC = () => {
             <Heading size="xl" fontWeight="900" color="slate.900" letterSpacing="-0.02em">
               Audit Logs
             </Heading>
-            <Badge colorPalette="purple" variant="subtle" fontSize="xs" fontWeight="800" px={2.5} py={0.5} borderRadius="full">
+            <Badge colorPalette="blue" variant="subtle" fontSize="xs" fontWeight="800" px={2.5} py={0.5} borderRadius="full">
               Compliance Trail
             </Badge>
             <HelpTip label="Compliance Audit Logs record business actions, approvals, payroll edits, and access changes. Technical system integrity diagnostics are maintained separately in Platform Administration." />
@@ -180,7 +180,7 @@ export const AuditLogsPage: React.FC = () => {
         <Box bg="white" p={4} borderRadius="xl" border="1px solid" borderColor="slate.200">
           <Flex justify="space-between" align="center" mb={1}>
             <Text fontSize="xs" fontWeight="700" color="slate.500" textTransform="uppercase">Total Audit Events</Text>
-            <Box p={1.5} bg="purple.50" color="purple.600" borderRadius="lg"><History size={15} /></Box>
+            <Box p={1.5} bg="blue.50" color="blue.600" borderRadius="lg"><History size={15} /></Box>
           </Flex>
           <Text fontSize="2xl" fontWeight="900" color="slate.900">{stats.total}</Text>
           <Text fontSize="xs" color="slate.500">Recorded compliance entries</Text>
@@ -198,7 +198,7 @@ export const AuditLogsPage: React.FC = () => {
         <Box bg="white" p={4} borderRadius="xl" border="1px solid" borderColor="slate.200">
           <Flex justify="space-between" align="center" mb={1}>
             <Text fontSize="xs" fontWeight="700" color="slate.500" textTransform="uppercase">Modules Audited</Text>
-            <Box p={1.5} bg="teal.50" color="teal.600" borderRadius="lg"><Layers size={15} /></Box>
+            <Box p={1.5} bg="blue.50" color="blue.600" borderRadius="lg"><Layers size={15} /></Box>
           </Flex>
           <Text fontSize="2xl" fontWeight="900" color="slate.900">{stats.modules}</Text>
           <Text fontSize="xs" color="slate.500">Active ERP domains</Text>
@@ -320,7 +320,7 @@ export const AuditLogsPage: React.FC = () => {
       <Box bg="white" borderRadius="xl" border="1px solid" borderColor="slate.200" overflow="hidden">
         <Flex px={5} py={3.5} borderBottom="1px solid" borderColor="slate.100" justify="space-between" align="center" bg="slate.50">
           <HStack gap={2}>
-            <ShieldCheck size={16} color="#6b21a8" />
+            <ShieldCheck size={16} color="#1d4ed8" />
             <Text fontSize="sm" fontWeight="800" color="slate.800">
               Compliance Audit Trail
             </Text>

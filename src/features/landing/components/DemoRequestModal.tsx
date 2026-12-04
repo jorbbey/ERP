@@ -53,7 +53,7 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ isOpen, onCl
       >
         {demoSubmitted ? (
           <Box textAlign="center" py={6}>
-            <Box p={4} bg="#dcfce7" color="#16a34a" borderRadius="full" w="fit-content" mx="auto" mb={4}>
+            <Box p={4} bg="#f8fafc" color="#0f172a" borderRadius="full" w="fit-content" mx="auto" mb={4}>
               <CheckCheck size={40} />
             </Box>
             <Heading size="md" color="#0f172a" mb={2}>Executive Briefing Scheduled!</Heading>

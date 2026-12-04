@@ -444,7 +444,7 @@ export const erpStorage = {
         type: 'channel',
         members: [],
         admins: ['Super Admin', 'Managing Director'],
-        avatarColor: '#00a884',
+        avatarColor: '#2563eb',
         createdBy: 'System',
         createdAt: '2026-01-01',
         isSystem: true
@@ -456,7 +456,7 @@ export const erpStorage = {
         type: 'channel',
         members: [],
         admins: ['Super Admin', 'Project Manager'],
-        avatarColor: '#0284c7',
+        avatarColor: '#2563eb',
         createdBy: 'System',
         createdAt: '2026-01-01',
         isSystem: true
@@ -468,7 +468,7 @@ export const erpStorage = {
         type: 'channel',
         members: [],
         admins: ['Super Admin', 'Procurement Officer'],
-        avatarColor: '#d97706',
+        avatarColor: '#2563eb',
         createdBy: 'System',
         createdAt: '2026-01-01',
         isSystem: true
@@ -480,7 +480,7 @@ export const erpStorage = {
         type: 'channel',
         members: [],
         admins: ['Super Admin', 'Managing Director'],
-        avatarColor: '#7c3aed',
+        avatarColor: '#2563eb',
         createdBy: 'System',
         createdAt: '2026-01-01',
         isSystem: true

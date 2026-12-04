@@ -176,7 +176,7 @@ export const ChatPage: React.FC = () => {
     teamGroupRecord?.description ||
     'Official team group for site updates, operations, procurement notices, and approvals.';
 
-  const groupAvatarColor = teamGroupRecord?.avatarColor || '#008069';
+  const groupAvatarColor = '#2563eb';
   const isMuted = userPrefs.mutedChats.includes(TEAM_GROUP_CHANNEL_ID);
   const canEditGroup =
     activeRole === 'Super Admin' ||
@@ -540,9 +540,9 @@ export const ChatPage: React.FC = () => {
     return groups;
   }, [groupMessages]);
 
-  // Subtle geometric WhatsApp group wallpaper pattern
+  // Subtle geometric monochrome wallpaper pattern
   const chatCanvasPattern =
-    'radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px), radial-gradient(rgba(0, 168, 132, 0.04) 1px, #efeae2 1px)';
+    'radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px), radial-gradient(rgba(37, 99, 235, 0.035) 1px, #f8fafc 1px)';
 
   return (
     <Box h="calc(100vh - 96px)" px={{ base: 2, md: 5 }} py={{ base: 2, md: 4 }} display="flex" flexDirection="column">
@@ -586,7 +586,7 @@ export const ChatPage: React.FC = () => {
             justify="space-between"
             px={{ base: 3, md: 5 }}
             py={2.5}
-            bg="#f0f2f5"
+            bg="#f8fafc"
             borderBottom="1px solid #e2e8f0"
             gap={3}
           >
@@ -640,7 +640,7 @@ export const ChatPage: React.FC = () => {
                 </Flex>
                 <Text
                   fontSize="12px"
-                  color={typingUsers.length > 0 ? '#00a884' : '#64748b'}
+                  color={typingUsers.length > 0 ? '#2563eb' : '#64748b'}
                   fontWeight={typingUsers.length > 0 ? 'medium' : 'normal'}
                   truncate
                 >
@@ -655,8 +655,8 @@ export const ChatPage: React.FC = () => {
               <Button
                 size="xs"
                 variant="ghost"
-                color={showChatSearch ? '#008069' : '#475569'}
-                bg={showChatSearch ? '#dcfce7' : 'transparent'}
+                color={showChatSearch ? '#2563eb' : '#475569'}
+                bg={showChatSearch ? '#eff6ff' : 'transparent'}
                 p={2}
                 title="Search in group"
                 aria-label="Search in group"
@@ -670,8 +670,8 @@ export const ChatPage: React.FC = () => {
               <Button
                 size="xs"
                 variant="ghost"
-                color={drawerMode === 'starred' ? '#008069' : '#475569'}
-                bg={drawerMode === 'starred' ? '#dcfce7' : 'transparent'}
+                color={drawerMode === 'starred' ? '#2563eb' : '#475569'}
+                bg={drawerMode === 'starred' ? '#eff6ff' : 'transparent'}
                 p={2}
                 title="Starred messages"
                 aria-label="Starred messages"
@@ -682,8 +682,8 @@ export const ChatPage: React.FC = () => {
               <Button
                 size="xs"
                 variant="ghost"
-                color={drawerMode === 'info' ? '#008069' : '#475569'}
-                bg={drawerMode === 'info' ? '#dcfce7' : 'transparent'}
+                color={drawerMode === 'info' ? '#2563eb' : '#475569'}
+                bg={drawerMode === 'info' ? '#eff6ff' : 'transparent'}
                 p={2}
                 title="Group info & participants"
                 aria-label="Group info & participants"
@@ -857,9 +857,9 @@ export const ChatPage: React.FC = () => {
               onClick={() => jumpToMessage(activePinnedMessage)}
             >
               <Flex align="center" gap={2.5} minW="0" flex="1">
-                <Pin size={14} color="#00a884" style={{ flexShrink: 0 }} />
+                <Pin size={14} color="#2563eb" style={{ flexShrink: 0 }} />
                 <Box minW="0">
-                  <Text fontSize="11px" fontWeight="bold" color="#008069">
+                  <Text fontSize="11px" fontWeight="bold" color="#2563eb">
                     Pinned by {activePinnedMessage.pinnedBy || activePinnedMessage.sender}
                   </Text>
                   <Text fontSize="xs" color="#334155" truncate>
@@ -890,7 +890,7 @@ export const ChatPage: React.FC = () => {
             overflowY="auto"
             px={{ base: 3, md: 8 }}
             py={4}
-            bg="#efeae2"
+            bg="#f8fafc"
             style={{
               backgroundImage: chatCanvasPattern,
               backgroundSize: '24px 24px',
@@ -913,14 +913,14 @@ export const ChatPage: React.FC = () => {
               {groupMessages.length === 0 ? (
                 <Flex direction="column" align="center" justify="center" h="100%" textAlign="center" py={12}>
                   <Box
-                    bg="rgba(255, 255, 255, 0.94)"
+                    bg="rgba(255, 255, 255, 0.96)"
                     px={6}
                     py={5}
                     borderRadius="12px"
                     border="1px solid #e2e8f0"
                     maxW="400px"
                   >
-                    <MessageSquare size={26} color="#008069" style={{ margin: '0 auto 8px' }} />
+                    <MessageSquare size={26} color="#2563eb" style={{ margin: '0 auto 8px' }} />
                     <Text fontSize="sm" fontWeight="semibold" color="#0f172a">
                       Welcome to {groupName}
                     </Text>
@@ -991,9 +991,9 @@ export const ChatPage: React.FC = () => {
                             borderRadius="10px"
                             bg={
                               isHighlighted
-                                ? 'rgba(0, 168, 132, 0.18)'
+                                ? 'rgba(37, 99, 235, 0.14)'
                                 : isSelected
-                                ? 'rgba(2, 132, 199, 0.12)'
+                                ? 'rgba(37, 99, 235, 0.09)'
                                 : 'transparent'
                             }
                             transition="background-color 0.25s ease"
@@ -1006,7 +1006,7 @@ export const ChatPage: React.FC = () => {
                               <Box
                                 as="button"
                                 mt={2}
-                                color={isSelected ? '#00a884' : '#64748b'}
+                                color={isSelected ? '#2563eb' : '#64748b'}
                                 cursor="pointer"
                                 flexShrink={0}
                                 onClick={(e: React.MouseEvent) => {
@@ -1336,14 +1336,14 @@ export const ChatPage: React.FC = () => {
                               <Box
                                 px={3}
                                 py={2}
-                                bg={isMe ? '#d9fdd3' : '#ffffff'}
+                                bg={isMe ? '#eff6ff' : '#ffffff'}
                                 color="#0f172a"
                                 borderRadius="12px"
                                 borderTopRightRadius={isMe && !isGroupedWithPrev ? '3px' : '12px'}
                                 borderTopLeftRadius={!isMe && !isGroupedWithPrev ? '3px' : '12px'}
-                                boxShadow="0 1px 1px rgba(15, 23, 42, 0.08)"
+                                boxShadow="0 1px 1px rgba(15, 23, 42, 0.05)"
                                 border="1px solid"
-                                borderColor={isMe ? '#bfe9b7' : 'rgba(15, 23, 42, 0.06)'}
+                                borderColor={isMe ? '#bfdbfe' : '#e2e8f0'}
                               >
                                 {/* Sender Header */}
                                 {!isMe && !isGroupedWithPrev && (
@@ -1377,9 +1377,9 @@ export const ChatPage: React.FC = () => {
                                     px={2.5}
                                     py={1.5}
                                     borderRadius="8px"
-                                    bg={isMe ? 'rgba(0, 128, 105, 0.09)' : '#f1f5f9'}
+                                    bg={isMe ? 'rgba(37, 99, 235, 0.08)' : '#f8fafc'}
                                     border="1px solid"
-                                    borderColor={isMe ? 'rgba(0, 128, 105, 0.2)' : '#e2e8f0'}
+                                    borderColor={isMe ? '#bfdbfe' : '#e2e8f0'}
                                     cursor="pointer"
                                     onClick={(e) => {
                                       e.stopPropagation();
@@ -1417,7 +1417,7 @@ export const ChatPage: React.FC = () => {
                                     {msg.poll && (
                                       <Box minW="240px" maxW="320px" py={1}>
                                         <Flex align="center" gap={1.5} mb={1}>
-                                          <BarChart3 size={14} color="#008069" />
+                                          <BarChart3 size={14} color="#2563eb" />
                                           <Text fontSize="13px" fontWeight="bold" color="#0f172a">
                                             {msg.poll.question}
                                           </Text>
@@ -1447,8 +1447,8 @@ export const ChatPage: React.FC = () => {
                                                         h="16px"
                                                         borderRadius="full"
                                                         border="1.5px solid"
-                                                        borderColor={hasVoted ? '#00a884' : '#94a3b8'}
-                                                        bg={hasVoted ? '#00a884' : 'transparent'}
+                                                        borderColor={hasVoted ? '#2563eb' : '#94a3b8'}
+                                                        bg={hasVoted ? '#2563eb' : 'transparent'}
                                                         color="white"
                                                         align="center"
                                                         justify="center"
@@ -1464,11 +1464,11 @@ export const ChatPage: React.FC = () => {
                                                       {opt.votes.length}
                                                     </Text>
                                                   </Flex>
-                                                  <Box h="6px" bg={isMe ? 'rgba(0, 128, 105, 0.14)' : '#e2e8f0'} borderRadius="full" overflow="hidden">
+                                                  <Box h="6px" bg={isMe ? '#dbeafe' : '#e2e8f0'} borderRadius="full" overflow="hidden">
                                                     <Box
                                                       h="100%"
                                                       w={`${pct}%`}
-                                                      bg="#00a884"
+                                                      bg="#2563eb"
                                                       borderRadius="full"
                                                       transition="width 0.2s ease"
                                                     />
@@ -1511,16 +1511,16 @@ export const ChatPage: React.FC = () => {
                                           mb={msg.message ? 2 : 0.5}
                                           p={2.5}
                                           borderRadius="8px"
-                                          bg={isMe ? 'rgba(0, 128, 105, 0.08)' : '#f8fafc'}
+                                          bg={isMe ? 'rgba(37, 99, 235, 0.07)' : '#f8fafc'}
                                           border="1px solid"
-                                          borderColor={isMe ? 'rgba(0, 128, 105, 0.18)' : '#e2e8f0'}
+                                          borderColor={isMe ? '#bfdbfe' : '#e2e8f0'}
                                           align="center"
                                           justify="space-between"
                                           gap={3}
                                           minW="220px"
                                         >
                                           <Flex align="center" gap={2} minW="0">
-                                            <Box color="#075e54" flexShrink={0}>
+                                            <Box color="#2563eb" flexShrink={0}>
                                               {msg.attachmentName.toLowerCase().endsWith('.pdf') ? (
                                                 <FileText size={18} />
                                               ) : isImageAttachment(msg) ? (
@@ -1565,7 +1565,7 @@ export const ChatPage: React.FC = () => {
                                 {/* Footer Metadata: Pin, Star, Edited, Time, Ticks */}
                                 <Flex justify="flex-end" align="center" gap={1} mt={1}>
                                   {msg.isPinned && <Pin size={10} color="#64748b" />}
-                                  {isStarred && <Star size={10} fill="#eab308" color="#eab308" />}
+                                  {isStarred && <Star size={10} fill="#2563eb" color="#2563eb" />}
                                   {msg.isEdited && !msg.deletedForEveryone && (
                                     <Text fontSize="10px" color="#64748b">Edited</Text>
                                   )}
@@ -1574,7 +1574,7 @@ export const ChatPage: React.FC = () => {
                                   </Text>
                                   {isMe && !msg.deletedForEveryone && (
                                     <Box
-                                      color={isReadByOthers ? '#53bdeb' : '#64748b'}
+                                      color={isReadByOthers ? '#2563eb' : '#64748b'}
                                       title={isReadByOthers ? 'Read' : msg.status === 'delivered' ? 'Delivered' : 'Sent'}
                                     >
                                       {isReadByOthers || msg.status === 'delivered' ? (
@@ -1607,9 +1607,9 @@ export const ChatPage: React.FC = () => {
                                         px={1.5}
                                         py="1px"
                                         borderRadius="full"
-                                        bg={reactedByMe ? '#dcfce7' : 'white'}
+                                        bg={reactedByMe ? '#eff6ff' : 'white'}
                                         border="1px solid"
-                                        borderColor={reactedByMe ? '#86efac' : '#e2e8f0'}
+                                        borderColor={reactedByMe ? '#93c5fd' : '#e2e8f0'}
                                         boxShadow="2xs"
                                         fontSize="11px"
                                         cursor="pointer"
@@ -1641,7 +1641,7 @@ export const ChatPage: React.FC = () => {
                   {typingUsers.length > 0 && (
                     <Flex justify="flex-start" pl="38px">
                       <Box bg="white" px={3.5} py={2} borderRadius="12px" border="1px solid #e2e8f0" boxShadow="2xs">
-                        <Text fontSize="11px" color="#008069" fontWeight="medium">
+                        <Text fontSize="11px" color="#2563eb" fontWeight="medium">
                           {typingUsers.join(', ')} {typingUsers.length > 1 ? 'are' : 'is'} typing...
                         </Text>
                       </Box>
@@ -1678,7 +1678,7 @@ export const ChatPage: React.FC = () => {
 
           {/* Multi-Select Action Bar OR Group Composer */}
           {selectMode ? (
-            <Flex align="center" justify="space-between" px={{ base: 3, md: 5 }} py={3} bg="#f0f2f5" borderTop="1px solid #e2e8f0">
+            <Flex align="center" justify="space-between" px={{ base: 3, md: 5 }} py={3} bg="#f8fafc" borderTop="1px solid #e2e8f0">
               <Flex align="center" gap={2}>
                 <Button
                   size="xs"
@@ -1728,7 +1728,7 @@ export const ChatPage: React.FC = () => {
               </Flex>
             </Flex>
           ) : (
-            <Box bg="#f0f2f5" borderTop="1px solid #e2e8f0" px={{ base: 3, md: 5 }} py={2.5} position="relative">
+            <Box bg="#f8fafc" borderTop="1px solid #e2e8f0" px={{ base: 3, md: 5 }} py={2.5} position="relative">
               <Box maxW="980px" mx="auto" w="100%" position="relative">
                 {/* Reply Banner */}
                 {replyingTo && (
@@ -1807,7 +1807,7 @@ export const ChatPage: React.FC = () => {
                           style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px' }}
                         />
                       ) : (
-                        <Flex w="36px" h="36px" borderRadius="8px" bg="#f1f5f9" align="center" justify="center" color="#075e54">
+                        <Flex w="36px" h="36px" borderRadius="8px" bg="#f1f5f9" align="center" justify="center" color="#2563eb">
                           <FileText size={18} />
                         </Flex>
                       )}
@@ -1849,7 +1849,7 @@ export const ChatPage: React.FC = () => {
                         py={1.5}
                         borderRadius="8px"
                         cursor="pointer"
-                        _hover={{ bg: '#f0fdf4' }}
+                        _hover={{ bg: '#eff6ff' }}
                         onClick={() => insertMention(emp.name)}
                       >
                         <Flex
@@ -1895,8 +1895,8 @@ export const ChatPage: React.FC = () => {
                             key={cat.label}
                             size="xs"
                             variant="ghost"
-                            bg={emojiCategoryIdx === idx ? '#dcfce7' : 'transparent'}
-                            color={emojiCategoryIdx === idx ? '#065f46' : '#64748b'}
+                            bg={emojiCategoryIdx === idx ? '#eff6ff' : 'transparent'}
+                            color={emojiCategoryIdx === idx ? '#2563eb' : '#64748b'}
                             px={2}
                             onClick={() => setEmojiCategoryIdx(idx)}
                           >
@@ -1956,7 +1956,7 @@ export const ChatPage: React.FC = () => {
                       py={2}
                       onClick={() => imageInputRef.current?.click()}
                     >
-                      <ImageIcon size={15} color="#0284c7" /> Photos &amp; Site Images
+                      <ImageIcon size={15} color="#2563eb" /> Photos &amp; Site Images
                     </Button>
                     <Button
                       size="xs"
@@ -1967,7 +1967,7 @@ export const ChatPage: React.FC = () => {
                       py={2}
                       onClick={() => fileInputRef.current?.click()}
                     >
-                      <FileText size={15} color="#7c3aed" /> Document / Drawing / PDF
+                      <FileText size={15} color="#0f172a" /> Document / Drawing / PDF
                     </Button>
                     <Button
                       size="xs"
@@ -1981,7 +1981,7 @@ export const ChatPage: React.FC = () => {
                         setShowPollModal(true);
                       }}
                     >
-                      <BarChart3 size={15} color="#00a884" /> Create Group Poll
+                      <BarChart3 size={15} color="#2563eb" /> Create Group Poll
                     </Button>
                     <Button
                       size="xs"
@@ -1998,7 +1998,7 @@ export const ChatPage: React.FC = () => {
                         textareaRef.current?.focus();
                       }}
                     >
-                      <ClipboardList size={15} color="#d97706" /> Site Update Template
+                      <ClipboardList size={15} color="#0f172a" /> Site Update Template
                     </Button>
                   </Box>
                 )}
@@ -2030,7 +2030,7 @@ export const ChatPage: React.FC = () => {
                       <Button
                         size="sm"
                         variant="ghost"
-                        color={showEmojiPicker ? '#008069' : '#54656f'}
+                        color={showEmojiPicker ? '#2563eb' : '#475569'}
                         type="button"
                         p={2}
                         borderRadius="full"
@@ -2047,7 +2047,7 @@ export const ChatPage: React.FC = () => {
                       <Button
                         size="sm"
                         variant="ghost"
-                        color={showAttachMenu ? '#008069' : '#54656f'}
+                        color={showAttachMenu ? '#2563eb' : '#475569'}
                         type="button"
                         p={2}
                         borderRadius="full"
@@ -2096,9 +2096,9 @@ export const ChatPage: React.FC = () => {
                           w="40px"
                           minW="40px"
                           borderRadius="full"
-                          bg="#00a884"
+                          bg="#2563eb"
                           color="white"
-                          _hover={{ bg: '#008f72' }}
+                          _hover={{ bg: '#1d4ed8' }}
                           type="submit"
                           title={editingMessage ? 'Save edit' : 'Send message'}
                           aria-label={editingMessage ? 'Save edit' : 'Send message'}
@@ -2112,9 +2112,9 @@ export const ChatPage: React.FC = () => {
                           w="40px"
                           minW="40px"
                           borderRadius="full"
-                          bg="#00a884"
+                          bg="#2563eb"
                           color="white"
-                          _hover={{ bg: '#008f72' }}
+                          _hover={{ bg: '#1d4ed8' }}
                           type="button"
                           onClick={() => {
                             setShowEmojiPicker(false);

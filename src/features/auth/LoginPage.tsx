@@ -446,9 +446,9 @@ export const LoginPage: React.FC = () => {
             p={3.5}
             mb={4}
             borderRadius="10px"
-            bg="#f0fdf4"
-            border="1px solid #bbf7d0"
-            color="#166534"
+            bg="#f8fafc"
+            border="1px solid #e2e8f0"
+            color="#0f172a"
             fontSize="xs"
             display="flex"
             alignItems="center"
@@ -601,7 +601,7 @@ export const LoginPage: React.FC = () => {
                 Sign in
               </Button>
 
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="11px" color="#64748b" textAlign="center">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" fontSize="11px" color="#64748b" textAlign="center">
                 <Text fontWeight="medium" color="#334155">Employee Notice:</Text>
                 Public registration is exclusively for companies. Employee accounts are created and managed by your company administrator.
               </Box>
@@ -858,7 +858,7 @@ export const LoginPage: React.FC = () => {
               </Flex>
 
               {sbConfig.diagnostic.warning && (
-                <Box p={2.5} mb={3} bg="#fffbeb" border="1px solid #fde68a" borderRadius="8px" fontSize="11px" color="#92400e">
+                <Box p={2.5} mb={3} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="8px" fontSize="11px" color="#b45309">
                   <Text fontWeight="semibold">{sbConfig.diagnostic.warning}</Text>
                   <Text mt={1}>
                     Update <b>SUPABASE_ANON_KEY</b> (or <b>VITE_SUPABASE_ANON_KEY</b>) in the Secrets pane, or paste your full public anon/publishable key below to connect this browser immediately.

@@ -532,7 +532,7 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
           {canCreateUsers && subView !== 'logins' && (
             <Button
               size="sm"
-              colorPalette="green"
+              colorPalette="blue"
               onClick={() => {
                 setFormCompanyId(activeCompany.id);
                 setShowCreateModal(true);
@@ -685,7 +685,7 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
                             </Badge>
                           )}
                           {currentUser?.id === u.id && (
-                            <Badge colorPalette="teal" size="sm">
+                            <Badge colorPalette="blue" size="sm">
                               YOU
                             </Badge>
                           )}
@@ -758,7 +758,7 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
                           <Button
                             size="xs"
                             variant="outline"
-                            colorPalette="purple"
+                            colorPalette="blue"
                             onClick={() => {
                               setLoginUserFilter(u.email.toLowerCase());
                               setSubView('logins');
@@ -878,7 +878,7 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
                         <td style={{ padding: '10px', fontWeight: 600, color: '#0f172a' }}>
                           {mod.label}
                           {mod.superAdminOnly && (
-                            <Badge ml={2} size="xs" colorPalette="purple">
+                            <Badge ml={2} size="xs" colorPalette="blue">
                               Super Admin Only
                             </Badge>
                           )}
@@ -925,16 +925,16 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
           {/* Privacy/Security Notice */}
           <Flex
             p={3}
-            bg="purple.50"
+            bg="blue.50"
             borderRadius="xl"
             border="1px solid"
-            borderColor="purple.200"
+            borderColor="blue.200"
             align="center"
             justify="space-between"
             wrap="wrap"
             gap={2}
           >
-            <HStack gap={2} color="purple.900">
+            <HStack gap={2} color="blue.900">
               <Lock size={15} />
               <Text fontSize="xs" fontWeight="600">
                 Credential Protection Active: Only authentication timestamps, account metadata, device/browser, IP, and session status are recorded. Passwords, hashes, and tokens are never stored or displayed.
@@ -944,7 +944,7 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
               size="xs"
               variant="outline"
               bg="white"
-              colorPalette="purple"
+              colorPalette="blue"
               onClick={handleRefreshLoginLogs}
               loading={refreshingLogins}
             >
@@ -958,14 +958,14 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
             <Box bg="white" p={3.5} borderRadius="xl" border="1px solid" borderColor="slate.200">
               <HStack justify="space-between" mb={1}>
                 <Text fontSize="11px" fontWeight="700" color="slate.500" textTransform="uppercase">Total Events</Text>
-                <Activity size={14} color="#6366f1" />
+                <Activity size={14} color="#2563eb" />
               </HStack>
               <Text fontSize="xl" fontWeight="900" color="slate.900">{loginStats.total}</Text>
             </Box>
             <Box bg="white" p={3.5} borderRadius="xl" border="1px solid" borderColor="slate.200">
               <HStack justify="space-between" mb={1}>
                 <Text fontSize="11px" fontWeight="700" color="slate.500" textTransform="uppercase">Successful Logins</Text>
-                <CheckCircle2 size={14} color="#16a34a" />
+                <CheckCircle2 size={14} color="#0f172a" />
               </HStack>
               <Text fontSize="xl" fontWeight="900" color="green.700">{loginStats.successful}</Text>
             </Box>
@@ -1285,7 +1285,7 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
                 Toggle module status or customize individual actions below:
               </Text>
               <HStack gap={2} wrap="wrap">
-                <Button size="xs" variant="outline" colorPalette="green" onClick={handleGrantAllDraft}>
+                <Button size="xs" variant="outline" colorPalette="blue" onClick={handleGrantAllDraft}>
                   Grant All Permitted
                 </Button>
                 <Button size="xs" variant="outline" colorPalette="red" onClick={handleRevokeAllDraft}>
@@ -1355,8 +1355,8 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
                                   width: '24px',
                                   height: '24px',
                                   borderRadius: '6px',
-                                  border: active ? '1px solid #16a34a' : '1px solid #cbd5e1',
-                                  background: active ? '#16a34a' : '#ffffff',
+                                  border: active ? '1px solid #2563eb' : '1px solid #cbd5e1',
+                                  background: active ? '#2563eb' : '#ffffff',
                                   color: active ? '#ffffff' : '#94a3b8',
                                   cursor: 'pointer',
                                   display: 'inline-flex',

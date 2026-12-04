@@ -161,7 +161,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                 {requisition.priority} PRIORITY
               </Badge>
               {requisition.purchaseOrderNo && (
-                <Badge size="xs" colorPalette="purple">
+                <Badge size="xs" colorPalette="blue">
                   <ShoppingCart size={11} style={{ marginRight: 3 }} /> Linked PO: {requisition.purchaseOrderNo}
                 </Badge>
               )}
@@ -219,7 +219,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                 <>
                   <Button
                     size="xs"
-                    colorPalette="green"
+                    colorPalette="blue"
                     onClick={() => {
                       setShowApproveInput(true);
                       setShowFlagInput(false);
@@ -231,7 +231,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 
                   <Button
                     size="xs"
-                    colorPalette="yellow"
+                    colorPalette="blue"
                     variant="outline"
                     onClick={() => {
                       setShowFlagInput(true);
@@ -268,7 +268,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               )}
 
               {requisition.status === 'Approved' && canDispatch && (
-                <Button size="xs" colorPalette="purple" onClick={() => onOpenDispatch(requisition)}>
+                <Button size="xs" colorPalette="blue" onClick={() => onOpenDispatch(requisition)}>
                   <Truck size={14} /> Prepare Site Dispatch
                 </Button>
               )}
@@ -291,7 +291,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               {requisition.purchaseOrderNo && (
                 <Button
                   size="xs"
-                  colorPalette="purple"
+                  colorPalette="blue"
                   variant="subtle"
                   onClick={() => {
                     navigate('/procurement');
@@ -307,14 +307,14 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 
           {/* Prompt: Flag for Clarification */}
           {showFlagInput && (
-            <Box mt={3} p={3.5} bg="#fffbeb" borderRadius="8px" border="1px solid #fde68a">
+            <Box mt={3} p={3.5} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
               <Flex align="center" gap={1.5} mb={1}>
-                <AlertTriangle size={14} color="#d97706" />
-                <Text fontSize="xs" fontWeight="bold" color="#b45309">
+                <AlertTriangle size={14} color="#0f172a" />
+                <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                   Flag Requisition for Clarification
                 </Text>
               </Flex>
-              <Text fontSize="11px" color="#92400e" mb={2}>
+              <Text fontSize="11px" color="#0f172a" mb={2}>
                 State the question or missing details for the requester. This will not approve or reject the request, but requests a response before decisions are finalized.
               </Text>
               <form onSubmit={handleFlag}>
@@ -327,7 +327,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                     bg="white"
                     required
                   />
-                  <Button size="sm" colorPalette="yellow" type="submit">Submit Flag</Button>
+                  <Button size="sm" colorPalette="blue" type="submit">Submit Flag</Button>
                   <Button size="sm" variant="ghost" onClick={() => setShowFlagInput(false)}>Cancel</Button>
                 </Flex>
               </form>
@@ -365,10 +365,10 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 
           {/* Prompt: Confirm Approval with Remarks */}
           {showApproveInput && (
-            <Box mt={3} p={3.5} bg="#f0fdf4" borderRadius="8px" border="1px solid #bbf7d0">
+            <Box mt={3} p={3.5} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
               <Flex align="center" gap={1.5} mb={1}>
-                <CheckCircle2 size={14} color="#16a34a" />
-                <Text fontSize="xs" fontWeight="bold" color="#166534">
+                <CheckCircle2 size={14} color="#0f172a" />
+                <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                   Confirm Executive Approval
                 </Text>
               </Flex>
@@ -380,7 +380,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                     onChange={(e) => setApproveComment(e.target.value)}
                     bg="white"
                   />
-                  <Button size="sm" colorPalette="green" type="submit">Confirm Approval</Button>
+                  <Button size="sm" colorPalette="blue" type="submit">Confirm Approval</Button>
                   <Button size="sm" variant="ghost" onClick={() => setShowApproveInput(false)}>Cancel</Button>
                 </Flex>
               </form>
@@ -416,7 +416,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 
         {/* Active Flag Alert Banner if currently flagged */}
         {isFlagged && (
-          <Box p={3.5} mb={4} bg="#fefce8" border="1px solid #fef08a" borderRadius="10px">
+          <Box p={3.5} mb={4} bg="#f8fafc" border="1px solid #e2e8f0" borderRadius="10px">
             <Flex align="flex-start" gap={2}>
               <AlertTriangle size={18} color="#ca8a04" style={{ flexShrink: 0, marginTop: '2px' }} />
               <Box>
@@ -463,7 +463,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                     {item.inventoryItemId ? (
                       <Badge size="xs" colorPalette="blue" fontFamily="mono">{item.itemCode || 'MAT'}</Badge>
                     ) : (
-                      <Badge size="xs" colorPalette="purple">CUSTOM / SERVICE</Badge>
+                      <Badge size="xs" colorPalette="blue">CUSTOM / SERVICE</Badge>
                     )}
                   </Table.Cell>
                   <Table.Cell fontSize="xs">
@@ -474,7 +474,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                   </Table.Cell>
                   <Table.Cell fontSize="xs">{item.unit}</Table.Cell>
                   <Table.Cell fontSize="xs" fontWeight="bold">{item.quantityRequired}</Table.Cell>
-                  <Table.Cell fontSize="xs" color={item.quantityDispatched ? '#16a34a' : '#94a3b8'}>
+                  <Table.Cell fontSize="xs" color={item.quantityDispatched ? '#0f172a' : '#94a3b8'}>
                     {item.quantityDispatched || 0}
                   </Table.Cell>
                   <Table.Cell fontSize="xs">
@@ -482,7 +482,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                       ? `${activeCompany.currency} ${(Number(item.price) || 0).toFixed(2)}`
                       : <Text as="span" color="#94a3b8">Unpriced</Text>}
                   </Table.Cell>
-                  <Table.Cell fontSize="xs" fontWeight="bold" color={item.value ? '#16a34a' : '#94a3b8'}>
+                  <Table.Cell fontSize="xs" fontWeight="bold" color={item.value ? '#0f172a' : '#94a3b8'}>
                     {item.value !== undefined && item.value !== null
                       ? `${activeCompany.currency} ${item.value.toLocaleString()}`
                       : 'Unpriced'}
@@ -501,7 +501,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
           </Box>
           <Box textAlign="right">
             <Text color="#64748b" textTransform="uppercase" fontSize="10px">Total Estimated Requisition</Text>
-            <Text fontSize="lg" fontWeight="black" color={requisition.totalEstimatedAmount ? '#16a34a' : '#64748b'}>
+            <Text fontSize="lg" fontWeight="black" color={requisition.totalEstimatedAmount ? '#2563eb' : '#64748b'}>
               {requisition.totalEstimatedAmount
                 ? `${activeCompany.currency} ${requisition.totalEstimatedAmount.toLocaleString()}`
                 : 'Unpriced Requisition'}
@@ -574,7 +574,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
             Direct dialogue between requester ({requisition.requestedBy}) and designated approvers.
           </Text>
 
-          <Stack gap={2} maxH="180px" overflowY="auto" mb={3} p={2.5} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+          <Stack gap={2} maxH="180px" overflowY="auto" mb={3} p={2.5} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
             {(!requisition.messages || requisition.messages.length === 0) ? (
               <Text fontSize="xs" color="#94a3b8" textAlign="center" py={2}>
                 No messages posted yet. Post notes or queries below.
@@ -585,14 +585,14 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                 return (
                   <Box
                     key={m.id}
-                    bg={isSys ? '#f0f9ff' : 'white'}
+                    bg={isSys ? '#eff6ff' : 'white'}
                     p={2.5}
                     borderRadius="8px"
-                    border={`1px solid ${isSys ? '#bae6fd' : '#e2e8f0'}`}
+                    border={`1px solid ${isSys ? '#bfdbfe' : '#e2e8f0'}`}
                     fontSize="xs"
                   >
                     <Flex justify="space-between" align="center" mb={1}>
-                      <Text fontWeight="bold" color={isSys ? '#0369a1' : '#0f172a'}>
+                      <Text fontWeight="bold" color={isSys ? '#1d4ed8' : '#0f172a'}>
                         {m.userName} <Badge size="xs" colorPalette={isSys ? 'cyan' : 'blue'} ml={1}>{m.role}</Badge>
                       </Text>
                       <Text fontSize="10px" color="#94a3b8">{m.createdAt}</Text>

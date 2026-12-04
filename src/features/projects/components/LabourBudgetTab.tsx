@@ -152,7 +152,7 @@ export const LabourBudgetTab: React.FC<LabourBudgetTabProps> = ({ project }) => 
                 {(totalLabourDays ?? 0).toLocaleString()} Man-Days
               </Text>
             </Box>
-            <Box p={2.5} bg="#faf5ff" color="#7c3aed" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#2563eb" borderRadius="10px">
               <Users size={20} />
             </Box>
           </Flex>
@@ -167,15 +167,15 @@ export const LabourBudgetTab: React.FC<LabourBudgetTabProps> = ({ project }) => 
               <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                 Avg. Daily Rate
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {currency} {totalLabourDays > 0 ? Math.round(totalLabourCost / totalLabourDays).toLocaleString() : '0'} / Day
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <Clock size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={2}>
             Weighted average trade rate
           </Text>
         </Card.Root>

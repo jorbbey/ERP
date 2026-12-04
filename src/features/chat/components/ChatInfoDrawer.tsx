@@ -170,7 +170,7 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
       h="100%"
     >
       {/* Drawer Header */}
-      <Flex align="center" justify="space-between" px={4} py={3.5} borderBottom="1px solid #e2e8f0" bg="#f0f2f5">
+      <Flex align="center" justify="space-between" px={4} py={3.5} borderBottom="1px solid #e2e8f0" bg="#f8fafc">
         <Heading size="xs" color="#0f172a">
           {mode === 'message_info'
             ? 'Message Info'
@@ -195,8 +195,8 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
       <Box flex="1" overflowY="auto" p={4}>
         {mode === 'message_info' && inspectingMessage && (
           <Stack gap={4}>
-            <Box p={3} bg="#efeae2" borderRadius="10px" border="1px solid #e2e8f0">
-              <Box bg="#d9fdd3" p={3} borderRadius="10px" boxShadow="xs">
+            <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
+              <Box bg="#eff6ff" border="1px solid #bfdbfe" p={3} borderRadius="10px" boxShadow="2xs">
                 <Text fontSize="xs" color="#0f172a" whiteSpace="pre-wrap">
                   {getMessagePreviewText(inspectingMessage)}
                 </Text>
@@ -206,7 +206,7 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                   </Text>
                   <CheckCheck
                     size={13}
-                    color={(inspectingMessage.readBy?.length || 0) > 0 ? '#53bdeb' : '#64748b'}
+                    color={(inspectingMessage.readBy?.length || 0) > 0 ? '#2563eb' : '#64748b'}
                   />
                 </Flex>
               </Box>
@@ -214,7 +214,7 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
 
             <Box>
               <Flex align="center" gap={1.5} mb={2}>
-                <CheckCheck size={15} color="#53bdeb" />
+                <CheckCheck size={15} color="#2563eb" />
                 <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                   Read by ({inspectingMessage.readBy?.length || 0})
                 </Text>
@@ -288,7 +288,7 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                   <Text fontSize="xs" color="#334155" lineClamp={3}>
                     {getMessagePreviewText(msg)}
                   </Text>
-                  <Text fontSize="10px" color="#008069" mt={1.5} fontWeight="medium">
+                  <Text fontSize="10px" color="#2563eb" mt={1.5} fontWeight="medium">
                     Jump to message →
                   </Text>
                 </Box>
@@ -353,9 +353,9 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                     </Button>
                     <Button
                       size="xs"
-                      bg="#00a884"
+                      bg="#2563eb"
                       color="white"
-                      _hover={{ bg: '#008f72' }}
+                      _hover={{ bg: '#1d4ed8' }}
                       onClick={() => {
                         if (editGroupName.trim()) {
                           onUpdateGroup({ name: editGroupName.trim(), description: editGroupDesc.trim() });
@@ -526,12 +526,12 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                 ) : (
                   <Stack gap={1.5}>
                     {linkItems.map((item, idx) => (
-                      <Box key={idx} p={2} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                      <Box key={idx} p={2} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
                         <a
                           href={item.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          style={{ fontSize: '11px', color: '#0284c7', textDecoration: 'underline', wordBreak: 'break-all' }}
+                          style={{ fontSize: '11px', color: '#2563eb', textDecoration: 'underline', wordBreak: 'break-all' }}
                         >
                           {item.url}
                         </a>
@@ -555,9 +555,9 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                     <Box
                       key={m.id}
                       p={2}
-                      bg="#fffbeb"
+                      bg="#f8fafc"
                       borderRadius="8px"
-                      border="1px solid #fde68a"
+                      border="1px solid #e2e8f0"
                       cursor="pointer"
                       onClick={() => onJumpToMessage(m)}
                     >
@@ -579,7 +579,7 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                   </Text>
                 </Flex>
                 {onlineCount > 0 && (
-                  <Text fontSize="11px" color="#008069" fontWeight="medium">
+                  <Text fontSize="11px" color="#2563eb" fontWeight="medium">
                     {onlineCount} online
                   </Text>
                 )}
@@ -663,7 +663,7 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                         <Button
                           size="xs"
                           variant="ghost"
-                          color="#008069"
+                          color="#2563eb"
                           px={2}
                           flexShrink={0}
                           onClick={() => onMentionMember(member.name)}

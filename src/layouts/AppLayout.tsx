@@ -159,7 +159,7 @@ export const AppLayout: React.FC = () => {
           tip: 'Raise, approve, allocate from store, or convert site material requests into Purchase Orders.',
           icon: ClipboardList,
           badge: pendingReqsCount > 0 ? String(pendingReqsCount) : undefined,
-          badgeColor: 'orange'
+          badgeColor: 'blue'
         },
         { 
           path: '/inventory', 
@@ -187,7 +187,7 @@ export const AppLayout: React.FC = () => {
           tip: 'Manage employee records, biometric attendance, leave approvals, salary advances, and disciplinary records.',
           icon: Users,
           badge: pendingHRActionsCount > 0 ? String(pendingHRActionsCount) : undefined,
-          badgeColor: 'purple'
+          badgeColor: 'blue'
         },
         { path: '/payroll', moduleKey: 'payroll', label: 'Salaries & Payslips', subtitle: 'Monthly payroll & staff slips', tip: 'Compute monthly Nigerian PAYE/pension/NHF deductions, approve payroll runs, and issue staff payslips.', icon: Wallet }
       ]
@@ -299,9 +299,9 @@ export const AppLayout: React.FC = () => {
               display="flex" 
               alignItems="center" 
               justifyContent="center" 
-              bg={activeCompany.themeColor || '#2563eb'}
+              bg="#2563eb"
               color="white"
-              boxShadow="0 2px 6px rgba(37, 99, 235, 0.25)"
+              boxShadow="0 2px 6px rgba(37, 99, 235, 0.2)"
               flexShrink={0}
               cursor="pointer"
               onClick={() => navigate(safeHomeRoute)}
@@ -347,7 +347,7 @@ export const AppLayout: React.FC = () => {
             {canAccessModule('projects') && (
               <Box ml={2} pl={3} borderLeft="1px solid #e2e8f0" display={{ base: 'none', xl: 'block' }}>
                 <Flex align="center" gap={1.5}>
-                  <HardHat size={14} color="#ea580c" />
+                  <HardHat size={14} color="#475569" />
                   <NativeSelect.Root size="xs">
                     <NativeSelect.Field 
                       aria-label="Active Construction Project Workspace"
@@ -357,9 +357,9 @@ export const AppLayout: React.FC = () => {
                           navigate(`/projects/${e.target.value}`);
                         }
                       }}
-                      bg="#fff7ed" 
-                      color="#c2410c" 
-                      borderColor="#fed7aa"
+                      bg="#f8fafc" 
+                      color="#0f172a" 
+                      borderColor="#cbd5e1"
                       fontSize="xs"
                       cursor="pointer"
                       px={2}
@@ -427,8 +427,9 @@ export const AppLayout: React.FC = () => {
             {isImpersonating && (
               <Button 
                 size="xs" 
-                colorPalette="yellow" 
-                variant="solid"
+                bg="#0f172a"
+                color="white"
+                _hover={{ bg: '#1e293b' }}
                 onClick={stopImpersonation}
                 fontWeight="bold"
               >
@@ -436,22 +437,20 @@ export const AppLayout: React.FC = () => {
               </Button>
             )}
 
-
-
             {/* QS Calculator Quick Launch Button */}
             <InfoTooltip label="Open the static Quantity Surveying (QS) Calculator for Concrete, Blockwork, Rebar & Excavation takeoffs." placement="bottom">
               <Button
                 size="xs"
                 variant="outline"
-                borderColor="#bfdbfe"
-                bg="#eff6ff"
-                color="#1d4ed8"
-                _hover={{ bg: '#dbeafe', borderColor: '#93c5fd' }}
+                borderColor="#cbd5e1"
+                bg="#ffffff"
+                color="#0f172a"
+                _hover={{ bg: '#f8fafc', borderColor: '#94a3b8' }}
                 onClick={() => setQsCalcOpen(true)}
                 px={{ base: 2, sm: 2.5 }}
               >
                 <Calculator size={14} />
-                <Text fontSize="11px" fontWeight="bold" display={{ base: 'none', sm: 'inline' }}>
+                <Text fontSize="11px" fontWeight="semibold" display={{ base: 'none', sm: 'inline' }}>
                   QS Calculator
                 </Text>
               </Button>
@@ -475,7 +474,7 @@ export const AppLayout: React.FC = () => {
                     position="absolute" 
                     top="2px" 
                     right="2px" 
-                    bg="#f59e0b" 
+                    bg="#2563eb" 
                     color="white" 
                     fontSize="10px" 
                     fontWeight="bold"

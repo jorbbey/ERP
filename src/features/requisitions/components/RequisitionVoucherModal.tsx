@@ -47,7 +47,7 @@ export const RequisitionVoucherModal: React.FC<RequisitionVoucherModalProps> = (
         </Flex>
 
         {/* Requisition Meta Info */}
-        <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4} fontSize="xs" mb={4} p={3} bg="#f8fafc" borderRadius="10px">
+        <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4} fontSize="xs" mb={4} p={3} bg="#f1f5f9" borderRadius="10px">
           <Box>
             <Text color="#64748b">Project Name:</Text>
             <Text fontWeight="bold" color="#0f172a">{requisition.projectName}</Text>
@@ -103,11 +103,11 @@ export const RequisitionVoucherModal: React.FC<RequisitionVoucherModalProps> = (
         </Box>
 
         {/* Grand Total */}
-        <Flex justify="space-between" align="center" p={3} bg="#f8fafc" borderRadius="8px" mb={6} fontSize="xs" flexWrap="wrap" gap={2}>
+        <Flex justify="space-between" align="center" p={3} bg="#f1f5f9" borderRadius="8px" mb={6} fontSize="xs" flexWrap="wrap" gap={2}>
           <Text color="#64748b">Remarks: {requisition.remarks || 'Standard requisition for approved contract package.'}</Text>
           <Box textAlign="right">
             <Text fontSize="10px" textTransform="uppercase" color="#64748b" fontWeight="bold">Total Requisition Cost</Text>
-            <Text fontSize="lg" fontWeight="black" color="#16a34a">
+            <Text fontSize="lg" fontWeight="black" color="#15803d">
               {requisition.totalEstimatedAmount !== undefined ? `${activeCompany.currency} ${requisition.totalEstimatedAmount.toLocaleString()}` : 'Unpriced'}
             </Text>
           </Box>

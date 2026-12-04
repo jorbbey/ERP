@@ -16,8 +16,9 @@ import {
 } from '@chakra-ui/react';
 import { useERP } from '../../context/ERPContext';
 import { Payslip, PayrollCalculationItem, PayslipItemBreakdown } from '../../types';
-import { ensurePayslipBreakdown, recalculatePayslipTotals } from '../../services/payrollService';
+import { ensurePayslipBreakdown } from '../../services/payrollService';
 import { PayrollStructureTab } from './components/PayrollStructureTab';
+import { PayslipEditorModal } from './components/PayslipEditorModal';
 import { HelpTip } from '../../components/common/InfoTooltip';
 import {
   Wallet,
@@ -54,6 +55,7 @@ export const PayrollPage: React.FC = () => {
     updatePayrollStructure,
     processPayrollMonth,
     finalizePayrollRun,
+    reopenPayrollRun,
     markPayrollPaid,
     importPayrollCSV,
     updatePayslipComponents,
@@ -73,14 +75,8 @@ export const PayrollPage: React.FC = () => {
   const [deptFilter, setDeptFilter] = useState('All');
   const [runFilter, setRunFilter] = useState<string>('All');
 
-  // Draft Payslip Component Editor Modal State
+  // Individual Payslip Editor Modal State
   const [editingPayslip, setEditingPayslip] = useState<Payslip | null>(null);
-  const [editBasicSalary, setEditBasicSalary] = useState<number>(0);
-  const [editLoanDeduction, setEditLoanDeduction] = useState<number>(0);
-  const [editItems, setEditItems] = useState<PayslipItemBreakdown[]>([]);
-  const [newCompName, setNewCompName] = useState('');
-  const [newCompType, setNewCompType] = useState<'earning' | 'deduction'>('earning');
-  const [newCompAmount, setNewCompAmount] = useState<string>('');
 
   // Formula & Calculation Configuration Modal State
   const [showFormulaModal, setShowFormulaModal] = useState(false);
@@ -160,89 +156,43 @@ EMP-004,2026-10,3800,450,850`
   const canEditPayroll =
     canPerform('payroll', 'edit') ||
     canPerform('payroll', 'manage') ||
-    canRunPayroll;
+    canRunPayroll ||
+    activeRole === 'HR Manager';
   const canApprovePayroll =
     canPerform('payroll', 'approve') ||
     canPerform('payroll', 'manage') ||
     ['Managing Director', 'Finance Manager', 'Super Admin'].includes(activeRole);
 
   const openPayslipEditor = (slip: Payslip) => {
-    const parentRun = payrollRuns.find(r => r.id === slip.payrollRunId);
-    if (parentRun && (parentRun.status === 'Finalized' || parentRun.status === 'Paid')) {
-      setPayrollToast({
-        message: `Payslip #${slip.id} belongs to a ${parentRun.status} run and cannot be edited.`,
-        type: 'error'
-      });
-      return;
-    }
-    const items = ensurePayslipBreakdown(slip).map(it => ({ ...it }));
-    setEditBasicSalary(Number(slip.basicSalary) || 0);
-    setEditLoanDeduction(Number(slip.loanDeduction) || 0);
-    setEditItems(items);
-    setNewCompName('');
-    setNewCompAmount('');
     setEditingPayslip(slip);
   };
 
-  const editPreviewTotals = React.useMemo(() => {
-    return recalculatePayslipTotals({
-      basicSalary: editBasicSalary,
-      itemBreakdown: editItems,
-      loanDeduction: editLoanDeduction,
-      recomputePercentageItems: false
-    });
-  }, [editBasicSalary, editItems, editLoanDeduction]);
-
-  const handleRecalculatePercentagesInEditor = () => {
-    const recomputed = recalculatePayslipTotals({
-      basicSalary: editBasicSalary,
-      itemBreakdown: editItems,
-      loanDeduction: editLoanDeduction,
-      recomputePercentageItems: true
-    });
-    setEditItems(recomputed.itemBreakdown);
-  };
-
-  const handleAddEditorComponent = () => {
-    const amt = Math.max(0, Number(newCompAmount) || 0);
-    if (!newCompName.trim()) return;
-    setEditItems(prev => [
-      ...prev,
-      {
-        itemId: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: newCompName.trim(),
-        category: newCompType,
-        basedOn: 'basic',
-        amount: amt,
-        percentage: 0,
-        isCustom: true,
-        isFixed: true
-      }
-    ]);
-    setNewCompName('');
-    setNewCompAmount('');
-  };
-
-  const handleSavePayslipComponents = () => {
-    if (!editingPayslip) return;
-    const res = updatePayslipComponents(editingPayslip.id, {
-      basicSalary: editBasicSalary,
-      itemBreakdown: editItems,
-      loanDeduction: editLoanDeduction,
-      recomputePercentageItems: false
+  const handleSaveEditedPayslip = (payload: {
+    payslipId: number;
+    basicSalary: number;
+    itemBreakdown: PayslipItemBreakdown[];
+    loanDeduction: number;
+    notes: string;
+  }) => {
+    const res = updatePayslipComponents(payload.payslipId, {
+      basicSalary: payload.basicSalary,
+      itemBreakdown: payload.itemBreakdown,
+      loanDeduction: payload.loanDeduction,
+      recomputePercentageItems: false,
+      notes: payload.notes
     });
     if (!res.success) {
       setPayrollToast({ message: res.error || 'Unable to update payslip components.', type: 'error' });
-      return;
+      return res;
     }
     if (selectedPayslip && res.payslip && selectedPayslip.id === res.payslip.id) {
       setSelectedPayslip(res.payslip);
     }
-    setEditingPayslip(null);
     setPayrollToast({
-      message: `Updated payslip for ${res.payslip?.employeeName}. Gross: ${activeCompany.currency}${res.payslip?.grossPay.toLocaleString()}, Net: ${activeCompany.currency}${res.payslip?.netPay.toLocaleString()}.`,
+      message: `Updated payslip #${res.payslip?.id} for ${res.payslip?.employeeName}. Gross: ${activeCompany.currency}${res.payslip?.grossPay.toLocaleString()}, Net: ${activeCompany.currency}${res.payslip?.netPay.toLocaleString()}.`,
       type: 'success'
     });
+    return res;
   };
 
   const handleSendSinglePayslip = (slip: Payslip) => {
@@ -382,7 +332,7 @@ EMP-004,2026-10,3800,450,850`
       .map(
         it => `<div class="row">
       <span style="color: #64748b;">${escapeHtml(it.name)}${it.percentage ? ` (${it.percentage}%)` : ''}:</span>
-      <span style="font-weight: 600; color: #e11d48;">-${currency} ${Number(it.amount || 0).toLocaleString()}</span>
+      <span style="font-weight: 600; color: #dc2626;">-${currency} ${Number(it.amount || 0).toLocaleString()}</span>
     </div>`
       )
       .join('');
@@ -428,9 +378,9 @@ EMP-004,2026-10,3800,450,850`
     .voucher-pill {
       font-size: 11px;
       font-weight: 700;
-      background: #ecfdf5;
-      color: #047857;
-      border: 1px solid #a7f3d0;
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #e2e8f0;
       padding: 4px 10px;
       border-radius: 9999px;
     }
@@ -462,12 +412,12 @@ EMP-004,2026-10,3800,450,850`
       border: 1px solid #e2e8f0;
     }
     .deductions-card {
-      background: #fff1f2;
-      border: 1px solid #fecdd3;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
     }
     .net-card {
-      background: #ecfdf5;
-      border: 1px solid #a7f3d0;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -558,7 +508,7 @@ EMP-004,2026-10,3800,450,850`
     ${earningsRowsHtml}
     <div class="row" style="border-top: 1px dashed #cbd5e1; margin-top: 4px; padding-top: 4px;">
       <span style="color: #475569; font-weight: 600;">Total Allowances / Earnings Components:</span>
-      <span style="font-weight: 600; color: #059669;">${currency} ${Number(slip.allowances || 0).toLocaleString()}</span>
+      <span style="font-weight: 600; color: #0f172a;">${currency} ${Number(slip.allowances || 0).toLocaleString()}</span>
     </div>
     <div class="row total" style="border-top: 1px solid #e2e8f0;">
       <span>Total Gross Pay (Basic + Allowances):</span>
@@ -567,23 +517,28 @@ EMP-004,2026-10,3800,450,850`
   </div>
 
   <div class="section-card deductions-card">
-    <div class="card-title" style="color: #e11d48;">Statutory & Payroll Deductions</div>
+    <div class="card-title" style="color: #dc2626;">Statutory & Payroll Deductions</div>
     ${deductionRowsHtml}
     ${slip.loanDeduction > 0 ? `
     <div class="row">
       <span style="color: #64748b;">Advance / Loan Recovery:</span>
-      <span style="font-weight: 600; color: #e11d48;">-${currency} ${Number(slip.loanDeduction || 0).toLocaleString()}</span>
+      <span style="font-weight: 600; color: #dc2626;">-${currency} ${Number(slip.loanDeduction || 0).toLocaleString()}</span>
     </div>` : ''}
-    <div class="row total" style="border-top: 1px solid #fecdd3; color: #9f1239;">
+    <div class="row total" style="border-top: 1px solid #fecaca; color: #991b1b;">
       <span>Total Deductions:</span>
       <span>-${currency} ${Number(slip.totalDeductions || 0).toLocaleString()}</span>
     </div>
   </div>
 
   <div class="net-card">
-    <span style="font-size: 13px; font-weight: 700; color: #065f46; text-transform: uppercase;">Net Take-Home Pay:</span>
-    <span style="font-size: 17px; font-weight: 800; font-family: monospace; color: #047857;">${currency} ${Number(slip.netPay || 0).toLocaleString()}</span>
+    <span style="font-size: 13px; font-weight: 700; color: #0f172a; text-transform: uppercase;">Net Take-Home Pay:</span>
+    <span style="font-size: 17px; font-weight: 800; font-family: monospace; color: #0f172a;">${currency} ${Number(slip.netPay || 0).toLocaleString()}</span>
   </div>
+  ${slip.notes ? `
+  <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 12px;">
+    <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #475569; margin-bottom: 3px;">Payroll Remarks / Adjustment Note</div>
+    <div style="color: #0f172a;">${escapeHtml(slip.notes)}</div>
+  </div>` : ''}
 
   <!-- Staff Bank Account & Remittance Details fetched from HR -->
   <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; margin-top: 12px; margin-bottom: 12px;">
@@ -766,7 +721,7 @@ EMP-004,2026-10,3800,450,850`
                     <Sliders size={14} /> Formula & Rates
                   </Button>
                   <HelpTip text="Configure PAYE tax brackets, employee/employer pension percentages, and NHF deduction formulas." />
-                  <Button size="sm" colorPalette="green" onClick={handleRunPayroll} fontWeight="bold">
+                  <Button size="sm" colorPalette="blue" onClick={handleRunPayroll} fontWeight="bold">
                     <Play size={14} fill="currentColor" /> Run Payroll
                   </Button>
                   <HelpTip text="Compute monthly payroll across active staff for the selected period and generate downloadable payslips." />
@@ -842,7 +797,7 @@ EMP-004,2026-10,3800,450,850`
                       <Heading size="md" color="#0f172a">{run.monthYear}</Heading>
                       <Text fontSize="11px" color="#94a3b8">
                         Processed on {run.processedDate}
-                        {run.status === 'Draft' ? ' • Editable until finalized' : ' • Components locked'}
+                        {run.status === 'Draft' ? ' • Draft run' : ' • Individual payslip edits logged to audit'}
                       </Text>
                     </Box>
                     <Badge colorPalette={getRunBadgeColor(run.status)} size="sm">
@@ -850,7 +805,7 @@ EMP-004,2026-10,3800,450,850`
                     </Badge>
                   </Flex>
 
-                  <SimpleGrid columns={{ base: 1, sm: 3 }} gap={2} my={3} p={3} bg="#f8fafc" borderRadius="10px" fontSize="xs">
+                  <SimpleGrid columns={{ base: 1, sm: 3 }} gap={2} my={3} p={3} bg="#f1f5f9" borderRadius="10px" fontSize="xs">
                     <Box>
                       <Text color="#64748b">Total Gross Pay:</Text>
                       <Text fontWeight="bold" fontFamily="mono">{activeCompany.currency} {run.totalGross.toLocaleString()}</Text>
@@ -861,7 +816,7 @@ EMP-004,2026-10,3800,450,850`
                     </Box>
                     <Box>
                       <Text color="#64748b">Net Payable:</Text>
-                      <Text fontWeight="bold" color="#059669" fontFamily="mono">{activeCompany.currency} {run.totalNet.toLocaleString()}</Text>
+                      <Text fontWeight="bold" color="#0f172a" fontFamily="mono">{activeCompany.currency} {run.totalNet.toLocaleString()}</Text>
                     </Box>
                   </SimpleGrid>
 
@@ -884,7 +839,7 @@ EMP-004,2026-10,3800,450,850`
                           colorPalette="blue"
                           onClick={() => {
                             finalizePayrollRun(run.id);
-                            setPayrollToast({ message: `Payroll run ${run.monthYear} finalized. Payslip amounts are now locked.`, type: 'success' });
+                            setPayrollToast({ message: `Payroll run ${run.monthYear} finalized.`, type: 'success' });
                           }}
                           fontWeight="bold"
                         >
@@ -893,24 +848,36 @@ EMP-004,2026-10,3800,450,850`
                       )}
 
                       {run.status === 'Finalized' && canApprovePayroll && (
-                        <Button
-                          size="xs"
-                          colorPalette="green"
-                          onClick={() => {
-                            markPayrollPaid(run.id);
-                            setPayrollToast({ message: `Payroll run ${run.monthYear} marked as Paid.`, type: 'success' });
-                          }}
-                          fontWeight="bold"
-                        >
-                          <Check size={12} /> Mark Paid
-                        </Button>
+                        <>
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            onClick={() => {
+                              reopenPayrollRun(run.id);
+                              setPayrollToast({ message: `Payroll run ${run.monthYear} reopened to Draft.`, type: 'success' });
+                            }}
+                          >
+                            <RotateCcw size={12} /> Reopen Draft
+                          </Button>
+                          <Button
+                            size="xs"
+                            colorPalette="blue"
+                            onClick={() => {
+                              markPayrollPaid(run.id);
+                              setPayrollToast({ message: `Payroll run ${run.monthYear} marked as Paid.`, type: 'success' });
+                            }}
+                            fontWeight="bold"
+                          >
+                            <Check size={12} /> Mark Paid
+                          </Button>
+                        </>
                       )}
 
                       {canEditPayroll && runSlips.length > 0 && (
                         <Button
                           size="xs"
                           variant={allSent ? 'outline' : 'solid'}
-                          colorPalette="teal"
+                          colorPalette="blue"
                           onClick={() => handleBulkSendRunPayslips(run.id)}
                         >
                           <Send size={12} /> {allSent ? 'Re-send Payslips' : `Send Payslips (${sentCount}/${runSlips.length})`}
@@ -930,7 +897,7 @@ EMP-004,2026-10,3800,450,850`
                 <Box>
                   <Heading size="sm" color="#0f172a">Individual Staff Payslips ({filteredPayslips.length})</Heading>
                   <Text fontSize="11px" color="#64748b">
-                    Edit individual components on Draft runs before finalizing, then send payslips directly to employees.
+                    Click Edit on any employee payslip to adjust basic salary, allowances, bonuses, deductions, or loan recovery; payroll totals update automatically.
                   </Text>
                 </Box>
 
@@ -993,11 +960,17 @@ EMP-004,2026-10,3800,450,850`
                 <Table.Body>
                   {filteredPayslips.map((slip) => {
                     const parentRun = payrollRuns.find(r => r.id === slip.payrollRunId);
-                    const isDraft = !parentRun || parentRun.status === 'Draft';
                     return (
                       <Table.Row key={slip.id}>
                         <Table.Cell>
-                          <Text fontWeight="bold" color="#0f172a">{slip.employeeName}</Text>
+                          <Flex align="center" gap={1.5}>
+                            <Text fontWeight="bold" color="#0f172a">{slip.employeeName}</Text>
+                            {slip.lastEditedAt && (
+                              <Badge size="xs" colorPalette="blue" variant="outline" title={`Edited ${new Date(slip.lastEditedAt).toLocaleString()}`}>
+                                Edited
+                              </Badge>
+                            )}
+                          </Flex>
                           <Text fontSize="10px" color="#64748b">{slip.employeeCode} • {slip.department}</Text>
                         </Table.Cell>
                         <Table.Cell>
@@ -1009,7 +982,7 @@ EMP-004,2026-10,3800,450,850`
                         <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono">
                           {activeCompany.currency} {slip.basicSalary.toLocaleString()}
                         </Table.Cell>
-                        <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" color="#059669">
+                        <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" color="#0f172a">
                           +{activeCompany.currency} {slip.allowances.toLocaleString()}
                         </Table.Cell>
                         <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" fontWeight="bold" color="#1e40af">
@@ -1018,7 +991,7 @@ EMP-004,2026-10,3800,450,850`
                         <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" color="#dc2626">
                           -{activeCompany.currency} {slip.totalDeductions.toLocaleString()}
                         </Table.Cell>
-                        <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" fontWeight="bold" color="#047857">
+                        <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" fontWeight="bold" color="#0f172a">
                           {activeCompany.currency} {slip.netPay.toLocaleString()}
                         </Table.Cell>
                         <Table.Cell>
@@ -1040,13 +1013,13 @@ EMP-004,2026-10,3800,450,850`
                         </Table.Cell>
                         <Table.Cell textAlign="right">
                           <Flex justify="flex-end" gap={1.5}>
-                            {canEditPayroll && isDraft && (
+                            {canEditPayroll && (
                               <Button
                                 size="xs"
-                                colorPalette="orange"
+                                colorPalette="blue"
                                 variant="outline"
                                 onClick={() => openPayslipEditor(slip)}
-                                title="Edit individual payslip components before finalizing"
+                                title="Edit individual payslip salary, allowances, deductions & notes"
                               >
                                 <Edit2 size={11} /> Edit
                               </Button>
@@ -1057,7 +1030,7 @@ EMP-004,2026-10,3800,450,850`
                             {canEditPayroll && (
                               <Button
                                 size="xs"
-                                colorPalette="teal"
+                                colorPalette="blue"
                                 variant={slip.sentToPortal ? 'outline' : 'solid'}
                                 onClick={() => handleSendSinglePayslip(slip)}
                                 title="Send payslip directly to employee"
@@ -1119,8 +1092,6 @@ EMP-004,2026-10,3800,450,850`
         const slipBreakdown = ensurePayslipBreakdown(selectedPayslip);
         const earningComponents = slipBreakdown.filter(b => b.category === 'earning');
         const deductionComponents = slipBreakdown.filter(b => b.category === 'deduction');
-        const parentRun = payrollRuns.find(r => r.id === selectedPayslip.payrollRunId);
-        const isDraftSlip = !parentRun || parentRun.status === 'Draft';
 
         return (
           <Box
@@ -1166,7 +1137,7 @@ EMP-004,2026-10,3800,450,850`
                   </Badge>
                 </Flex>
 
-                <Box my={2} p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                <Box my={2} p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
                   <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#2563eb" mb={2}>
                     Earnings &amp; Allowances
                   </Text>
@@ -1184,7 +1155,7 @@ EMP-004,2026-10,3800,450,850`
                   ))}
                   <Flex justify="space-between" py={0.5} borderTop="1px dashed #cbd5e1" mt={1} pt={1}>
                     <Text color="#475569" fontWeight="semibold">Total Allowances / Components:</Text>
-                    <Text fontWeight="semibold" color="#059669" fontFamily="mono">{activeCompany.currency} {selectedPayslip.allowances.toLocaleString()}</Text>
+                    <Text fontWeight="semibold" color="#0f172a" fontFamily="mono">{activeCompany.currency} {selectedPayslip.allowances.toLocaleString()}</Text>
                   </Flex>
                   <Flex justify="space-between" py={1} borderTop="1px solid #e2e8f0" mt={1}>
                     <Text fontWeight="bold">Total Gross Pay (Basic + Allowances):</Text>
@@ -1192,8 +1163,8 @@ EMP-004,2026-10,3800,450,850`
                   </Flex>
                 </Box>
 
-                <Box my={1} p={3} bg="#fff1f2" borderRadius="8px" border="1px solid #fecdd3">
-                  <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#e11d48" mb={2}>
+                <Box my={1} p={3} bg="#fef2f2" borderRadius="8px" border="1px solid #fecaca">
+                  <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#dc2626" mb={2}>
                     Statutory &amp; Other Deductions
                   </Text>
                   {deductionComponents.map((comp, idx) => (
@@ -1201,7 +1172,7 @@ EMP-004,2026-10,3800,450,850`
                       <Text color="#64748b">
                         {comp.name}{comp.percentage ? ` (${comp.percentage}%)` : ''}:
                       </Text>
-                      <Text fontWeight="semibold" color="#e11d48" fontFamily="mono">
+                      <Text fontWeight="semibold" color="#dc2626" fontFamily="mono">
                         -{activeCompany.currency} {Number(comp.amount || 0).toLocaleString()}
                       </Text>
                     </Flex>
@@ -1209,29 +1180,38 @@ EMP-004,2026-10,3800,450,850`
                   {selectedPayslip.loanDeduction > 0 && (
                     <Flex justify="space-between" py={0.5}>
                       <Text color="#64748b">Advance / Loan Recovery:</Text>
-                      <Text fontWeight="semibold" color="#e11d48" fontFamily="mono">
+                      <Text fontWeight="semibold" color="#dc2626" fontFamily="mono">
                         -{activeCompany.currency} {selectedPayslip.loanDeduction.toLocaleString()}
                       </Text>
                     </Flex>
                   )}
-                  <Flex justify="space-between" py={1} borderTop="1px solid #fecdd3" mt={1}>
-                    <Text fontWeight="bold" color="#9f1239">Total Deductions:</Text>
-                    <Text fontWeight="bold" color="#9f1239" fontFamily="mono">-{activeCompany.currency} {selectedPayslip.totalDeductions.toLocaleString()}</Text>
+                  <Flex justify="space-between" py={1} borderTop="1px solid #fecaca" mt={1}>
+                    <Text fontWeight="bold" color="#991b1b">Total Deductions:</Text>
+                    <Text fontWeight="bold" color="#991b1b" fontFamily="mono">-{activeCompany.currency} {selectedPayslip.totalDeductions.toLocaleString()}</Text>
                   </Flex>
                 </Box>
 
-                <Flex justify="space-between" p={3} bg="#ecfdf5" borderRadius="8px" border="1px solid #a7f3d0" align="center">
-                  <Text fontWeight="bold" color="#065f46" fontSize="sm">NET TAKE-HOME PAY:</Text>
-                  <Text fontWeight="bold" color="#047857" fontSize="md" fontFamily="mono">
+                <Flex justify="space-between" p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0" align="center">
+                  <Text fontWeight="bold" color="#0f172a" fontSize="sm">NET TAKE-HOME PAY:</Text>
+                  <Text fontWeight="bold" color="#0f172a" fontSize="md" fontFamily="mono">
                     {activeCompany.currency} {selectedPayslip.netPay.toLocaleString()}
                   </Text>
                 </Flex>
+
+                {selectedPayslip.notes && (
+                  <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                    <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#475569" mb={1}>
+                      Payroll Remarks / Adjustment Note
+                    </Text>
+                    <Text fontSize="xs" color="#0f172a">{selectedPayslip.notes}</Text>
+                  </Box>
+                )}
 
                 {/* Staff Bank Account & Remittance Details from HR */}
                 {(() => {
                   const emp = employees.find(e => e.id === selectedPayslip.employeeId || e.code.toLowerCase() === selectedPayslip.employeeCode.toLowerCase());
                   return (
-                    <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                    <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
                       <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#475569" mb={1.5}>
                         Bank Account &amp; Remittance Details (HR Personnel Record)
                       </Text>
@@ -1284,14 +1264,14 @@ EMP-004,2026-10,3800,450,850`
                   <Button size="xs" variant="ghost" onClick={handleDownloadPayslipDocument}>
                     <Download size={13} /> Download
                   </Button>
-                  {canEditPayroll && isDraftSlip && (
+                  {canEditPayroll && (
                     <Button
                       size="xs"
                       variant="outline"
-                      colorPalette="orange"
+                      colorPalette="blue"
                       onClick={() => openPayslipEditor(selectedPayslip)}
                     >
-                      <Edit2 size={13} /> Edit Components
+                      <Edit2 size={13} /> Edit Payslip
                     </Button>
                   )}
                 </Flex>
@@ -1299,7 +1279,7 @@ EMP-004,2026-10,3800,450,850`
                   {canEditPayroll && (
                     <Button
                       size="xs"
-                      colorPalette="teal"
+                      colorPalette="blue"
                       onClick={() => handleSendSinglePayslip(selectedPayslip)}
                     >
                       <Send size={13} /> {selectedPayslip.sentToPortal ? 'Resend to Employee' : 'Send to Employee'}
@@ -1318,235 +1298,15 @@ EMP-004,2026-10,3800,450,850`
         );
       })()}
 
-      {/* Modal: Edit Individual Payslip Components (Draft Runs Only) */}
-      {editingPayslip && (
-        <Box
-          position="fixed"
-          inset="0"
-          zIndex="1500"
-          bg="rgba(15, 23, 42, 0.65)"
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          p={{ base: 2, sm: 4 }}
-        >
-          <Box bg="white" borderRadius="16px" maxW="680px" w="100%" p={{ base: 4, sm: 6 }} border="1px solid #e2e8f0" boxShadow="2xl" maxH="92vh" overflowY="auto">
-            <Flex justify="space-between" align="center" borderBottom="1px solid #e2e8f0" pb={3} mb={4}>
-              <Box>
-                <Heading size="md" color="#0f172a">
-                  Edit Payslip Components — {editingPayslip.employeeName}
-                </Heading>
-                <Text fontSize="xs" color="#64748b">
-                  {editingPayslip.employeeCode} • {getPayslipMonth(editingPayslip)} (Draft — editable prior to finalization)
-                </Text>
-              </Box>
-              <Button size="xs" variant="ghost" onClick={() => setEditingPayslip(null)}>
-                <X size={16} />
-              </Button>
-            </Flex>
-
-            <Stack gap={4}>
-              {/* Basic Salary & Loan Recovery */}
-              <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
-                <Box>
-                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>
-                    Basic Salary ({activeCompany.currency})
-                  </Text>
-                  <Input
-                    size="sm"
-                    type="number"
-                    min={0}
-                    value={editBasicSalary}
-                    onChange={e => setEditBasicSalary(Math.max(0, Number(e.target.value) || 0))}
-                  />
-                </Box>
-                <Box>
-                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>
-                    Loan / Salary Advance Recovery ({activeCompany.currency})
-                  </Text>
-                  <Input
-                    size="sm"
-                    type="number"
-                    min={0}
-                    value={editLoanDeduction}
-                    onChange={e => setEditLoanDeduction(Math.max(0, Number(e.target.value) || 0))}
-                  />
-                </Box>
-              </SimpleGrid>
-
-              {/* Earnings Components */}
-              <Box p={3.5} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
-                <Flex justify="space-between" align="center" mb={2.5}>
-                  <Text fontSize="xs" fontWeight="bold" color="#2563eb" textTransform="uppercase">
-                    Earning &amp; Allowance Components
-                  </Text>
-                  <Button size="xs" variant="outline" onClick={handleRecalculatePercentagesInEditor}>
-                    <RotateCcw size={11} /> Recalculate % Rules
-                  </Button>
-                </Flex>
-
-                <Stack gap={2}>
-                  {editItems.map((item, idx) => item.category === 'earning' ? (
-                    <Flex key={`earn-${idx}`} gap={2} align="center">
-                      <Input
-                        size="xs"
-                        bg="white"
-                        flex="1"
-                        value={item.name}
-                        onChange={e =>
-                          setEditItems(prev => prev.map((it, i) => (i === idx ? { ...it, name: e.target.value } : it)))
-                        }
-                      />
-                      <Input
-                        size="xs"
-                        bg="white"
-                        w="130px"
-                        type="number"
-                        min={0}
-                        value={item.amount}
-                        onChange={e =>
-                          setEditItems(prev =>
-                            prev.map((it, i) => (i === idx ? { ...it, amount: Math.max(0, Number(e.target.value) || 0), isFixed: true } : it))
-                          )
-                        }
-                      />
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        colorPalette="red"
-                        onClick={() => setEditItems(prev => prev.filter((_, i) => i !== idx))}
-                        aria-label="Remove component"
-                      >
-                        <Trash2 size={13} />
-                      </Button>
-                    </Flex>
-                  ) : null)}
-                </Stack>
-              </Box>
-
-              {/* Deduction Components */}
-              <Box p={3.5} bg="#fff1f2" borderRadius="10px" border="1px solid #fecdd3">
-                <Text fontSize="xs" fontWeight="bold" color="#e11d48" textTransform="uppercase" mb={2.5}>
-                  Statutory &amp; Deduction Components
-                </Text>
-
-                <Stack gap={2}>
-                  {editItems.map((item, idx) => item.category === 'deduction' ? (
-                    <Flex key={`ded-${idx}`} gap={2} align="center">
-                      <Input
-                        size="xs"
-                        bg="white"
-                        flex="1"
-                        value={item.name}
-                        onChange={e =>
-                          setEditItems(prev => prev.map((it, i) => (i === idx ? { ...it, name: e.target.value } : it)))
-                        }
-                      />
-                      <Input
-                        size="xs"
-                        bg="white"
-                        w="130px"
-                        type="number"
-                        min={0}
-                        value={item.amount}
-                        onChange={e =>
-                          setEditItems(prev =>
-                            prev.map((it, i) => (i === idx ? { ...it, amount: Math.max(0, Number(e.target.value) || 0), isFixed: true } : it))
-                          )
-                        }
-                      />
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        colorPalette="red"
-                        onClick={() => setEditItems(prev => prev.filter((_, i) => i !== idx))}
-                        aria-label="Remove deduction"
-                      >
-                        <Trash2 size={13} />
-                      </Button>
-                    </Flex>
-                  ) : null)}
-                </Stack>
-              </Box>
-
-              {/* Add Custom Component */}
-              <Box p={3} bg="white" borderRadius="10px" border="1px dashed #cbd5e1">
-                <Text fontSize="11px" fontWeight="bold" color="#475569" mb={2}>
-                  Add Custom Payslip Component
-                </Text>
-                <Flex gap={2} wrap="wrap" align="center">
-                  <Input
-                    size="xs"
-                    flex="1"
-                    minW="150px"
-                    placeholder="Component name (e.g. Overtime, Bonus, Penalty)"
-                    value={newCompName}
-                    onChange={e => setNewCompName(e.target.value)}
-                  />
-                  <NativeSelect.Root size="xs" w="120px">
-                    <NativeSelect.Field
-                      value={newCompType}
-                      onChange={e => setNewCompType(e.target.value as 'earning' | 'deduction')}
-                    >
-                      <option value="earning">Earning (+)</option>
-                      <option value="deduction">Deduction (-)</option>
-                    </NativeSelect.Field>
-                  </NativeSelect.Root>
-                  <Input
-                    size="xs"
-                    w="110px"
-                    type="number"
-                    min={0}
-                    placeholder="Amount"
-                    value={newCompAmount}
-                    onChange={e => setNewCompAmount(e.target.value)}
-                  />
-                  <Button size="xs" colorPalette="blue" variant="outline" onClick={handleAddEditorComponent}>
-                    <Plus size={12} /> Add
-                  </Button>
-                </Flex>
-              </Box>
-
-              {/* Real-Time Reconciled Totals */}
-              <SimpleGrid columns={{ base: 2, sm: 4 }} gap={2.5} p={3.5} bg="#0f172a" color="white" borderRadius="12px">
-                <Box>
-                  <Text fontSize="10px" color="#94a3b8" textTransform="uppercase">Allowances</Text>
-                  <Text fontSize="sm" fontWeight="bold" fontFamily="mono" color="#34d399">
-                    +{activeCompany.currency} {editPreviewTotals.allowances.toLocaleString()}
-                  </Text>
-                </Box>
-                <Box>
-                  <Text fontSize="10px" color="#94a3b8" textTransform="uppercase">Gross Pay</Text>
-                  <Text fontSize="sm" fontWeight="bold" fontFamily="mono" color="#60a5fa">
-                    {activeCompany.currency} {editPreviewTotals.grossPay.toLocaleString()}
-                  </Text>
-                </Box>
-                <Box>
-                  <Text fontSize="10px" color="#94a3b8" textTransform="uppercase">Total Deductions</Text>
-                  <Text fontSize="sm" fontWeight="bold" fontFamily="mono" color="#f87171">
-                    -{activeCompany.currency} {editPreviewTotals.totalDeductions.toLocaleString()}
-                  </Text>
-                </Box>
-                <Box>
-                  <Text fontSize="10px" color="#94a3b8" textTransform="uppercase">Net Take-Home</Text>
-                  <Text fontSize="sm" fontWeight="black" fontFamily="mono" color="#4ade80">
-                    {activeCompany.currency} {editPreviewTotals.netPay.toLocaleString()}
-                  </Text>
-                </Box>
-              </SimpleGrid>
-
-              <Flex justify="flex-end" gap={2} pt={2}>
-                <Button size="sm" variant="outline" onClick={() => setEditingPayslip(null)}>
-                  Cancel
-                </Button>
-                <Button size="sm" colorPalette="blue" onClick={handleSavePayslipComponents}>
-                  <Save size={14} /> Save Payslip Changes
-                </Button>
-              </Flex>
-            </Stack>
-          </Box>
-        </Box>
-      )}
+      {/* Modal: Edit Individual Payslip */}
+      <PayslipEditorModal
+        payslip={editingPayslip}
+        parentRun={editingPayslip ? payrollRuns.find(r => r.id === editingPayslip.payrollRunId) : null}
+        currency={activeCompany.currency}
+        structureItems={payrollStructure?.items || []}
+        onClose={() => setEditingPayslip(null)}
+        onSave={handleSaveEditedPayslip}
+      />
 
       {/* CSV Import Modal */}
       {showImportModal && (
@@ -1629,7 +1389,7 @@ EMP-004,2026-10,3800,450,850`
             </Text>
 
             {/* Active Formula Summary */}
-            <Box p={3} mb={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+            <Box p={3} mb={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
               <Flex justify="space-between" align="center" mb={1.5}>
                 <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                   Active Calculation Formula ({formulaItems.filter(i => i.isActive).length} Components)
@@ -1770,7 +1530,7 @@ EMP-004,2026-10,3800,450,850`
               <Button size="sm" variant="outline" onClick={() => { setShowConfirmRunModal(false); setIsEditingInRunModal(false); }}>
                 Cancel
               </Button>
-              <Button size="sm" colorPalette="green" onClick={handleConfirmRunPayroll} fontWeight="bold">
+              <Button size="sm" colorPalette="blue" onClick={handleConfirmRunPayroll} fontWeight="bold">
                 Run Calculations
               </Button>
             </Flex>

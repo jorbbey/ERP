@@ -238,16 +238,16 @@ export const PayrollStructureTab: React.FC = () => {
         <Box
           p={3.5}
           borderRadius="10px"
-          bg="#f0fdf4"
-          border="1px solid #bbf7d0"
-          color="#166534"
+          bg="#f8fafc"
+          border="1px solid #e2e8f0"
+          color="#0f172a"
           fontSize="xs"
           display="flex"
           justifyContent="space-between"
           alignItems="center"
         >
           <Flex align="center" gap={2}>
-            <CheckCircle2 size={16} color="#16a34a" />
+            <CheckCircle2 size={16} color="#0f172a" />
             <Text fontWeight="medium">{toastMessage}</Text>
           </Flex>
           <Button size="xs" variant="ghost" onClick={() => setToastMessage(null)}>
@@ -262,10 +262,10 @@ export const PayrollStructureTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" color="#64748b" fontWeight="medium">Configured Allowances</Text>
-              <Heading size="lg" color="#16a34a" mt={1}>{activeEarnings.length} Active</Heading>
+              <Heading size="lg" color="#15803d" mt={1}>{activeEarnings.length} Active</Heading>
               <Text fontSize="11px" color="#15803d" mt={0.5}>+{totalEarningsPct.toFixed(1)}% total additions</Text>
             </Box>
-            <Box p={2.5} bg="#dcfce7" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#15803d" borderRadius="10px">
               <Plus size={20} />
             </Box>
           </Flex>
@@ -308,7 +308,7 @@ export const PayrollStructureTab: React.FC = () => {
               </Heading>
               <Text fontSize="11px" color="#64748b" mt={0.5}>Mandatory employee rate</Text>
             </Box>
-            <Box p={2.5} bg="#f8fafc" color="#475569" borderRadius="10px" border="1px solid #e2e8f0">
+            <Box p={2.5} bg="#f1f5f9" color="#475569" borderRadius="10px" border="1px solid #e2e8f0">
               <Building2 size={20} />
             </Box>
           </Flex>

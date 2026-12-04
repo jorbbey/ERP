@@ -67,7 +67,7 @@ export const PurchaseOrderVoucherModal: React.FC<PurchaseOrderVoucherModalProps>
         </Flex>
 
         {/* Explicit Non-Proof-of-Payment Notice */}
-        <Flex align="center" gap={2} p={2.5} mb={4} bg="#fffbeb" border="1px solid #fde68a" borderRadius="8px" fontSize="11px" color="#92400e">
+        <Flex align="center" gap={2} p={2.5} mb={4} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="8px" fontSize="11px" color="#0f172a">
           <AlertTriangle size={15} />
           <Text>
             <strong>Notice:</strong> This Purchase Order is an order commitment only and is <strong>NOT proof of payment</strong>.
@@ -84,7 +84,7 @@ export const PurchaseOrderVoucherModal: React.FC<PurchaseOrderVoucherModalProps>
             <Text color="#64748b" mt={1}>Tel: {po.supplierPhone || '+234 803 555 0192'}</Text>
             <Text color="#64748b">Payment Terms: <Text as="span" fontWeight="semibold" color="#0f172a">{po.paymentTerms}</Text></Text>
             {po.serviceCategory && (
-              <Text color="#64748b">Service Category: <Text as="span" fontWeight="semibold" color="#7c3aed">{po.serviceCategory}</Text></Text>
+              <Text color="#64748b">Service Category: <Text as="span" fontWeight="semibold" color="#2563eb">{po.serviceCategory}</Text></Text>
             )}
           </Box>
           <Box>
@@ -101,7 +101,7 @@ export const PurchaseOrderVoucherModal: React.FC<PurchaseOrderVoucherModalProps>
             {po.requisitionNo && (
               <Flex align="center" gap={1.5} mt={1}>
                 <Text fontSize="10px" color="#64748b">Originating Requisition:</Text>
-                <Badge size="xs" colorPalette="purple">{po.requisitionNo}</Badge>
+                <Badge size="xs" colorPalette="blue">{po.requisitionNo}</Badge>
               </Flex>
             )}
           </Box>
@@ -142,13 +142,13 @@ export const PurchaseOrderVoucherModal: React.FC<PurchaseOrderVoucherModalProps>
 
         {/* Financial Summary */}
         <Flex justify="flex-end" mb={4}>
-          <Box w={{ base: '100%', sm: '320px' }} fontSize="xs" p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+          <Box w={{ base: '100%', sm: '320px' }} fontSize="xs" p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
             <Flex justify="space-between" py={1} borderBottom="1px solid #edf2f7">
               <Text color="#64748b">Subtotal Net Amount:</Text>
               <Text fontWeight="semibold">{currency} {(Number(po.subtotal) || Number(po.totalAmount) || 0).toLocaleString()}</Text>
             </Flex>
             {Boolean(po.discountAmount && po.discountAmount > 0) && (
-              <Flex justify="space-between" py={1} borderBottom="1px solid #edf2f7" color="#16a34a">
+              <Flex justify="space-between" py={1} borderBottom="1px solid #edf2f7" color="#0f172a">
                 <Text>Commercial Discount:</Text>
                 <Text>- {currency} {(Number(po.discountAmount) || 0).toLocaleString()}</Text>
               </Flex>
@@ -164,8 +164,8 @@ export const PurchaseOrderVoucherModal: React.FC<PurchaseOrderVoucherModalProps>
               <Text color="#2563eb">{currency} {(Number(po.totalAmount) || 0).toLocaleString()}</Text>
             </Flex>
             <Flex justify="space-between" py={1} borderTop="1px dashed #cbd5e1" mt={1}>
-              <Text color="#16a34a">Verified Paid (Payment Vouchers):</Text>
-              <Text fontWeight="bold" color="#16a34a">{currency} {paySummary.paidAmount.toLocaleString()}</Text>
+              <Text color="#15803d">Verified Paid (Payment Vouchers):</Text>
+              <Text fontWeight="bold" color="#15803d">{currency} {paySummary.paidAmount.toLocaleString()}</Text>
             </Flex>
             <Flex justify="space-between" py={0.5}>
               <Text color="#64748b">Unpaid Balance:</Text>
@@ -212,12 +212,12 @@ export const PurchaseOrderVoucherModal: React.FC<PurchaseOrderVoucherModalProps>
           <Box>
             <Box h="40px" borderBottom="1px dashed #94a3b8" mb={2} display="flex" alignItems="flex-end" justifyContent="center">
               {po.status === 'approved' || po.status === 'received' || po.status === 'partially_received' ? (
-                <Flex align="center" gap={1} color="#16a34a">
+                <Flex align="center" gap={1} color="#15803d">
                   <CheckCircle2 size={13} />
                   <Text fontSize="10px" fontWeight="bold">{po.approvedBy || 'Managing Director'}</Text>
                 </Flex>
               ) : (
-                <Text fontSize="10px" color="#d97706" fontStyle="italic">Pending Executive Signoff</Text>
+                <Text fontSize="10px" color="#b45309" fontStyle="italic">Pending Executive Signoff</Text>
               )}
             </Box>
             <Text fontWeight="bold" color="#0f172a">Executive Authorizer</Text>

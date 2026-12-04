@@ -542,7 +542,7 @@ export const QSCalculatorModal: React.FC<QSCalculatorModalProps> = ({
                       {wetVolume > 0 ? Math.round(concreteMatCost / wetVolume).toLocaleString() : 0} / m³
                     </Text>
                   </Box>
-                  <Text fontSize="xl" fontWeight="bold" color="#059669">
+                  <Text fontSize="xl" fontWeight="bold" color="#0f172a">
                     {currency}
                     {Math.round(concreteMatCost).toLocaleString()}
                   </Text>
@@ -717,7 +717,7 @@ export const QSCalculatorModal: React.FC<QSCalculatorModalProps> = ({
                       {netWallArea > 0 ? Math.round(blockTotalCost / netWallArea).toLocaleString() : 0} / m²
                     </Text>
                   </Box>
-                  <Text fontSize="xl" fontWeight="bold" color="#059669">
+                  <Text fontSize="xl" fontWeight="bold" color="#0f172a">
                     {currency}
                     {Math.round(blockTotalCost).toLocaleString()}
                   </Text>
@@ -862,7 +862,7 @@ export const QSCalculatorModal: React.FC<QSCalculatorModalProps> = ({
                       {Math.round(((unitWeightKgPerM * 12) / 1000) * rebarTonPrice).toLocaleString()}
                     </Text>
                   </Box>
-                  <Text fontSize="xl" fontWeight="bold" color="#059669">
+                  <Text fontSize="xl" fontWeight="bold" color="#0f172a">
                     {currency}
                     {Math.round(rebarCost).toLocaleString()}
                   </Text>
@@ -1050,7 +1050,7 @@ export const QSCalculatorModal: React.FC<QSCalculatorModalProps> = ({
                       {Math.round(directExcCost).toLocaleString()}
                     </Text>
                   </Box>
-                  <Text fontSize="xl" fontWeight="bold" color="#059669">
+                  <Text fontSize="xl" fontWeight="bold" color="#0f172a">
                     {currency}
                     {Math.round(grandBoqTotal).toLocaleString()}
                   </Text>

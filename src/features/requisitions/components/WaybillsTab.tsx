@@ -155,7 +155,7 @@ export const WaybillsTab: React.FC = () => {
                         {wb.status === 'Delivered' ? 'DELIVERED AT SITE' : 'IN TRANSIT'}
                       </Badge>
                       {wb.receivedBy && (
-                        <Text fontSize="10px" color="#16a34a" mt={0.5}>Received by: {wb.receivedBy}</Text>
+                        <Text fontSize="10px" color="#0f172a" mt={0.5}>Received by: {wb.receivedBy}</Text>
                       )}
                     </Table.Cell>
                     <Table.Cell fontSize="xs" textAlign="right">
@@ -164,7 +164,7 @@ export const WaybillsTab: React.FC = () => {
                           <Eye size={13} />
                         </Button>
                         {wb.status === 'In Transit' && canReceive && (
-                          <Button size="xs" colorPalette="green" onClick={() => setReceivingWaybill(wb)} title="Confirm Receipt">
+                          <Button size="xs" colorPalette="blue" onClick={() => setReceivingWaybill(wb)} title="Confirm Receipt">
                             <CheckCircle2 size={13} /> Confirm Receipt
                           </Button>
                         )}
@@ -191,12 +191,12 @@ export const WaybillsTab: React.FC = () => {
 
             <form onSubmit={handleConfirmReceipt}>
               <Stack gap={3}>
-                <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
+                <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
                   <Text fontWeight="bold" color="#334155" mb={1}>Materials to Receive:</Text>
                   {(receivingWaybill.items || []).map((i, idx) => (
                     <Flex key={idx} justify="space-between" py={0.5}>
                       <Text>{i.itemName}</Text>
-                      <Text fontWeight="bold" color="#16a34a">{i.quantityDispatched} {i.unit}</Text>
+                      <Text fontWeight="bold" color="#0f172a">{i.quantityDispatched} {i.unit}</Text>
                     </Flex>
                   ))}
                 </Box>
@@ -220,7 +220,7 @@ export const WaybillsTab: React.FC = () => {
                   <Button size="sm" variant="outline" onClick={() => setReceivingWaybill(null)}>
                     Cancel
                   </Button>
-                  <Button size="sm" colorPalette="green" type="submit">
+                  <Button size="sm" colorPalette="blue" type="submit">
                     Acknowledge Delivery
                   </Button>
                 </Flex>
@@ -248,7 +248,7 @@ export const WaybillsTab: React.FC = () => {
             </Flex>
 
             {/* Information Grid */}
-            <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4} fontSize="xs" mb={4} p={3} bg="#f8fafc" borderRadius="10px">
+            <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4} fontSize="xs" mb={4} p={3} bg="#f1f5f9" borderRadius="10px">
               <Box>
                 <Text color="#64748b">Dispatched From:</Text>
                 <Text fontWeight="bold" color="#0f172a">{viewingWaybill.sourceWarehouseName}</Text>

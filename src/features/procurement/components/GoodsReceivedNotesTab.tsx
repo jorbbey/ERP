@@ -259,14 +259,14 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
           <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
             {activeCompany.currency} {totalValueReceived.toLocaleString()}
           </Text>
-          <Text fontSize="11px" color="#16a34a" mt={0.5}>{goodsReceivedNotes.length} GRNs logged in warehouse</Text>
+          <Text fontSize="11px" color="#0f172a" mt={0.5}>{goodsReceivedNotes.length} GRNs logged in warehouse</Text>
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Passed Quality Inspection</Text>
           <Flex align="center" gap={1.5} mt={1}>
-            <ShieldCheck size={18} color="#16a34a" />
-            <Text fontSize="xl" fontWeight="black" color="#16a34a">{totalAcceptedCount}</Text>
+            <ShieldCheck size={18} color="#0f172a" />
+            <Text fontSize="xl" fontWeight="black" color="#0f172a">{totalAcceptedCount}</Text>
           </Flex>
           <Text fontSize="11px" color="#64748b" mt={0.5}>100% compliant materials</Text>
         </Card.Root>
@@ -274,8 +274,8 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Conditional Acceptance</Text>
           <Flex align="center" gap={1.5} mt={1}>
-            <AlertTriangle size={18} color="#d97706" />
-            <Text fontSize="xl" fontWeight="black" color="#d97706">{conditionalCount}</Text>
+            <AlertTriangle size={18} color="#0f172a" />
+            <Text fontSize="xl" fontWeight="black" color="#0f172a">{conditionalCount}</Text>
           </Flex>
           <Text fontSize="11px" color="#94a3b8" mt={0.5}>Minor deviation noted</Text>
         </Card.Root>
@@ -315,7 +315,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
         <Flex gap={2}>
           <Button
             size="sm"
-            colorPalette="purple"
+            colorPalette="blue"
             fontWeight="semibold"
             disabled={eligiblePOs.length === 0}
             onClick={() => setShowCreateModal(true)}
@@ -398,7 +398,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
             ) : (
               filteredGRNs.map((grn) => (
                 <Table.Row key={grn.id} _hover={{ bg: '#fbfcfd' }}>
-                  <Table.Cell fontWeight="bold" fontFamily="mono" color="#9333ea">
+                  <Table.Cell fontWeight="bold" fontFamily="mono" color="#2563eb">
                     {grn.grnNumber}
                   </Table.Cell>
 
@@ -481,7 +481,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
             {/* Action Bar */}
             <Flex justify="space-between" align="center" pb={4} mb={4} borderBottom="1px solid #e2e8f0" wrap="wrap" gap={2}>
               <Flex align="center" gap={2}>
-                <Badge size="md" colorPalette="purple" fontFamily="mono" fontSize="sm">
+                <Badge size="md" colorPalette="blue" fontFamily="mono" fontSize="sm">
                   {viewingGRN.grnNumber}
                 </Badge>
                 <Badge
@@ -511,7 +511,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
                   <Text fontSize="xs" color="#64748b">Central Warehouse Yard • Gate 2 Weighbridge</Text>
                 </Box>
                 <Box textAlign={{ base: 'left', sm: 'right' }}>
-                  <Heading size="lg" color="#9333ea" letterSpacing="tight">GOODS RECEIVED NOTE</Heading>
+                  <Heading size="lg" color="#2563eb" letterSpacing="tight">GOODS RECEIVED NOTE</Heading>
                   <Text fontSize="xs" fontFamily="mono" fontWeight="bold" color="#0f172a">
                     GRN NO: {viewingGRN.grnNumber}
                   </Text>
@@ -569,7 +569,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
                         </Table.Cell>
                         <Table.Cell fontSize="xs" textAlign="center">{item.quantityOrdered} {item.unit}</Table.Cell>
                         <Table.Cell fontSize="xs" textAlign="center" fontWeight="bold">{item.quantityReceived}</Table.Cell>
-                        <Table.Cell fontSize="xs" textAlign="center" color="#16a34a" fontWeight="bold">
+                        <Table.Cell fontSize="xs" textAlign="center" color="#0f172a" fontWeight="bold">
                           {item.quantityAccepted}
                         </Table.Cell>
                         <Table.Cell fontSize="xs" textAlign="center" color={item.quantityRejected > 0 ? '#dc2626' : '#64748b'} fontWeight="bold">
@@ -586,7 +586,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
 
               {/* Total Value */}
               <Flex justify="flex-end" mb={6}>
-                <Box w={{ base: '100%', sm: '260px' }} p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0" fontSize="xs">
+                <Box w={{ base: '100%', sm: '260px' }} p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0" fontSize="xs">
                   <Flex justify="space-between" fontWeight="bold" color="#0f172a">
                     <Text>Total Credited to Stores:</Text>
                     <Text>{activeCompany.currency} {(viewingGRN.totalReceivedValue || viewingGRN.totalValueReceived || 0).toLocaleString()}</Text>
@@ -596,7 +596,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
 
               {/* Remarks */}
               {viewingGRN.remarks && (
-                <Box mb={6} p={3} bg="#f8fafc" borderRadius="6px" fontSize="11px" color="#475569">
+                <Box mb={6} p={3} bg="#f1f5f9" borderRadius="6px" fontSize="11px" color="#475569">
                   <Text fontWeight="bold" color="#334155" mb={1}>Inspector Remarks & Material Compliance Log:</Text>
                   <Text>{viewingGRN.remarks}</Text>
                 </Box>
@@ -737,7 +737,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
                 </SimpleGrid>
 
                 {/* Inspection Status */}
-                <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
                   <Text fontWeight="bold" color="#0f172a" mb={2}>Quality & Compliance Sign-Off</Text>
                   <Flex gap={4}>
                     <Button
@@ -771,7 +771,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
                 </Box>
 
                 {/* Items Receiving Table */}
-                <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                   <Heading size="xs" color="#0f172a" mb={2}>Verify Incoming Quantities by Item</Heading>
 
                   <Box overflowX="auto">
@@ -859,7 +859,7 @@ export const GoodsReceivedNotesTab: React.FC<GoodsReceivedNotesTabProps> = ({
                   <Button size="sm" variant="outline" onClick={() => setShowCreateModal(false)}>
                     Cancel
                   </Button>
-                  <Button size="sm" colorPalette="purple" type="submit" fontWeight="semibold">
+                  <Button size="sm" colorPalette="blue" type="submit" fontWeight="semibold">
                     Confirm Receipt & Update Inventory Stock
                   </Button>
                 </Flex>

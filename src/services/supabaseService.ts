@@ -209,7 +209,7 @@ const TABLE_MAPPERS: Record<string, TableMapper> = {
       name: cleanStr(c.name, 'Company'),
       code: cleanStr(c.code, `CMP-${c.id}`),
       currency: cleanStr(c.currency, '₦'),
-      theme_color: cleanStr(c.themeColor, '#0284c7'),
+      theme_color: cleanStr(c.themeColor, '#2563eb'),
       logo_path: cleanOptStr(c.logoPath),
       address: cleanStr(c.address, 'Lagos, Nigeria'),
       tax_number: cleanOptStr(c.taxNumber),

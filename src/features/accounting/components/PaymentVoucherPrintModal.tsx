@@ -108,7 +108,7 @@ export const PaymentVoucherPrintModal: React.FC<{
             <Text fontSize="sm" color="#0f172a" mb={4}>{voucher.paymentPurpose}</Text>
             <Flex justify="space-between" align="center" pt={3} borderTop="2px solid #0f172a">
               <Text fontSize="sm" fontWeight="bold" color="#0f172a">TOTAL VOUCHER AMOUNT</Text>
-              <Text fontSize="2xl" fontWeight="black" fontFamily="mono" color="#059669">
+              <Text fontSize="2xl" fontWeight="black" fontFamily="mono" color="#0f172a">
                 {voucher.currency} {voucher.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Text>
             </Flex>
@@ -130,27 +130,27 @@ export const PaymentVoucherPrintModal: React.FC<{
 
           {/* 4-Column Authorization Sign-Off Block */}
           <SimpleGrid columns={{ base: 2, md: 4 }} gap={3} mt={6} pt={4} borderTop="1px dashed #cbd5e1" fontSize="xs">
-            <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+            <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
               <Text fontSize="10px" fontWeight="bold" color="#64748b">PREPARED BY</Text>
               <Text fontWeight="bold" color="#0f172a" mt={1}>{voucher.preparedBy}</Text>
               <Text fontSize="10px" color="#64748b">{voucher.preparedByRole || 'Accounts'}</Text>
               <Text fontSize="10px" color="#94a3b8" fontFamily="mono" mt={1}>{voucher.preparedAt}</Text>
             </Box>
-            <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+            <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
               <Text fontSize="10px" fontWeight="bold" color="#64748b">REVIEWED &amp; VERIFIED</Text>
               <Text fontWeight="bold" color="#0f172a" mt={1}>{voucher.reviewedBy || 'Pending'}</Text>
               <Text fontSize="10px" color="#64748b">{voucher.reviewedByRole || '—'}</Text>
               <Text fontSize="10px" color="#94a3b8" fontFamily="mono" mt={1}>{voucher.reviewedAt || '—'}</Text>
             </Box>
-            <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+            <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
               <Text fontSize="10px" fontWeight="bold" color="#64748b">APPROVED BY</Text>
               <Text fontWeight="bold" color="#0f172a" mt={1}>{voucher.approvedBy || 'Pending'}</Text>
               <Text fontSize="10px" color="#64748b">{voucher.approvedByRole || '—'}</Text>
               <Text fontSize="10px" color="#94a3b8" fontFamily="mono" mt={1}>{voucher.approvedAt || '—'}</Text>
             </Box>
-            <Box p={3} bg={voucher.status === 'Paid' ? '#f0fdf4' : '#f8fafc'} borderRadius="8px" border="1px solid" borderColor={voucher.status === 'Paid' ? '#86efac' : '#e2e8f0'}>
+            <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid" borderColor="#e2e8f0">
               <Flex align="center" gap={1}>
-                {voucher.status === 'Paid' && <CheckCircle2 size={12} color="#16a34a" />}
+                {voucher.status === 'Paid' && <CheckCircle2 size={12} color="#15803d" />}
                 <Text fontSize="10px" fontWeight="bold" color={voucher.status === 'Paid' ? '#166534' : '#64748b'}>DISBURSED / PAID BY</Text>
               </Flex>
               <Text fontWeight="bold" color="#0f172a" mt={1}>{voucher.paidBy || 'Not Yet Paid'}</Text>

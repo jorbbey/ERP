@@ -252,7 +252,7 @@ export const BenefitsPage: React.FC = () => {
                     step="250000"
                     value={monthlySpend}
                     onChange={(e) => setMonthlySpend(Number(e.target.value))}
-                    style={{ width: '100%', cursor: 'pointer', accentColor: '#16a34a' }}
+                    style={{ width: '100%', cursor: 'pointer', accentColor: '#2563eb' }}
                   />
                   <Flex justify="space-between" fontSize="10px" color="#94a3b8" mt={1}>
                     <Text>₦500k</Text>
@@ -265,7 +265,7 @@ export const BenefitsPage: React.FC = () => {
                 <Box>
                   <Flex justify="space-between" align="center" mb={2}>
                     <Text fontSize="xs" fontWeight="bold" color="#334155">Total Site Workforce (Biometric Count)</Text>
-                    <Badge size="sm" colorPalette="purple" variant="subtle" fontWeight="bold">
+                    <Badge size="sm" colorPalette="blue" variant="subtle" fontWeight="bold">
                       {laborCount} Personnel
                     </Badge>
                   </Flex>
@@ -276,7 +276,7 @@ export const BenefitsPage: React.FC = () => {
                     step="10"
                     value={laborCount}
                     onChange={(e) => setLaborCount(Number(e.target.value))}
-                    style={{ width: '100%', cursor: 'pointer', accentColor: '#7c3aed' }}
+                    style={{ width: '100%', cursor: 'pointer', accentColor: '#2563eb' }}
                   />
                   <Flex justify="space-between" fontSize="10px" color="#94a3b8" mt={1}>
                     <Text>20 Workers</Text>
@@ -298,7 +298,7 @@ export const BenefitsPage: React.FC = () => {
                     NET ANNUAL GAIN
                   </Badge>
                 </Flex>
-                <Heading size="3xl" color="#4ade80" fontWeight="black" mb={6}>
+                <Heading size="3xl" color="#60a5fa" fontWeight="black" mb={6}>
                   ₦{totalAnnualBenefit.toLocaleString()}
                 </Heading>
 

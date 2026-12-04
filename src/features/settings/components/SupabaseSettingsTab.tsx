@@ -174,7 +174,7 @@ export const SupabaseSettingsTab: React.FC = () => {
         <Flex justify="space-between" align={{ base: 'flex-start', md: 'center' }} direction={{ base: 'column', md: 'row' }} gap={3}>
           <Box>
             <Flex align="center" gap={2.5}>
-              <Box p={2} bg="#ecfdf5" color="#059669" borderRadius="10px">
+              <Box p={2} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
                 <Database size={22} />
               </Box>
               <Box>
@@ -268,7 +268,7 @@ export const SupabaseSettingsTab: React.FC = () => {
             mb={4}
             p={3}
             borderRadius="10px"
-            bg={config.source === 'local' ? '#eff6ff' : '#ecfdf5'}
+            bg="#eff6ff"
             border={config.source === 'local' ? '1px solid #bfdbfe' : '1px solid #a7f3d0'}
             color={config.source === 'local' ? '#1e40af' : '#065f46'}
             fontSize="xs"
@@ -289,9 +289,9 @@ export const SupabaseSettingsTab: React.FC = () => {
             mb={4}
             p={3}
             borderRadius="10px"
-            bg="#fffbeb"
-            border="1px solid #fde68a"
-            color="#92400e"
+            bg="#f8fafc"
+            border="1px solid #e2e8f0"
+            color="#0f172a"
             fontSize="xs"
           >
             <Flex align="flex-start" gap={2}>
@@ -311,9 +311,9 @@ export const SupabaseSettingsTab: React.FC = () => {
             mb={4}
             p={3}
             borderRadius="10px"
-            bg="#fffbeb"
-            border="1px solid #fde68a"
-            color="#92400e"
+            bg="#f8fafc"
+            border="1px solid #e2e8f0"
+            color="#0f172a"
             fontSize="xs"
           >
             <Text fontWeight="semibold" mb={1}>
@@ -454,7 +454,7 @@ export const SupabaseSettingsTab: React.FC = () => {
           </Button>
         </Flex>
         {!canManageDatabase && (
-          <Text fontSize="11px" color="#b45309" mt={2}>
+          <Text fontSize="11px" color="#0f172a" mt={2}>
             Database push is locked: sign in with an active Super Admin or authorized Settings Manager account to sync workspace records.
           </Text>
         )}
@@ -525,7 +525,7 @@ export const SupabaseSettingsTab: React.FC = () => {
             </Button>
             <Button
               size="xs"
-              bg={copiedMigration ? '#16a34a' : '#2563eb'}
+              bg={copiedMigration ? '#1d4ed8' : '#2563eb'}
               color="white"
               onClick={handleCopyMigration}
             >
@@ -579,7 +579,7 @@ export const SupabaseSettingsTab: React.FC = () => {
             </Button>
             <Button
               size="xs"
-              bg={copied ? '#16a34a' : '#0f172a'}
+              bg={copied ? '#2563eb' : '#0f172a'}
               color="white"
               onClick={handleCopySchema}
             >

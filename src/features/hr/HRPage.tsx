@@ -89,7 +89,7 @@ export const HRPage: React.FC = () => {
             <Badge colorPalette="blue" size="md" px={3} py={1}>
               {employees.length} Personnel
             </Badge>
-            <Badge colorPalette="purple" size="md" px={3} py={1}>
+            <Badge colorPalette="blue" size="md" px={3} py={1}>
               {departments.length} Divisions
             </Badge>
           </Flex>

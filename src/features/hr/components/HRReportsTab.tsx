@@ -123,7 +123,7 @@ export const HRReportsTab: React.FC = () => {
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Total Headcount</Text>
               <Heading size="xl" color="#0f172a" mt={1}>{totalEmployees}</Heading>
-              <Text fontSize="11px" color="#059669" mt={1}>{activeEmployees.length} on active roster</Text>
+              <Text fontSize="11px" color="#15803d" mt={1}>{activeEmployees.length} on active roster</Text>
             </Box>
             <Box p={3} borderRadius="12px" bg="#eff6ff" color="#2563eb">
               <Users size={22} />
@@ -135,10 +135,10 @@ export const HRReportsTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Punctuality Score</Text>
-              <Heading size="xl" color="#059669" mt={1}>{punctualityRate}%</Heading>
-              <Text fontSize="11px" color="#059669" mt={1}>{onTimeCount} on-time shift punches</Text>
+              <Heading size="xl" color="#0f172a" mt={1}>{punctualityRate}%</Heading>
+              <Text fontSize="11px" color="#0f172a" mt={1}>{onTimeCount} on-time shift punches</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#ecfdf5" color="#059669">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <Clock size={22} />
             </Box>
           </Flex>
@@ -148,10 +148,10 @@ export const HRReportsTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Authorized Leaves</Text>
-              <Heading size="xl" color="#d97706" mt={1}>{approvedLeaves.length}</Heading>
-              <Text fontSize="11px" color="#d97706" mt={1}>Approved YTD</Text>
+              <Heading size="xl" color="#0f172a" mt={1}>{approvedLeaves.length}</Heading>
+              <Text fontSize="11px" color="#0f172a" mt={1}>Approved YTD</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#fffbeb" color="#d97706">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <Calendar size={22} />
             </Box>
           </Flex>
@@ -186,7 +186,7 @@ export const HRReportsTab: React.FC = () => {
 
             <Stack gap={4}>
               {deptStats.map(d => (
-                <Box key={d.name} p={3} bg="#f8fafc" borderRadius="12px" border="1px solid #f1f5f9">
+                <Box key={d.name} p={3} bg="#f1f5f9" borderRadius="12px" border="1px solid #f1f5f9">
                   <Flex justify="space-between" align="center" mb={1}>
                     <Text fontWeight="bold" fontSize="xs" color="#0f172a">{d.name}</Text>
                     <Text fontWeight="mono" fontSize="xs" color="#2563eb">
@@ -200,7 +200,7 @@ export const HRReportsTab: React.FC = () => {
                   </Progress.Root>
                   <Flex justify="space-between" fontSize="11px" color="#64748b">
                     <Text>Monthly Base Salary Bill:</Text>
-                    <Text fontWeight="bold" color="#059669">
+                    <Text fontWeight="bold" color="#0f172a">
                       {activeCompany.currency} {d.wageBill.toLocaleString()}
                     </Text>
                   </Flex>
@@ -220,7 +220,7 @@ export const HRReportsTab: React.FC = () => {
             </Text>
 
             <Stack gap={3.5}>
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                 <Flex justify="space-between" align="center">
                   <Text fontSize="xs" fontWeight="semibold" color="#0f172a">Annual Vacation Leaves</Text>
                   <Badge colorPalette="blue" size="sm">{annualLeavesCount} Granted</Badge>
@@ -228,7 +228,7 @@ export const HRReportsTab: React.FC = () => {
                 <Text fontSize="11px" color="#64748b" mt={1}>Statutory 21 days annual allowance</Text>
               </Box>
 
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                 <Flex justify="space-between" align="center">
                   <Text fontSize="xs" fontWeight="semibold" color="#0f172a">Medical & Sick Leaves</Text>
                   <Badge colorPalette="green" size="sm">{sickLeavesCount} Granted</Badge>
@@ -236,7 +236,7 @@ export const HRReportsTab: React.FC = () => {
                 <Text fontSize="11px" color="#64748b" mt={1}>Doctor-certified recuperation</Text>
               </Box>
 
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                 <Flex justify="space-between" align="center">
                   <Text fontSize="xs" fontWeight="semibold" color="#0f172a">Casual Emergency Leaves</Text>
                   <Badge colorPalette="yellow" size="sm">{casualLeavesCount} Granted</Badge>

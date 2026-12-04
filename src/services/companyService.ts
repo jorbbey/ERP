@@ -66,7 +66,7 @@ export const companyService = {
       name: data.companyName.trim(),
       code: cleanCode,
       currency: data.currency || '₦',
-      themeColor: '#0284c7',
+      themeColor: '#2563eb',
       address: data.businessAddress.trim() || `${data.country} Headquarters`,
       taxNumber: `TIN-${Math.floor(1000000 + Math.random() * 9000000)}`,
       phone: data.contactPhone.trim(),

@@ -212,7 +212,7 @@ export const AttendanceTab: React.FC = () => {
                 <SimpleGrid columns={{ base: 1, sm: 3 }} gap={2} mt={2} pt={2} borderTop="1px solid #334155" fontSize="11px">
                   <Box>
                     <Text color="#64748b">In:</Text>
-                    <Text fontWeight="mono" color="#4ade80">{userTodayAttendance.checkIn || '—'}</Text>
+                    <Text fontWeight="mono" color="#60a5fa">{userTodayAttendance.checkIn || '—'}</Text>
                   </Box>
                   <Box>
                     <Text color="#64748b">Out:</Text>
@@ -237,7 +237,7 @@ export const AttendanceTab: React.FC = () => {
               <Button
                 flex="1"
                 size="sm"
-                colorPalette="green"
+                colorPalette="blue"
                 disabled={!!userTodayAttendance?.checkIn}
                 onClick={handleClockIn}
                 fontWeight="bold"
@@ -263,14 +263,14 @@ export const AttendanceTab: React.FC = () => {
           <SimpleGrid columns={{ base: 2, sm: 2, md: 4 }} gap={3} h="100%">
             <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Present Today</Text>
-              <Heading size="xl" color="#059669" mt={2}>{presentCount}</Heading>
-              <Text fontSize="11px" color="#059669" mt={1}>On-Time Arrivals</Text>
+              <Heading size="xl" color="#0f172a" mt={2}>{presentCount}</Heading>
+              <Text fontSize="11px" color="#0f172a" mt={1}>On-Time Arrivals</Text>
             </Card.Root>
 
             <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Late Arrivals</Text>
-              <Heading size="xl" color="#d97706" mt={2}>{lateCount}</Heading>
-              <Text fontSize="11px" color="#d97706" mt={1}>After 08:15 AM</Text>
+              <Heading size="xl" color="#0f172a" mt={2}>{lateCount}</Heading>
+              <Text fontSize="11px" color="#0f172a" mt={1}>After 08:15 AM</Text>
             </Card.Root>
 
             <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
@@ -505,7 +505,7 @@ export const AttendanceTab: React.FC = () => {
 
           {pendingCorrections.length === 0 ? (
             <Box p={8} textAlign="center" color="#94a3b8" fontSize="xs">
-              <CheckCircle2 size={32} color="#059669" style={{ margin: '0 auto 8px auto' }} />
+              <CheckCircle2 size={32} color="#15803d" style={{ margin: '0 auto 8px auto' }} />
               No pending attendance correction requests. All records are verified!
             </Box>
           ) : (
@@ -542,7 +542,7 @@ export const AttendanceTab: React.FC = () => {
                         <Flex justify="flex-end" gap={2}>
                           <Button
                             size="xs"
-                            colorPalette="green"
+                            colorPalette="blue"
                             onClick={() => decideAttendanceCorrection(c.id, 'Approved', 'Approved by supervisor')}
                           >
                             Approve

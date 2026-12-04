@@ -488,6 +488,7 @@ interface ERPContextType {
   updatePayrollStructure: (structure: PayrollCalculationStructure) => void;
   processPayrollMonth: (monthYear: string, customItems?: PayrollCalculationItem[]) => void;
   finalizePayrollRun: (runId: number) => void;
+  reopenPayrollRun: (runId: number) => void;
   markPayrollPaid: (runId: number) => void;
   importPayrollCSV: (csvContent: string) => { success: boolean; run?: PayrollRun; error?: string };
   updatePayslipComponents: (
@@ -497,6 +498,7 @@ interface ERPContextType {
       itemBreakdown: PayslipItemBreakdown[];
       loanDeduction: number;
       recomputePercentageItems?: boolean;
+      notes?: string;
     }
   ) => { success: boolean; payslip?: Payslip; run?: PayrollRun; error?: string };
   sendPayslipToEmployee: (
@@ -806,7 +808,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     name: 'Apex Construction & Civil Works Ltd',
     code: 'APEX-CIVIL',
     currency: '₦',
-    themeColor: '#0284c7',
+    themeColor: '#2563eb',
     address: 'Plot 14 Victoria Island Commercial Corridor, Lagos, Nigeria',
     taxNumber: 'TIN-8849201-NG',
     phone: '+234 803 234 8900',
@@ -5059,7 +5061,29 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       userRole: activeRole,
       module: 'Payroll',
       action: 'Payroll Run Finalized',
-      details: `Finalized payroll run for ${targetRun?.monthYear || `#${runId}`}; individual payslip components are now locked.`
+      details: `Finalized payroll run for ${targetRun?.monthYear || `#${runId}`}.`
+    });
+  };
+
+  const reopenPayrollRun = (runId: number) => {
+    if (
+      !canPerform('payroll', 'approve') &&
+      !canPerform('payroll', 'manage') &&
+      !['Managing Director', 'Finance Manager', 'Super Admin'].includes(activeRole)
+    ) {
+      return;
+    }
+    const targetRun = payrollRuns.find(r => r.id === runId);
+    payrollService.reopenPayrollRun(runId);
+    setPayrollRuns(erpStorage.getPayrollRuns());
+    addAuditLog({
+      companyId: targetRun?.companyId || tenantCompanyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Payroll',
+      action: 'Payroll Run Reopened to Draft',
+      details: `Reopened payroll run ${targetRun?.monthYear || `#${runId}`} from ${targetRun?.status || 'Finalized'} back to Draft for batch adjustments.`
     });
   };
 
@@ -5108,23 +5132,37 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       itemBreakdown: PayslipItemBreakdown[];
       loanDeduction: number;
       recomputePercentageItems?: boolean;
+      notes?: string;
     }
   ) => {
-    if (!canPerform('payroll', 'edit') && !canPerform('payroll', 'manage')) {
-      return { success: false, error: 'Permission Denied: Payroll edit rights required to modify payslip components.' };
+    const canEditPayslip =
+      canPerform('payroll', 'edit') ||
+      canPerform('payroll', 'manage') ||
+      canPerform('payroll', 'create') ||
+      ['Managing Director', 'Finance Manager', 'Accountant', 'HR Manager', 'Super Admin'].includes(activeRole);
+    if (!canEditPayslip) {
+      return { success: false, error: 'Permission Denied: Payroll edit rights required to modify individual payslips.' };
     }
-    const res = payrollService.updatePayslipComponents(payslipId, updates);
+    const existingSlip = payslips.find(s => s.id === payslipId);
+    const parentRun = existingSlip ? payrollRuns.find(r => r.id === existingSlip.payrollRunId) : undefined;
+    const res = payrollService.updatePayslipComponents(payslipId, {
+      ...updates,
+      editedBy: currentUserName || activeRole,
+      allowPostFinalizationEdit: true
+    });
     if (res.success && res.payslip) {
       setPayslips(erpStorage.getPayslips());
       setPayrollRuns(erpStorage.getPayrollRuns());
+      const runStatusLabel = parentRun?.status ? ` (${parentRun.status} run)` : '';
+      const noteSuffix = updates.notes?.trim() ? ` Note: ${updates.notes.trim()}` : '';
       addAuditLog({
         companyId: res.payslip.companyId || tenantCompanyId,
         userId: currentUser?.id,
         userName: currentUserName,
         userRole: activeRole,
         module: 'Payroll',
-        action: 'Payslip Components Edited',
-        details: `Edited draft payslip for ${res.payslip.employeeName} (${res.payslip.employeeCode}): Gross ${activeCompany.currency}${res.payslip.grossPay.toLocaleString()}, Deductions ${activeCompany.currency}${res.payslip.totalDeductions.toLocaleString()}, Net ${activeCompany.currency}${res.payslip.netPay.toLocaleString()}.`
+        action: 'Individual Payslip Edited',
+        details: `Edited payslip #${res.payslip.id} for ${res.payslip.employeeName} (${res.payslip.employeeCode})${runStatusLabel}: Gross ${activeCompany.currency}${res.payslip.grossPay.toLocaleString()}, Deductions ${activeCompany.currency}${res.payslip.totalDeductions.toLocaleString()}, Net ${activeCompany.currency}${res.payslip.netPay.toLocaleString()}.${noteSuffix}`
       });
     }
     return res;
@@ -5727,7 +5765,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       type: 'group',
       members: Array.from(new Set([currentUserName, ...data.members])),
       admins: [currentUserName],
-      avatarColor: data.avatarColor || '#00a884',
+      avatarColor: data.avatarColor || '#2563eb',
       createdBy: currentUserName,
       createdAt: new Date().toISOString().split('T')[0],
       isSystem: false
@@ -6135,6 +6173,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         payslips: scopedPayslips,
         processPayrollMonth,
         finalizePayrollRun,
+        reopenPayrollRun,
         markPayrollPaid,
         importPayrollCSV,
         updatePayslipComponents,

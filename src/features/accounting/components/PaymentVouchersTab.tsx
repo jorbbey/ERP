@@ -406,7 +406,7 @@ export const CreatePaymentVoucherModal: React.FC<{
                     </Box>
                     <Box>
                       <Text color="#64748b">Paid via Vouchers</Text>
-                      <Text fontWeight="bold" fontFamily="mono" color="#059669">{currency}{selectedPOSummary.paidAmount.toLocaleString()}</Text>
+                      <Text fontWeight="bold" fontFamily="mono" color="#15803d">{currency}{selectedPOSummary.paidAmount.toLocaleString()}</Text>
                     </Box>
                     <Box>
                       <Text color="#64748b">Remaining Unallocated</Text>
@@ -422,10 +422,10 @@ export const CreatePaymentVoucherModal: React.FC<{
                 )}
               </Box>
             ) : (
-              <Box p={3.5} bg="#faf5ff" borderRadius="12px" border="1px solid #d8b4fe">
+              <Box p={3.5} bg="#f8fafc" borderRadius="12px" border="1px solid #bfdbfe">
                 <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
                   <Box>
-                    <Text fontSize="xs" fontWeight="bold" color="#581c87" mb={1}>Link Maintenance / Repair Record (Optional)</Text>
+                    <Text fontSize="xs" fontWeight="bold" color="#1e3a8a" mb={1}>Link Maintenance / Repair Record (Optional)</Text>
                     <NativeSelect.Root size="sm" bg="white">
                       <NativeSelect.Field value={selectedMaintenanceId} onChange={e => handleMaintenanceChange(e.target.value)}>
                         <option value="">— Direct Vendor Service (No Maintenance Record) —</option>
@@ -441,7 +441,7 @@ export const CreatePaymentVoucherModal: React.FC<{
                     </NativeSelect.Root>
                   </Box>
                   <Box>
-                    <Text fontSize="xs" fontWeight="bold" color="#581c87" mb={1}>Service Category *</Text>
+                    <Text fontSize="xs" fontWeight="bold" color="#1e3a8a" mb={1}>Service Category *</Text>
                     <NativeSelect.Root size="sm" bg="white">
                       <NativeSelect.Field value={serviceCategory} onChange={e => setServiceCategory(e.target.value)}>
                         {SERVICE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -451,7 +451,7 @@ export const CreatePaymentVoucherModal: React.FC<{
                 </SimpleGrid>
                 <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3} mt={2.5}>
                   <Box>
-                    <Text fontSize="xs" fontWeight="bold" color="#581c87" mb={1}>Registered Supplier / Vendor (Optional)</Text>
+                    <Text fontSize="xs" fontWeight="bold" color="#1e3a8a" mb={1}>Registered Supplier / Vendor (Optional)</Text>
                     <NativeSelect.Root size="sm" bg="white">
                       <NativeSelect.Field value={selectedSupplierId} onChange={e => handleSupplierChange(e.target.value)}>
                         <option value="">— Select Existing Vendor or Type Below —</option>
@@ -460,12 +460,12 @@ export const CreatePaymentVoucherModal: React.FC<{
                     </NativeSelect.Root>
                   </Box>
                   <Box>
-                    <Text fontSize="xs" fontWeight="bold" color="#581c87" mb={1}>Service Invoice / Job Sheet Ref</Text>
+                    <Text fontSize="xs" fontWeight="bold" color="#1e3a8a" mb={1}>Service Invoice / Job Sheet Ref</Text>
                     <Input size="sm" bg="white" placeholder="e.g. SRV-INV-2026-042" value={serviceReference} onChange={e => setServiceReference(e.target.value)} />
                   </Box>
                 </SimpleGrid>
                 {selectedMaint && selectedMaintSummary && (
-                  <Text fontSize="11px" color="#6b21a8" mt={2}>
+                  <Text fontSize="11px" color="#1d4ed8" mt={2}>
                     Maintenance Cost: <strong>{currency}{selectedMaint.cost.toLocaleString()}</strong> • Already Paid: <strong>{currency}{selectedMaintSummary.paidAmount.toLocaleString()}</strong> • Remaining Allocatable: <strong>{currency}{selectedMaintSummary.remainingAllocatable.toLocaleString()}</strong>
                   </Text>
                 )}
@@ -525,7 +525,7 @@ export const CreatePaymentVoucherModal: React.FC<{
             </Box>
 
             {/* Supporting Invoice / Receipt Upload */}
-            <Box p={3} border="1px dashed #cbd5e1" borderRadius="10px" bg="#f8fafc">
+            <Box p={3} border="1px dashed #cbd5e1" borderRadius="10px" bg="#f1f5f9">
               <Flex justify="space-between" align="center" wrap="wrap" gap={2}>
                 <HStack gap={2}>
                   <Upload size={15} color="#2563eb" />
@@ -763,7 +763,7 @@ export const PaymentVoucherDetailModal: React.FC<{
                 borderRadius="10px"
                 border="1px solid"
                 borderColor={st.done ? '#86efac' : '#e2e8f0'}
-                bg={st.done ? '#f0fdf4' : '#f8fafc'}
+                bg={st.done ? '#eff6ff' : '#f8fafc'}
               >
                 <Text fontSize="10px" fontWeight="bold" color={st.done ? '#166534' : '#64748b'}>
                   {idx + 1}. {st.label.toUpperCase()}
@@ -776,9 +776,9 @@ export const PaymentVoucherDetailModal: React.FC<{
 
           {/* Amount & Source Info */}
           <SimpleGrid columns={{ base: 1, md: 3 }} gap={3}>
-            <Box p={3.5} bg="#ecfdf5" border="1px solid #a7f3d0" borderRadius="10px">
-              <Text fontSize="10px" fontWeight="bold" color="#065f46">VOUCHER AMOUNT</Text>
-              <Text fontSize="xl" fontWeight="black" fontFamily="mono" color="#047857">
+            <Box p={3.5} bg="#f8fafc" border="1px solid #e2e8f0" borderRadius="10px">
+              <Text fontSize="10px" fontWeight="bold" color="#0f172a">VOUCHER AMOUNT</Text>
+              <Text fontSize="xl" fontWeight="black" fontFamily="mono" color="#0f172a">
                 {voucher.currency}{voucher.amount.toLocaleString()}
               </Text>
             </Box>
@@ -828,7 +828,7 @@ export const PaymentVoucherDetailModal: React.FC<{
             ) : (
               <Stack gap={1.5}>
                 {voucher.attachments.map(att => (
-                  <Flex key={att.id} justify="space-between" align="center" p={2.5} bg="#f8fafc" border="1px solid #e2e8f0" borderRadius="8px">
+                  <Flex key={att.id} justify="space-between" align="center" p={2.5} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="8px">
                     <HStack gap={2}>
                       <FileText size={14} color="#2563eb" />
                       <Badge size="xs" colorPalette="blue">{att.category || 'Document'}</Badge>
@@ -868,7 +868,7 @@ export const PaymentVoucherDetailModal: React.FC<{
               />
               <Flex gap={2} wrap="wrap">
                 {canReview && voucher.status === 'Prepared' && (
-                  <Button size="sm" bg="#d97706" color="white" _hover={{ bg: '#b45309' }} onClick={handleReview}>
+                  <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={handleReview}>
                     <FileCheck size={14} /> Mark Reviewed &amp; Verified
                   </Button>
                 )}
@@ -886,18 +886,18 @@ export const PaymentVoucherDetailModal: React.FC<{
 
           {/* Payment Disbursement Box (ONLY when Approved) */}
           {voucher.status === 'Approved' && canPay && (
-            <Box p={4} bg="#ecfdf5" border="1px solid #6ee7b7" borderRadius="12px">
-              <Flex align="center" gap={2} mb={3} color="#065f46">
+            <Box p={4} bg="#f8fafc" border="1px solid #e2e8f0" borderRadius="12px">
+              <Flex align="center" gap={2} mb={3} color="#15803d">
                 <CreditCard size={16} />
                 <Text fontSize="xs" fontWeight="bold">RECORD PAYMENT DISBURSEMENT (FINALIZES PAYMENT)</Text>
               </Flex>
               <SimpleGrid columns={{ base: 1, sm: 3 }} gap={3} mb={3}>
                 <Box>
-                  <Text fontSize="11px" fontWeight="bold" color="#065f46" mb={1}>Payment Date *</Text>
+                  <Text fontSize="11px" fontWeight="bold" color="#0f172a" mb={1}>Payment Date *</Text>
                   <Input type="date" size="sm" bg="white" value={payDate} onChange={e => setPayDate(e.target.value)} />
                 </Box>
                 <Box>
-                  <Text fontSize="11px" fontWeight="bold" color="#065f46" mb={1}>Payment Method *</Text>
+                  <Text fontSize="11px" fontWeight="bold" color="#0f172a" mb={1}>Payment Method *</Text>
                   <NativeSelect.Root size="sm" bg="white">
                     <NativeSelect.Field value={payMethod} onChange={e => setPayMethod(e.target.value)}>
                       {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
@@ -905,7 +905,7 @@ export const PaymentVoucherDetailModal: React.FC<{
                   </NativeSelect.Root>
                 </Box>
                 <Box>
-                  <Text fontSize="11px" fontWeight="bold" color="#065f46" mb={1}>Bank / Cheque Ref # *</Text>
+                  <Text fontSize="11px" fontWeight="bold" color="#0f172a" mb={1}>Bank / Cheque Ref # *</Text>
                   <Input size="sm" bg="white" placeholder="Unique payment ref #" value={payRef} onChange={e => setPayRef(e.target.value)} />
                 </Box>
               </SimpleGrid>
@@ -918,11 +918,11 @@ export const PaymentVoucherDetailModal: React.FC<{
                     style={{ display: 'none' }}
                     onChange={e => handleQuickAttach(e, 'receipt')}
                   />
-                  <Flex align="center" gap={1.5} px={3} py={1.5} bg="white" border="1px solid #6ee7b7" borderRadius="8px" fontSize="xs" fontWeight="semibold" color="#065f46">
+                  <Flex align="center" gap={1.5} px={3} py={1.5} bg="white" border="1px solid #e2e8f0" borderRadius="8px" fontSize="xs" fontWeight="semibold" color="#0f172a">
                     <Upload size={13} /> {receiptDoc ? `Receipt: ${receiptDoc.name}` : 'Attach Bank Receipt / Teller (Optional)'}
                   </Flex>
                 </label>
-                <Button size="sm" bg="#059669" color="white" _hover={{ bg: '#047857' }} onClick={handleRecordPayment}>
+                <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={handleRecordPayment}>
                   <CheckCircle2 size={14} /> Confirm &amp; Mark Paid
                 </Button>
               </Flex>
@@ -934,7 +934,7 @@ export const PaymentVoucherDetailModal: React.FC<{
             <Text fontSize="xs" fontWeight="bold" color="#334155" mb={2}>PAYMENT HISTORY &amp; AUDIT TRAIL</Text>
             <Stack gap={2}>
               {(voucher.auditTrail || []).map(step => (
-                <Box key={step.id} p={2.5} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                <Box key={step.id} p={2.5} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
                   <Flex justify="space-between" align="center" wrap="wrap" gap={1}>
                     <HStack gap={2}>
                       <Badge size="xs" colorPalette={step.action === 'Payment Recorded' ? 'green' : step.action === 'Rejected' ? 'red' : 'blue'}>
@@ -1058,16 +1058,16 @@ export const PaymentVouchersTab: React.FC<{
           </Text>
         </Card.Root>
         <Card.Root p={4} bg="white" border="1px solid #e2e8f0" borderRadius="12px">
-          <Text fontSize="11px" color="#d97706" fontWeight="bold">AWAITING REVIEW / APPROVAL</Text>
-          <Text fontSize="lg" fontWeight="black" color="#b45309" fontFamily="mono">{currency}{totalAwaitingApproval.toLocaleString()}</Text>
+          <Text fontSize="11px" color="#0f172a" fontWeight="bold">AWAITING REVIEW / APPROVAL</Text>
+          <Text fontSize="lg" fontWeight="black" color="#0f172a" fontFamily="mono">{currency}{totalAwaitingApproval.toLocaleString()}</Text>
         </Card.Root>
         <Card.Root p={4} bg="white" border="1px solid #e2e8f0" borderRadius="12px">
           <Text fontSize="11px" color="#2563eb" fontWeight="bold">APPROVED FOR DISBURSEMENT</Text>
           <Text fontSize="lg" fontWeight="black" color="#1d4ed8" fontFamily="mono">{currency}{totalApprovedPendingPay.toLocaleString()}</Text>
         </Card.Root>
-        <Card.Root p={4} bg="#f0fdf4" border="1px solid #bbf7d0" borderRadius="12px">
-          <Text fontSize="11px" color="#166534" fontWeight="bold">VERIFIED PAID DISBURSEMENTS</Text>
-          <Text fontSize="lg" fontWeight="black" color="#047857" fontFamily="mono">{currency}{totalPaid.toLocaleString()}</Text>
+        <Card.Root p={4} bg="#f8fafc" border="1px solid #e2e8f0" borderRadius="12px">
+          <Text fontSize="11px" color="#15803d" fontWeight="bold">VERIFIED PAID DISBURSEMENTS</Text>
+          <Text fontSize="lg" fontWeight="black" color="#15803d" fontFamily="mono">{currency}{totalPaid.toLocaleString()}</Text>
         </Card.Root>
       </SimpleGrid>
 
@@ -1127,9 +1127,9 @@ export const PaymentVouchersTab: React.FC<{
               </Button>
               <Button
                 size="xs"
-                bg="#7c3aed"
+                bg="#2563eb"
                 color="white"
-                _hover={{ bg: '#6d28d9' }}
+                _hover={{ bg: '#1d4ed8' }}
                 onClick={() => {
                   setPrefillPOId(undefined);
                   setPrefillMaintId(undefined);

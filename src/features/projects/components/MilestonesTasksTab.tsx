@@ -244,15 +244,15 @@ export const MilestonesTasksTab: React.FC<MilestonesTasksTabProps> = ({ project 
               <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                 Field Tasks Completed
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#15803d" mt={1}>
                 {completedTasks} / {currentTasks.length} Completed
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#15803d" borderRadius="10px">
               <CheckSquare size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={2}>
             Detailed engineer punch-list items
           </Text>
         </Card.Root>
@@ -263,15 +263,15 @@ export const MilestonesTasksTab: React.FC<MilestonesTasksTabProps> = ({ project 
               <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                 Active Pending Tasks
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#d97706" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#b45309" mt={1}>
                 {currentTasks.filter(t => t.status !== 'completed').length} Pending
               </Text>
             </Box>
-            <Box p={2.5} bg="#fffbeb" color="#d97706" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#b45309" borderRadius="10px">
               <Clock size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#d97706" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={2}>
             Requires on-site execution
           </Text>
         </Card.Root>
@@ -433,10 +433,10 @@ export const MilestonesTasksTab: React.FC<MilestonesTasksTabProps> = ({ project 
                         <Text fontSize="10px" color="#94a3b8">No BOQ items linked</Text>
                       ) : (
                         <Box>
-                          <Badge size="xs" colorPalette="purple" variant="subtle">
+                          <Badge size="xs" colorPalette="blue" variant="subtle">
                             {linkedBoqs.length} BOQ Line(s) • {currency}{linkedTotal.toLocaleString()}
                           </Badge>
-                          <Text fontSize="10px" color="#16a34a" fontWeight="semibold" mt={0.5}>
+                          <Text fontSize="10px" color="#2563eb" fontWeight="semibold" mt={0.5}>
                             EV: {currency}{Math.round(earnedValue).toLocaleString()} ({pct}%)
                           </Text>
                         </Box>

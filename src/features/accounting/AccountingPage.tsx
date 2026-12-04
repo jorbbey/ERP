@@ -195,7 +195,7 @@ export const AccountingPage: React.FC = () => {
               <Building2 size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={2}>
             Cash, inventory, plant &amp; site equipment
           </Text>
         </Card.Root>
@@ -231,11 +231,11 @@ export const AccountingPage: React.FC = () => {
                 </Text>
                 <HelpTip label="Recognized revenue from certified project IPCs, progress billings, and RMC concrete sales." />
               </Flex>
-              <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {activeCompany.currency} {(totalRevenue / 1000000).toFixed(2)}M
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <TrendingUp size={20} />
             </Box>
           </Flex>
@@ -257,7 +257,7 @@ export const AccountingPage: React.FC = () => {
                 {activeCompany.currency} {(netOperatingProfit / 1000000).toFixed(2)}M
               </Text>
             </Box>
-            <Box p={2.5} bg="#f8fafc" color="#0f172a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <Scale size={20} />
             </Box>
           </Flex>
@@ -435,7 +435,7 @@ export const AccountingPage: React.FC = () => {
               {accountsLedger.filter(a => a.type === 'Revenue').map(r => (
                 <Flex key={r.id} justify="space-between" py={1.5} borderBottom="1px dashed #e2e8f0">
                   <Text color="#475569">{r.name}</Text>
-                  <Text fontWeight="bold" color="#16a34a">{r.balance.toLocaleString()}</Text>
+                  <Text fontWeight="bold" color="#0f172a">{r.balance.toLocaleString()}</Text>
                 </Flex>
               ))}
               <Flex justify="space-between" pt={2} fontWeight="bold" color="#0f172a">
@@ -514,10 +514,10 @@ export const AccountingPage: React.FC = () => {
               {accountsLedger.filter(a => a.type === 'Equity').map(eq => (
                 <Flex key={eq.id} justify="space-between" py={1.5} borderBottom="1px dashed #e2e8f0">
                   <Text color="#475569">{eq.name}</Text>
-                  <Text fontWeight="medium" color="#7c3aed">{eq.balance.toLocaleString()}</Text>
+                  <Text fontWeight="medium" color="#2563eb">{eq.balance.toLocaleString()}</Text>
                 </Flex>
               ))}
-              <Flex justify="space-between" pt={2} fontWeight="bold" color="#7c3aed">
+              <Flex justify="space-between" pt={2} fontWeight="bold" color="#2563eb">
                 <Text>Total Equity &amp; Reserves</Text>
                 <Text>{totalEquity.toLocaleString()}</Text>
               </Flex>
@@ -568,30 +568,30 @@ export const AccountingPage: React.FC = () => {
                 <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                   Verified Paid (Via Vouchers)
                 </Text>
-                <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+                <Text fontSize="xl" fontWeight="black" color="#15803d" mt={1}>
                   {activeCompany.currency} {totalPaidAcrossPOs.toLocaleString()}
                 </Text>
-                <Text fontSize="11px" color="#16a34a" mt={1}>Disbursed against POs</Text>
+                <Text fontSize="11px" color="#0f172a" mt={1}>Disbursed against POs</Text>
               </Card.Root>
 
               <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
                 <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                   In Accounts Review Queue
                 </Text>
-                <Text fontSize="xl" fontWeight="black" color="#d97706" mt={1}>
+                <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                   {pendingAccountsReviewCount}
                 </Text>
-                <Text fontSize="11px" color="#d97706" mt={1}>POs awaiting verify / authorize</Text>
+                <Text fontSize="11px" color="#0f172a" mt={1}>POs awaiting verify / authorize</Text>
               </Card.Root>
 
               <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={4}>
                 <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                   Unpaid Maintenance / Services
                 </Text>
-                <Text fontSize="xl" fontWeight="black" color="#7c3aed" mt={1}>
+                <Text fontSize="xl" fontWeight="black" color="#2563eb" mt={1}>
                   {activeCompany.currency} {unpaidMaintenanceTotal.toLocaleString()}
                 </Text>
-                <Text fontSize="11px" color="#7c3aed" mt={1}>{maintenanceRecords.length} vendor service records</Text>
+                <Text fontSize="11px" color="#2563eb" mt={1}>{maintenanceRecords.length} vendor service records</Text>
               </Card.Root>
             </SimpleGrid>
 
@@ -673,7 +673,7 @@ export const AccountingPage: React.FC = () => {
                                 {accMeta.label}
                               </Badge>
                               {po.accountsAuthorizedBy ? (
-                                <Text fontSize="10px" color="#16a34a" mt={0.5}>Auth: {po.accountsAuthorizedBy}</Text>
+                                <Text fontSize="10px" color="#0f172a" mt={0.5}>Auth: {po.accountsAuthorizedBy}</Text>
                               ) : po.accountsReviewedBy ? (
                                 <Text fontSize="10px" color="#2563eb" mt={0.5}>Rev: {po.accountsReviewedBy}</Text>
                               ) : null}
@@ -681,7 +681,7 @@ export const AccountingPage: React.FC = () => {
                             <Table.Cell fontSize="xs" textAlign="right" fontFamily="mono">
                               <Text fontWeight="bold" color="#0f172a">{po.totalAmount.toLocaleString()}</Text>
                               {summary.paidAmount > 0 && (
-                                <Text fontSize="10px" color="#16a34a">Paid: {summary.paidAmount.toLocaleString()}</Text>
+                                <Text fontSize="10px" color="#15803d">Paid: {summary.paidAmount.toLocaleString()}</Text>
                               )}
                             </Table.Cell>
                             <Table.Cell fontSize="xs" textAlign="center">
@@ -699,7 +699,7 @@ export const AccountingPage: React.FC = () => {
                                   : 'UNPAID'}
                               </Badge>
                               {pendingVoucherAmount > 0 && (
-                                <Text fontSize="10px" color="#d97706" mt={0.5}>
+                                <Text fontSize="10px" color="#0f172a" mt={0.5}>
                                   In voucher: {pendingVoucherAmount.toLocaleString()}
                                 </Text>
                               )}
@@ -747,7 +747,7 @@ export const AccountingPage: React.FC = () => {
               <Flex justify="space-between" align={{ base: 'flex-start', sm: 'center' }} direction={{ base: 'column', sm: 'row' }} gap={2} mb={4}>
                 <Box>
                   <Flex align="center" gap={2}>
-                    <Wrench size={17} color="#7c3aed" />
+                    <Wrench size={17} color="#2563eb" />
                     <Heading size="sm" color="#0f172a">
                       Vendor Services, Maintenance &amp; Repair Payables ({maintenanceRecords.length})
                     </Heading>
@@ -759,7 +759,7 @@ export const AccountingPage: React.FC = () => {
                 {canPrepareVoucher && (
                   <Button
                     size="xs"
-                    colorPalette="purple"
+                    colorPalette="blue"
                     onClick={() => {
                       setPrefillPOId(undefined);
                       setPrefillMaintId(undefined);
@@ -806,7 +806,7 @@ export const AccountingPage: React.FC = () => {
                             <Table.Cell fontSize="xs" textAlign="right" fontFamily="mono">
                               <Text fontWeight="bold">{m.cost.toLocaleString()}</Text>
                               {summary.paidAmount > 0 && (
-                                <Text fontSize="10px" color="#16a34a">Paid: {summary.paidAmount.toLocaleString()}</Text>
+                                <Text fontSize="10px" color="#15803d">Paid: {summary.paidAmount.toLocaleString()}</Text>
                               )}
                             </Table.Cell>
                             <Table.Cell textAlign="center">
@@ -828,7 +828,7 @@ export const AccountingPage: React.FC = () => {
                               {canPrepareVoucher && summary.remainingAllocatable > 0.01 ? (
                                 <Button
                                   size="xs"
-                                  colorPalette="purple"
+                                  colorPalette="blue"
                                   variant="outline"
                                   onClick={() => openVoucherForMaintenance(m.id)}
                                 >
@@ -904,14 +904,14 @@ export const AccountingPage: React.FC = () => {
                   </Flex>
                 )}
 
-                <SimpleGrid columns={{ base: 1, sm: 3 }} gap={3} p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
+                <SimpleGrid columns={{ base: 1, sm: 3 }} gap={3} p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
                   <Box>
                     <Text fontSize="10px" color="#64748b" textTransform="uppercase">PO Status</Text>
                     <Text fontWeight="bold" color="#0f172a">{livePO.status.replace('_', ' ').toUpperCase()}</Text>
                   </Box>
                   <Box>
                     <Text fontSize="10px" color="#64748b" textTransform="uppercase">Paid via Vouchers</Text>
-                    <Text fontWeight="bold" color="#16a34a" fontFamily="mono">
+                    <Text fontWeight="bold" color="#15803d" fontFamily="mono">
                       {activeCompany.currency}{summary.paidAmount.toLocaleString()}
                     </Text>
                   </Box>
@@ -924,11 +924,11 @@ export const AccountingPage: React.FC = () => {
                 </SimpleGrid>
 
                 {livePO.accountsStatus === 'not_submitted' || !livePO.accountsStatus ? (
-                  <Flex justify="space-between" align="center" p={3} bg="#fffbeb" border="1px solid #fde68a" borderRadius="10px" fontSize="xs">
-                    <Text color="#92400e">This PO has not yet been formally routed into Accounts review.</Text>
+                  <Flex justify="space-between" align="center" p={3} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="10px" fontSize="xs">
+                    <Text color="#0f172a">This PO has not yet been formally routed into Accounts review.</Text>
                     <Button
                       size="xs"
-                      colorPalette="orange"
+                      colorPalette="blue"
                       onClick={() => {
                         const res = submitPOToAccounts(livePO.id, reviewNotes || 'Routed into Accounts verification queue.');
                         if (!res.success) setReviewFeedback({ type: 'error', text: res.error || 'Unable to route PO.' });
@@ -963,13 +963,13 @@ export const AccountingPage: React.FC = () => {
                     </Button>
                   )}
                   {canAuthorizeAccounts && (
-                    <Button size="sm" colorPalette="green" onClick={() => handleAccountsDecision('authorize')}>
+                    <Button size="sm" colorPalette="blue" onClick={() => handleAccountsDecision('authorize')}>
                       <ShieldCheck size={14} /> Authorize for Payment
                     </Button>
                   )}
                   {canReviewAccounts && (
                     <>
-                      <Button size="sm" colorPalette="orange" variant="outline" onClick={() => handleAccountsDecision('info_requested')}>
+                      <Button size="sm" colorPalette="blue" variant="outline" onClick={() => handleAccountsDecision('info_requested')}>
                         <AlertCircle size={14} /> Request Info
                       </Button>
                       <Button size="sm" colorPalette="red" variant="outline" onClick={() => handleAccountsDecision('reject')}>
@@ -984,7 +984,7 @@ export const AccountingPage: React.FC = () => {
                     <Text fontSize="11px" fontWeight="bold" color="#475569" mb={2}>PO &amp; Accounts Audit History</Text>
                     <Stack gap={1.5} maxH="170px" overflowY="auto">
                       {livePO.approvalHistory.map((h, i) => (
-                        <Box key={i} p={2} bg="#f8fafc" borderRadius="8px" fontSize="11px" border="1px solid #e2e8f0">
+                        <Box key={i} p={2} bg="#f1f5f9" borderRadius="8px" fontSize="11px" border="1px solid #e2e8f0">
                           <Flex justify="space-between" gap={2}>
                             <Text fontWeight="bold" color="#0f172a">{h.action}</Text>
                             <Text color="#94a3b8" fontSize="10px">{h.timestamp}</Text>

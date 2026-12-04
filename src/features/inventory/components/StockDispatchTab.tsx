@@ -237,12 +237,12 @@ export const StockDispatchTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Allocated Material SKUs</Text>
-              <Heading size="xl" color="#d97706" mt={1}>
+              <Heading size="xl" color="#0f172a" mt={1}>
                 {totalAllocatedItemsCount} Items
               </Heading>
-              <Text fontSize="11px" color="#d97706" mt={0.5}>Reserved & Awaiting Dispatch</Text>
+              <Text fontSize="11px" color="#0f172a" mt={0.5}>Reserved & Awaiting Dispatch</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#fffbeb" color="#d97706">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <Boxes size={22} />
             </Box>
           </Flex>
@@ -267,12 +267,12 @@ export const StockDispatchTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Free Available Stock</Text>
-              <Heading size="xl" color="#059669" mt={1}>
+              <Heading size="xl" color="#0f172a" mt={1}>
                 {totalFreeUnits.toLocaleString()}
               </Heading>
-              <Text fontSize="11px" color="#059669" mt={0.5}>Uncommitted for new allocations</Text>
+              <Text fontSize="11px" color="#0f172a" mt={0.5}>Uncommitted for new allocations</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#ecfdf5" color="#059669">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <CheckCircle2 size={22} />
             </Box>
           </Flex>
@@ -282,12 +282,12 @@ export const StockDispatchTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Active Waybills / Dispatches</Text>
-              <Heading size="xl" color="#7c3aed" mt={1}>
+              <Heading size="xl" color="#2563eb" mt={1}>
                 {totalWaybillsCount}
               </Heading>
-              <Text fontSize="11px" color="#7c3aed" mt={0.5}>Truck deliveries logged</Text>
+              <Text fontSize="11px" color="#2563eb" mt={0.5}>Truck deliveries logged</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#f5f3ff" color="#7c3aed">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#2563eb">
               <FileText size={22} />
             </Box>
           </Flex>
@@ -413,14 +413,14 @@ export const StockDispatchTab: React.FC = () => {
                           {allocated.toLocaleString()} {item.unit}
                         </Badge>
                       </Table.Cell>
-                      <Table.Cell fontSize="xs" color="#059669" fontWeight="bold">
+                      <Table.Cell fontSize="xs" color="#0f172a" fontWeight="bold">
                         {free.toLocaleString()} {item.unit}
                       </Table.Cell>
                       <Table.Cell fontSize="xs" color="#64748b">
                         {current.toLocaleString()} {item.unit}
                       </Table.Cell>
                       <Table.Cell fontSize="xs">
-                        <Badge size="xs" colorPalette="purple">
+                        <Badge size="xs" colorPalette="blue">
                           READY FOR DISPATCH
                         </Badge>
                       </Table.Cell>
@@ -538,7 +538,7 @@ export const StockDispatchTab: React.FC = () => {
                           <Button
                             size="xs"
                             variant="subtle"
-                            colorPalette="green"
+                            colorPalette="blue"
                             onClick={() => markWaybillDelivered(wb.id, currentUserName)}
                             title="Confirm site delivery receipt"
                           >
@@ -620,7 +620,7 @@ export const StockDispatchTab: React.FC = () => {
                 </Box>
                 <Box>
                   <Text fontSize="10px" color="#64748b" textTransform="uppercase" fontWeight="bold">Allocated in Store</Text>
-                  <Text fontSize="sm" fontWeight="black" color="#d97706">
+                  <Text fontSize="sm" fontWeight="black" color="#0f172a">
                     {dispatchItem.allocatedStock} {dispatchItem.unit}
                   </Text>
                 </Box>

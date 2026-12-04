@@ -250,12 +250,12 @@ export const WorkflowPage: React.FC = () => {
           <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={5}>
             <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={2}>
               <Flex align="center" gap={2}>
-                <Receipt size={20} color="#0f766e" />
+                <Receipt size={20} color="#1d4ed8" />
                 <Heading size="sm" color="#0f172a">
                   Payment Vouchers ({pendingVouchers.length})
                 </Heading>
               </Flex>
-              <Badge colorPalette="teal" variant="subtle">Accounts Review → Approval → Payment</Badge>
+              <Badge colorPalette="blue" variant="subtle">Accounts Review → Approval → Payment</Badge>
             </Flex>
 
             {pendingVouchers.length === 0 ? (
@@ -283,7 +283,7 @@ export const WorkflowPage: React.FC = () => {
                         (v.status === 'Approved' && canPayVoucher);
                       return (
                         <Table.Row key={v.id}>
-                          <Table.Cell fontSize="xs" fontWeight="bold" fontFamily="mono" color="#0f766e">
+                          <Table.Cell fontSize="xs" fontWeight="bold" fontFamily="mono" color="#1d4ed8">
                             {v.voucherNumber}
                           </Table.Cell>
                           <Table.Cell fontSize="xs">
@@ -376,7 +376,7 @@ export const WorkflowPage: React.FC = () => {
                           <Flex justify="flex-end" gap={2}>
                             <Button
                               size="xs"
-                              colorPalette="green"
+                              colorPalette="blue"
                               onClick={() => updateRequisitionStatus(r.id, 'Approved')}
                             >
                               <CheckCircle2 size={13} /> Approve
@@ -403,12 +403,12 @@ export const WorkflowPage: React.FC = () => {
           <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={5}>
             <Flex justify="space-between" align="center" mb={4}>
               <Flex align="center" gap={2}>
-                <ShoppingCart size={20} color="#7c3aed" />
+                <ShoppingCart size={20} color="#2563eb" />
                 <Heading size="sm" color="#0f172a">
                   Purchase Orders ({pendingPOs.length})
                 </Heading>
               </Flex>
-              <Badge colorPalette="purple" variant="subtle">Tier 2: Finance &amp; MD Signoff</Badge>
+              <Badge colorPalette="blue" variant="subtle">Tier 2: Finance &amp; MD Signoff</Badge>
             </Flex>
 
             {pendingPOs.length === 0 ? (
@@ -431,7 +431,7 @@ export const WorkflowPage: React.FC = () => {
                   <Table.Body>
                     {pendingPOs.map(po => (
                       <Table.Row key={po.id}>
-                        <Table.Cell fontSize="xs" fontWeight="bold" color="#7c3aed">
+                        <Table.Cell fontSize="xs" fontWeight="bold" color="#2563eb">
                           {po.poNumber}
                         </Table.Cell>
                         <Table.Cell fontSize="xs" color="#0f172a" fontWeight="medium">
@@ -450,7 +450,7 @@ export const WorkflowPage: React.FC = () => {
                           <Flex justify="flex-end" gap={2}>
                             <Button
                               size="xs"
-                              colorPalette="green"
+                              colorPalette="blue"
                               onClick={() => updatePOStatus(po.id, 'approved')}
                             >
                               <CheckCircle2 size={13} /> Authorize PO
@@ -477,7 +477,7 @@ export const WorkflowPage: React.FC = () => {
           <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={5}>
             <Flex justify="space-between" align="center" mb={4}>
               <Flex align="center" gap={2}>
-                <DollarSign size={20} color="#16a34a" />
+                <DollarSign size={20} color="#0f172a" />
                 <Heading size="sm" color="#0f172a">
                   Staff Salary Advances ({pendingAdvances.length})
                 </Heading>
@@ -513,14 +513,14 @@ export const WorkflowPage: React.FC = () => {
                         <Table.Cell fontSize="xs" color="#64748b">
                           {adv.deductionMonth}
                         </Table.Cell>
-                        <Table.Cell fontSize="xs" textAlign="right" fontWeight="bold" color="#16a34a">
+                        <Table.Cell fontSize="xs" textAlign="right" fontWeight="bold" color="#0f172a">
                           {activeCompany.currency} {adv.amount.toLocaleString()}
                         </Table.Cell>
                         <Table.Cell textAlign="right">
                           <Flex justify="flex-end" gap={2}>
                             <Button
                               size="xs"
-                              colorPalette="green"
+                              colorPalette="blue"
                               onClick={() => decideSalaryAdvance(adv.id, 'Approved')}
                             >
                               <CheckCircle2 size={13} /> Approve
@@ -561,7 +561,7 @@ export const WorkflowPage: React.FC = () => {
                         Stage {stage.stageOrder}: {stage.stageName}
                       </Text>
                       {stage.minAmount ? (
-                        <Badge size="xs" colorPalette="purple">≥ {activeCompany.currency}{stage.minAmount.toLocaleString()}</Badge>
+                        <Badge size="xs" colorPalette="blue">≥ {activeCompany.currency}{stage.minAmount.toLocaleString()}</Badge>
                       ) : null}
                     </Flex>
                     <Text color="#64748b" mt={0.5}>
@@ -578,22 +578,22 @@ export const WorkflowPage: React.FC = () => {
 
           <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={5}>
             <Heading size="sm" color="#0f172a" mb={3} display="flex" alignItems="center" gap={2}>
-              <Receipt size={18} color="#0f766e" /> PO Accounts Review &amp; Payment Voucher Chain
+              <Receipt size={18} color="#1d4ed8" /> PO Accounts Review &amp; Payment Voucher Chain
             </Heading>
             <Stack gap={2.5} fontSize="xs">
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #edf2f7">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #edf2f7">
                 <Text fontWeight="bold" color="#0f172a">Step 1: Purchase Order / Service Record</Text>
                 <Text color="#64748b" mt={0.5}>Issued by Procurement or Workshop; routed into Accounts verification queue (not proof of payment).</Text>
               </Box>
               <Flex justify="center"><ArrowRight size={15} color="#94a3b8" /></Flex>
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #edf2f7">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #edf2f7">
                 <Text fontWeight="bold" color="#0f172a">Step 2: Accounts Review &amp; Payment Voucher Prep</Text>
                 <Text color="#64748b" mt={0.5}>Accounts verifies GRN/invoice, prevents duplicate references/overpayments, and prepares voucher.</Text>
               </Box>
               <Flex justify="center"><ArrowRight size={15} color="#94a3b8" /></Flex>
-              <Box p={3} bg="#f0fdfa" borderRadius="10px" border="1px solid #99f6e4">
-                <Text fontWeight="bold" color="#115e59">Step 3: Finance / MD Approval &amp; Paid Settlement</Text>
-                <Text color="#0f766e" mt={0.5}>Final signoff and disbursement recording updates PO/Service status to Paid and posts to General Ledger.</Text>
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #bfdbfe">
+                <Text fontWeight="bold" color="#1e3a8a">Step 3: Finance / MD Approval &amp; Paid Settlement</Text>
+                <Text color="#1d4ed8" mt={0.5}>Final signoff and disbursement recording updates PO/Service status to Paid and posts to General Ledger.</Text>
               </Box>
             </Stack>
           </Card.Root>
@@ -603,12 +603,12 @@ export const WorkflowPage: React.FC = () => {
               <ClipboardList size={18} color="#2563eb" /> Requisition Authorization Chain
             </Heading>
             <Stack gap={3} fontSize="xs">
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #edf2f7">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #edf2f7">
                 <Text fontWeight="bold" color="#0f172a">Step 1: Site Quantity Surveyor / Site Engineer</Text>
                 <Text color="#64748b" mt={0.5}>Initiates BOQ-checked requisition with required quantities and specifications.</Text>
               </Box>
               <Flex justify="center"><ArrowRight size={16} color="#94a3b8" /></Flex>
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #edf2f7">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #edf2f7">
                 <Text fontWeight="bold" color="#0f172a">Step 2: Stores &amp; Inventory Controller</Text>
                 <Text color="#64748b" mt={0.5}>Validates stock on hand at main warehouse; marks items to dispatch or purchase.</Text>
               </Box>
@@ -622,20 +622,20 @@ export const WorkflowPage: React.FC = () => {
 
           <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={5}>
             <Heading size="sm" color="#0f172a" mb={3} display="flex" alignItems="center" gap={2}>
-              <ShoppingCart size={18} color="#7c3aed" /> Procurement &amp; PO Signoff Limits
+              <ShoppingCart size={18} color="#2563eb" /> Procurement &amp; PO Signoff Limits
             </Heading>
             <Stack gap={3} fontSize="xs">
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #edf2f7">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #edf2f7">
                 <Text fontWeight="bold" color="#0f172a">Up to ₦500,000</Text>
                 <Text color="#64748b" mt={0.5}>Procurement Officer approval with verified supplier quotation.</Text>
               </Box>
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #edf2f7">
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #edf2f7">
                 <Text fontWeight="bold" color="#0f172a">₦500,000 – ₦5,000,000</Text>
                 <Text color="#64748b" mt={0.5}>Requires Finance Manager and Procurement Head joint clearance.</Text>
               </Box>
-              <Box p={3} bg="#faf5ff" borderRadius="10px" border="1px solid #e9d5ff">
-                <Text fontWeight="bold" color="#6b21a8">Above ₦5,000,000 (Major Subcontracts &amp; CapEx)</Text>
-                <Text color="#7c3aed" mt={0.5}>Managing Director and Board approval required.</Text>
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
+                <Text fontWeight="bold" color="#1d4ed8">Above ₦5,000,000 (Major Subcontracts &amp; CapEx)</Text>
+                <Text color="#2563eb" mt={0.5}>Managing Director and Board approval required.</Text>
               </Box>
             </Stack>
           </Card.Root>

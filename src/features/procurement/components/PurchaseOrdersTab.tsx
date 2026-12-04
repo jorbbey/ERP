@@ -380,8 +380,8 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Awaiting Approval</Text>
           <Flex align="center" gap={1.5} mt={1}>
-            <Clock size={18} color="#d97706" />
-            <Text fontSize="xl" fontWeight="black" color="#d97706">{pendingApprovalCount}</Text>
+            <Clock size={18} color="#0f172a" />
+            <Text fontSize="xl" fontWeight="black" color="#0f172a">{pendingApprovalCount}</Text>
           </Flex>
           <Text fontSize="11px" color="#94a3b8" mt={0.5}>Requires Executive Sign-off</Text>
         </Card.Root>
@@ -398,10 +398,10 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Fully Received to Stores</Text>
           <Flex align="center" gap={1.5} mt={1}>
-            <PackageCheck size={18} color="#16a34a" />
-            <Text fontSize="xl" fontWeight="black" color="#16a34a">{receivedCount}</Text>
+            <PackageCheck size={18} color="#0f172a" />
+            <Text fontSize="xl" fontWeight="black" color="#0f172a">{receivedCount}</Text>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" mt={0.5}>Stock credited to warehouse</Text>
+          <Text fontSize="11px" color="#0f172a" mt={0.5}>Stock credited to warehouse</Text>
         </Card.Root>
       </SimpleGrid>
 
@@ -532,7 +532,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                           <Text fontSize="10px" color="#64748b">{po.warehouseName}</Text>
                         )}
                         {po.requisitionNo && (
-                          <Badge size="xs" colorPalette="purple" variant="subtle">
+                          <Badge size="xs" colorPalette="blue" variant="subtle">
                             <ClipboardList size={10} style={{ marginRight: 2 }} /> Req: {po.requisitionNo}
                           </Badge>
                         )}
@@ -547,7 +547,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                     <Table.Cell textAlign="right" fontWeight="bold" color="#0f172a">
                       <Text>{activeCompany.currency} {po.totalAmount.toLocaleString()}</Text>
                       {paySummary.paidAmount > 0 && (
-                        <Text fontSize="10px" color="#16a34a">Paid: {activeCompany.currency} {paySummary.paidAmount.toLocaleString()}</Text>
+                        <Text fontSize="10px" color="#15803d">Paid: {activeCompany.currency} {paySummary.paidAmount.toLocaleString()}</Text>
                       )}
                     </Table.Cell>
 
@@ -618,7 +618,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                           <Button
                             size="xs"
                             variant="outline"
-                            colorPalette="orange"
+                            colorPalette="blue"
                             onClick={() => {
                               submitPOToAccounts(po.id, 'Submitted from Procurement for Accounts verification and payment authorization.');
                             }}
@@ -631,7 +631,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                           <>
                             <Button
                               size="xs"
-                              colorPalette="green"
+                              colorPalette="blue"
                               onClick={() => setShowApproveModal(po)}
                             >
                               Approve
@@ -650,7 +650,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                         {isApproved && canReceive && onOpenCreateGRNForPO && (
                           <Button
                             size="xs"
-                            colorPalette="purple"
+                            colorPalette="blue"
                             onClick={() => onOpenCreateGRNForPO(po)}
                           >
                             <PackageCheck size={13} /> Receive GRN
@@ -723,7 +723,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                     {activePO.status.replace('_', ' ').toUpperCase()}
                   </Badge>
                   {activePO.requisitionNo && (
-                    <Badge size="sm" colorPalette="purple" variant="subtle">
+                    <Badge size="sm" colorPalette="blue" variant="subtle">
                       <ClipboardList size={12} style={{ marginRight: 3 }} /> Req: {activePO.requisitionNo}
                     </Badge>
                   )}
@@ -736,7 +736,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
 
                   {isPending && canApprove && (
                     <>
-                      <Button size="xs" colorPalette="green" onClick={() => setShowApproveModal(activePO)}>
+                      <Button size="xs" colorPalette="blue" onClick={() => setShowApproveModal(activePO)}>
                         <CheckCircle2 size={13} /> Approve
                       </Button>
                       <Button size="xs" variant="outline" colorPalette="red" onClick={() => setShowRejectModal(activePO)}>
@@ -748,7 +748,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                   {isApproved && canReceive && onOpenCreateGRNForPO && (
                     <Button
                       size="xs"
-                      colorPalette="purple"
+                      colorPalette="blue"
                       onClick={() => {
                         onOpenCreateGRNForPO(activePO);
                         setSelectedPO(null);
@@ -817,14 +817,14 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
               {poDetailTab === 'details' && (
                 <Stack gap={4}>
                   {activePO.requisitionNo && (
-                    <Box p={3} bg="#f5f3ff" borderRadius="8px" border="1px solid #ddd6fe" fontSize="xs">
+                    <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #bfdbfe" fontSize="xs">
                       <Flex align="center" gap={2}>
-                        <ClipboardList size={16} color="#7c3aed" />
-                        <Text fontWeight="bold" color="#6d28d9">
+                        <ClipboardList size={16} color="#2563eb" />
+                        <Text fontWeight="bold" color="#1d4ed8">
                           Originating Site Requisition: {activePO.requisitionNo}
                         </Text>
                       </Flex>
-                      <Text color="#5b21b6" mt={1}>
+                      <Text color="#1d4ed8" mt={1}>
                         This purchase order is linked to job site material requirements. Once items arrive and GRN is issued, the requisition will be flagged ready for store dispatch.
                       </Text>
                     </Box>
@@ -887,7 +887,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                         <Text fontWeight="semibold">{activeCompany.currency} {(activePO.subtotal || activePO.totalAmount).toLocaleString()}</Text>
                       </Flex>
                       {activePO.discountTotal !== undefined && activePO.discountTotal > 0 && (
-                        <Flex justify="space-between" py={1} borderBottom="1px solid #f1f5f9" color="#16a34a">
+                        <Flex justify="space-between" py={1} borderBottom="1px solid #f1f5f9" color="#0f172a">
                           <Text>Discount Total:</Text>
                           <Text>- {activeCompany.currency} {activePO.discountTotal.toLocaleString()}</Text>
                         </Flex>
@@ -906,7 +906,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                   </Flex>
 
                   {activePO.notes && (
-                    <Box p={3} bg="#f8fafc" borderRadius="6px" fontSize="11px" color="#475569">
+                    <Box p={3} bg="#f1f5f9" borderRadius="6px" fontSize="11px" color="#475569">
                       <Text fontWeight="bold" color="#334155" mb={1}>Notes & Special Instructions:</Text>
                       <Text>{activePO.notes}</Text>
                     </Box>
@@ -921,7 +921,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                 const accMeta = PO_ACCOUNTS_STATUS_LABEL[activePO.accountsStatus || 'not_submitted'] || PO_ACCOUNTS_STATUS_LABEL.not_submitted;
                 return (
                   <Stack gap={4}>
-                    <Flex align="center" gap={2} p={3} bg="#fffbeb" border="1px solid #fde68a" borderRadius="10px" fontSize="xs" color="#92400e">
+                    <Flex align="center" gap={2} p={3} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="10px" fontSize="xs" color="#0f172a">
                       <AlertTriangle size={16} />
                       <Text>
                         <strong>Control Rule:</strong> This Purchase Order is not proof of payment. Payment is recorded strictly via verified, approved, and paid <strong>Payment Vouchers</strong>.
@@ -943,7 +943,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                       </Box>
                     )}
 
-                    <SimpleGrid columns={{ base: 2, sm: 4 }} gap={3} p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
+                    <SimpleGrid columns={{ base: 2, sm: 4 }} gap={3} p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
                       <Box>
                         <Text fontSize="10px" color="#64748b" textTransform="uppercase">Accounts Stage</Text>
                         <Badge size="xs" colorPalette={accMeta.color} mt={1}>{accMeta.label}</Badge>
@@ -963,7 +963,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                       </Box>
                       <Box>
                         <Text fontSize="10px" color="#64748b" textTransform="uppercase">Paid (Vouchers)</Text>
-                        <Text fontWeight="bold" color="#16a34a" fontFamily="mono" mt={1}>
+                        <Text fontWeight="bold" color="#15803d" fontFamily="mono" mt={1}>
                           {activeCompany.currency} {paySummary.paidAmount.toLocaleString()}
                         </Text>
                       </Box>
@@ -992,7 +992,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                           {(!activePO.accountsStatus || activePO.accountsStatus === 'not_submitted' || activePO.accountsStatus === 'info_requested') && (
                             <Button
                               size="xs"
-                              colorPalette="orange"
+                              colorPalette="blue"
                               onClick={() => {
                                 const res = submitPOToAccounts(activePO.id, accountsActionNotes || 'Routed to Accounts for review & verification.');
                                 setAccountsFeedback(res.success
@@ -1022,7 +1022,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                           {canAuthorizeAccounts && (
                             <Button
                               size="xs"
-                              colorPalette="green"
+                              colorPalette="blue"
                               onClick={() => {
                                 const res = reviewPOByAccounts(activePO.id, 'authorize', accountsActionNotes);
                                 setAccountsFeedback(res.success
@@ -1039,7 +1039,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                               <Button
                                 size="xs"
                                 variant="outline"
-                                colorPalette="orange"
+                                colorPalette="blue"
                                 onClick={() => {
                                   const res = reviewPOByAccounts(activePO.id, 'info_requested', accountsActionNotes);
                                   setAccountsFeedback(res.success
@@ -1165,7 +1165,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                     Internal supply chain collaboration thread between Procurement, Site Engineers, Storekeepers, and Finance.
                   </Text>
 
-                  <Box maxH="280px" overflowY="auto" p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                  <Box maxH="280px" overflowY="auto" p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                     {(!activePO.messages || activePO.messages.length === 0) ? (
                       <Box p={6} textAlign="center" color="#94a3b8" fontSize="xs">
                         No messages yet. Start a coordination thread below.
@@ -1549,7 +1549,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
             </Box>
             <Flex justify="flex-end" gap={2}>
               <Button size="sm" variant="outline" onClick={() => setShowApproveModal(null)}>Cancel</Button>
-              <Button size="sm" colorPalette="green" onClick={handleApprovePO}>
+              <Button size="sm" colorPalette="blue" onClick={handleApprovePO}>
                 <CheckCircle2 size={15} /> Confirm Approval
               </Button>
             </Flex>

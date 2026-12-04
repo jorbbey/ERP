@@ -198,11 +198,11 @@ export const SiteDelaysNotesTab: React.FC<SiteDelaysNotesTabProps> = ({ project 
               <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                 Open Site Delay Notes
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#d97706" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {openNotesCount} Open Issues
               </Text>
             </Box>
-            <Box p={2.5} bg="#fffbeb" color="#d97706" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <AlertTriangle size={20} />
             </Box>
           </Flex>
@@ -273,7 +273,7 @@ export const SiteDelaysNotesTab: React.FC<SiteDelaysNotesTabProps> = ({ project 
           </Flex>
 
           {currentDelays.length === 0 ? (
-            <Box py={8} textAlign="center" color="#16a34a" fontSize="xs" fontWeight="medium">
+            <Box py={8} textAlign="center" color="#0f172a" fontSize="xs" fontWeight="medium">
               Zero delays recorded for this project! Schedule execution is on track.
             </Box>
           ) : (
@@ -355,7 +355,7 @@ export const SiteDelaysNotesTab: React.FC<SiteDelaysNotesTabProps> = ({ project 
                       <Table.Cell fontSize="xs" color="#334155">
                         {n.impact || 'Under assessment'}
                       </Table.Cell>
-                      <Table.Cell fontSize="xs" color="#16a34a">
+                      <Table.Cell fontSize="xs" color="#0f172a">
                         {n.actionTaken || 'None specified'}
                       </Table.Cell>
                       <Table.Cell>

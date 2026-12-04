@@ -74,7 +74,7 @@ export const initialCompanies: Company[] = [
     name: 'Apex Construction & Civil Works Ltd',
     code: 'APEX-CIVIL',
     currency: '₦',
-    themeColor: '#0284c7', // Sky-600
+    themeColor: '#2563eb', // Sky-600
     address: 'Plot 14 Victoria Island Commercial Corridor, Lagos, Nigeria',
     taxNumber: 'TIN-8849201-NG',
     phone: '+234 803 234 8900',
@@ -88,7 +88,7 @@ export const initialCompanies: Company[] = [
     name: 'BuildCraft Infrastructure Nigeria Ltd',
     code: 'BC-INFRA',
     currency: '₦',
-    themeColor: '#059669', // Emerald-600
+    themeColor: '#2563eb', // Brand Cobalt Blue
     address: 'Plot 12 Central Business District, Abuja, Nigeria',
     taxNumber: 'TIN-9920144-NG',
     phone: '+234 802 794 6091',
@@ -102,7 +102,7 @@ export const initialCompanies: Company[] = [
     name: 'Metro Ready-Mix Concrete & Materials Ltd',
     code: 'METRO-RMC',
     currency: '₦',
-    themeColor: '#d97706', // Amber-600
+    themeColor: '#2563eb', // Brand Cobalt Blue
     address: 'Batching Plant Yard 7, Ibeju-Lekki Expressway, Lagos, Nigeria',
     taxNumber: 'TIN-3301982-NG',
     phone: '+234 805 891 4455',

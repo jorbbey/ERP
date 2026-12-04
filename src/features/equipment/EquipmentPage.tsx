@@ -295,7 +295,7 @@ export const EquipmentPage: React.FC = () => {
       {/* Top Banner */}
       <Flex justify="space-between" align={{ base: 'flex-start', md: 'center' }} direction={{ base: 'column', md: 'row' }} gap={4} mb={6}>
         <Flex align="center" gap={3}>
-          <Box p={3} bg="#059669" color="white" borderRadius="14px" boxShadow="sm">
+          <Box p={3} bg="#2563eb" color="white" borderRadius="14px" boxShadow="sm">
             <Truck size={26} />
           </Box>
           <Box>
@@ -316,22 +316,22 @@ export const EquipmentPage: React.FC = () => {
             <FileSpreadsheet size={16} /> Export Register (CSV)
           </Button>
           {activeTab === 'machinery' && (
-            <Button size="sm" bg="#059669" color="white" onClick={() => setShowAddEquipmentModal(true)}>
+            <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddEquipmentModal(true)}>
               <Plus size={16} /> Register Heavy Machinery
             </Button>
           )}
           {activeTab === 'fleet' && (
-            <Button size="sm" bg="#059669" color="white" onClick={() => setShowAddVehicleModal(true)}>
+            <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddVehicleModal(true)}>
               <Plus size={16} /> Register Fleet Vehicle
             </Button>
           )}
           {activeTab === 'maintenance' && (
-            <Button size="sm" bg="#059669" color="white" onClick={() => setShowAddMaintenanceModal(true)}>
+            <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddMaintenanceModal(true)}>
               <Plus size={16} /> Log Servicing / Overhaul
             </Button>
           )}
           {activeTab === 'fuel' && (
-            <Button size="sm" bg="#059669" color="white" onClick={() => setShowAddFuelModal(true)}>
+            <Button size="sm" bg="#2563eb" color="white" onClick={() => setShowAddFuelModal(true)}>
               <Plus size={16} /> Log Bulk Fuel Dispense
             </Button>
           )}
@@ -346,7 +346,7 @@ export const EquipmentPage: React.FC = () => {
             <HelpTip label="Excavators, bulldozers, cranes, pavers, and batching plant units assigned to sites." />
           </Flex>
           <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>{totalEquipmentCount}</Text>
-          <Text fontSize="10px" color="#059669" mt={1}>{inUseCount} deployed on site</Text>
+          <Text fontSize="10px" color="#0f172a" mt={1}>{inUseCount} deployed on site</Text>
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
@@ -363,7 +363,7 @@ export const EquipmentPage: React.FC = () => {
             <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Servicing Records</Text>
             <HelpTip label="Completed and scheduled preventive maintenance, hydraulic repairs, and part replacements." />
           </Flex>
-          <Text fontSize="2xl" fontWeight="black" color="#7c3aed" mt={1}>{maintenanceRecords.length}</Text>
+          <Text fontSize="2xl" fontWeight="black" color="#2563eb" mt={1}>{maintenanceRecords.length}</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>Workshop work orders</Text>
         </Card.Root>
 
@@ -372,7 +372,7 @@ export const EquipmentPage: React.FC = () => {
             <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Fuel Dispensed</Text>
             <HelpTip label="Cumulative diesel/petrol volume dispensed across all vehicle and site generator logs." />
           </Flex>
-          <Text fontSize="2xl" fontWeight="black" color="#d97706" mt={1}>{totalFuelLiters.toLocaleString()} L</Text>
+          <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>{totalFuelLiters.toLocaleString()} L</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>Fuel consumption logs</Text>
         </Card.Root>
 
@@ -381,7 +381,7 @@ export const EquipmentPage: React.FC = () => {
             <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Operational Readiness</Text>
             <HelpTip label="Percentage of machinery & fleet assets operationally available vs workshop downtime." />
           </Flex>
-          <Text fontSize="2xl" fontWeight="black" color="#16a34a" mt={1}>94.2%</Text>
+          <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>94.2%</Text>
           <Text fontSize="10px" color="#64748b" mt={1}>Zero critical downtime</Text>
         </Card.Root>
       </SimpleGrid>
@@ -393,8 +393,8 @@ export const EquipmentPage: React.FC = () => {
             variant="plain"
             pb={3}
             borderBottom="2px solid"
-            borderColor={activeTab === 'machinery' ? '#059669' : 'transparent'}
-            color={activeTab === 'machinery' ? '#059669' : '#64748b'}
+            borderColor={activeTab === 'machinery' ? '#2563eb' : 'transparent'}
+            color={activeTab === 'machinery' ? '#2563eb' : '#64748b'}
             fontWeight={activeTab === 'machinery' ? 'bold' : 'medium'}
             fontSize="sm"
             onClick={() => setActiveTab('machinery')}
@@ -406,8 +406,8 @@ export const EquipmentPage: React.FC = () => {
             variant="plain"
             pb={3}
             borderBottom="2px solid"
-            borderColor={activeTab === 'fleet' ? '#059669' : 'transparent'}
-            color={activeTab === 'fleet' ? '#059669' : '#64748b'}
+            borderColor={activeTab === 'fleet' ? '#2563eb' : 'transparent'}
+            color={activeTab === 'fleet' ? '#2563eb' : '#64748b'}
             fontWeight={activeTab === 'fleet' ? 'bold' : 'medium'}
             fontSize="sm"
             onClick={() => setActiveTab('fleet')}
@@ -419,8 +419,8 @@ export const EquipmentPage: React.FC = () => {
             variant="plain"
             pb={3}
             borderBottom="2px solid"
-            borderColor={activeTab === 'maintenance' ? '#059669' : 'transparent'}
-            color={activeTab === 'maintenance' ? '#059669' : '#64748b'}
+            borderColor={activeTab === 'maintenance' ? '#2563eb' : 'transparent'}
+            color={activeTab === 'maintenance' ? '#2563eb' : '#64748b'}
             fontWeight={activeTab === 'maintenance' ? 'bold' : 'medium'}
             fontSize="sm"
             onClick={() => setActiveTab('maintenance')}
@@ -432,8 +432,8 @@ export const EquipmentPage: React.FC = () => {
             variant="plain"
             pb={3}
             borderBottom="2px solid"
-            borderColor={activeTab === 'fuel' ? '#059669' : 'transparent'}
-            color={activeTab === 'fuel' ? '#059669' : '#64748b'}
+            borderColor={activeTab === 'fuel' ? '#2563eb' : 'transparent'}
+            color={activeTab === 'fuel' ? '#2563eb' : '#64748b'}
             fontWeight={activeTab === 'fuel' ? 'bold' : 'medium'}
             fontSize="sm"
             onClick={() => setActiveTab('fuel')}
@@ -509,7 +509,7 @@ export const EquipmentPage: React.FC = () => {
                       <Text fontSize="11px" fontFamily="mono" color="#64748b">{v.vehicleCode}</Text>
                     </Table.Cell>
                     <Table.Cell fontSize="xs" color="#334155" maxW="300px">{v.model}</Table.Cell>
-                    <Table.Cell><Badge size="xs" colorPalette="purple">{v.type}</Badge></Table.Cell>
+                    <Table.Cell><Badge size="xs" colorPalette="blue">{v.type}</Badge></Table.Cell>
                     <Table.Cell>
                       <Badge size="xs" colorPalette={v.status === 'active' ? 'green' : v.status === 'in_service' ? 'blue' : 'red'}>
                         {v.status.replace('_', ' ').toUpperCase()}
@@ -549,11 +549,11 @@ export const EquipmentPage: React.FC = () => {
                     <Table.Row key={m.id}>
                       <Table.Cell>
                         <Text fontSize="xs" fontWeight="bold" color="#0f172a">{m.assetName}</Text>
-                        <Badge size="xs" colorPalette="cyan" mt={0.5}>{m.assetCode} ({m.assetType})</Badge>
+                        <Badge size="xs" colorPalette="blue" mt={0.5}>{m.assetCode} ({m.assetType})</Badge>
                       </Table.Cell>
                       <Table.Cell fontSize="xs" color="#64748b">
                         <Text>{m.maintenanceDate}</Text>
-                        <Text fontSize="10px" color="#16a34a">Next: {m.nextServiceDate}</Text>
+                        <Text fontSize="10px" color="#0f172a">Next: {m.nextServiceDate}</Text>
                       </Table.Cell>
                       <Table.Cell fontSize="xs" color="#334155" maxW="280px">
                         <Text>{m.description}</Text>
@@ -562,7 +562,7 @@ export const EquipmentPage: React.FC = () => {
                       <Table.Cell fontSize="xs" fontWeight="bold" fontFamily="mono">
                         <Text>{activeCompany.currency || '₦'}{m.cost.toLocaleString()}</Text>
                         {paySummary.paidAmount > 0 && (
-                          <Text fontSize="10px" color="#16a34a">Paid: {activeCompany.currency || '₦'}{paySummary.paidAmount.toLocaleString()}</Text>
+                          <Text fontSize="10px" color="#15803d">Paid: {activeCompany.currency || '₦'}{paySummary.paidAmount.toLocaleString()}</Text>
                         )}
                       </Table.Cell>
                       <Table.Cell fontSize="xs" color="#334155">
@@ -588,7 +588,7 @@ export const EquipmentPage: React.FC = () => {
                         {canPrepareVoucher && paySummary.remainingAllocatable > 0.01 ? (
                           <Button
                             size="xs"
-                            colorPalette="purple"
+                            colorPalette="blue"
                             variant="outline"
                             onClick={() => setVoucherMaintenanceId(m.id)}
                           >
@@ -717,7 +717,7 @@ export const EquipmentPage: React.FC = () => {
 
                 <Flex justify="flex-end" gap={2} pt={2}>
                   <Button size="sm" variant="outline" onClick={() => setShowAddEquipmentModal(false)}>Cancel</Button>
-                  <Button size="sm" bg="#059669" color="white" type="submit">Commit Plant Registration</Button>
+                  <Button size="sm" bg="#2563eb" color="white" type="submit">Commit Plant Registration</Button>
                 </Flex>
               </Stack>
             </form>
@@ -776,7 +776,7 @@ export const EquipmentPage: React.FC = () => {
 
                 <Flex justify="flex-end" gap={2} pt={2}>
                   <Button size="sm" variant="outline" onClick={() => setShowAddVehicleModal(false)}>Cancel</Button>
-                  <Button size="sm" bg="#059669" color="white" type="submit">Register Vehicle</Button>
+                  <Button size="sm" bg="#2563eb" color="white" type="submit">Register Vehicle</Button>
                 </Flex>
               </Stack>
             </form>
@@ -873,7 +873,7 @@ export const EquipmentPage: React.FC = () => {
 
                 <Flex justify="flex-end" gap={2} pt={2}>
                   <Button size="sm" variant="outline" onClick={() => setShowAddMaintenanceModal(false)}>Cancel</Button>
-                  <Button size="sm" bg="#059669" color="white" type="submit">Record Service</Button>
+                  <Button size="sm" bg="#2563eb" color="white" type="submit">Record Service</Button>
                 </Flex>
               </Stack>
             </form>
@@ -930,7 +930,7 @@ export const EquipmentPage: React.FC = () => {
 
                 <Flex justify="flex-end" gap={2} pt={2}>
                   <Button size="sm" variant="outline" onClick={() => setShowAddFuelModal(false)}>Cancel</Button>
-                  <Button size="sm" bg="#059669" color="white" type="submit">Log Fuel</Button>
+                  <Button size="sm" bg="#2563eb" color="white" type="submit">Log Fuel</Button>
                 </Flex>
               </Stack>
             </form>

@@ -1098,6 +1098,9 @@ export interface Payslip {
   sentBy?: string;
   deliveryEmail?: string;
   itemBreakdown?: PayslipItemBreakdown[];
+  notes?: string;
+  lastEditedAt?: string;
+  lastEditedBy?: string;
 }
 
 export interface AttendanceRecord {

@@ -426,6 +426,9 @@ export const payrollService = {
       itemBreakdown: PayslipItemBreakdown[];
       loanDeduction: number;
       recomputePercentageItems?: boolean;
+      notes?: string;
+      editedBy?: string;
+      allowPostFinalizationEdit?: boolean;
     }
   ): { success: boolean; payslip?: Payslip; run?: PayrollRun; error?: string } => {
     const slips = erpStorage.getPayslips();
@@ -436,7 +439,7 @@ export const payrollService = {
     }
 
     const parentRun = runs.find(r => r.id === target.payrollRunId);
-    if (parentRun && parentRun.status !== 'Draft') {
+    if (parentRun && parentRun.status !== 'Draft' && updates.allowPostFinalizationEdit === false) {
       return {
         success: false,
         error: `Cannot edit payslip components because payroll run "${parentRun.monthYear}" is already ${parentRun.status}.`
@@ -450,6 +453,8 @@ export const payrollService = {
       recomputePercentageItems: updates.recomputePercentageItems ?? false
     });
 
+    const trimmedNotes = typeof updates.notes === 'string' ? updates.notes.trim() : target.notes;
+
     const updatedSlip: Payslip = {
       ...target,
       basicSalary: calc.basicSalary,
@@ -460,7 +465,10 @@ export const payrollService = {
       loanDeduction: calc.loanDeduction,
       totalDeductions: calc.totalDeductions,
       netPay: calc.netPay,
-      itemBreakdown: calc.itemBreakdown
+      itemBreakdown: calc.itemBreakdown,
+      notes: trimmedNotes || undefined,
+      lastEditedAt: new Date().toISOString(),
+      lastEditedBy: updates.editedBy || target.lastEditedBy
     };
 
     const nextSlips = slips.map(s => (s.id === payslipId ? updatedSlip : s));
@@ -550,6 +558,16 @@ export const payrollService = {
       r.id === runId ? { ...r, status: 'Finalized' as const } : r
     );
     erpStorage.savePayrollRuns(recalculatedRuns);
+    return true;
+  },
+
+  reopenPayrollRun: (runId: number): boolean => {
+    const runs = erpStorage.getPayrollRuns();
+    const run = runs.find(r => r.id === runId);
+    if (!run) return false;
+
+    const updatedRuns = runs.map(r => (r.id === runId ? { ...r, status: 'Draft' as const } : r));
+    erpStorage.savePayrollRuns(updatedRuns);
     return true;
   },
 

@@ -221,7 +221,7 @@ export const SuppliersTab: React.FC = () => {
             onClick={() => setShowImportModal(true)}
             fontWeight="medium"
           >
-            <FileSpreadsheet size={15} color="#16a34a" /> Import Suppliers (Excel)
+            <FileSpreadsheet size={15} color="#0f172a" /> Import Suppliers (Excel)
           </Button>
 
           <Button size="sm" colorPalette="blue" onClick={handleOpenAdd} fontWeight="semibold">
@@ -249,7 +249,7 @@ export const SuppliersTab: React.FC = () => {
                   <Heading size="md" color="#0f172a" mt={2} display="flex" alignItems="center" gap={2}>
                     <Building2 size={18} color="#2563eb" /> {s.companyName}
                   </Heading>
-                  <Badge size="xs" colorPalette="purple" mt={1}>{s.category}</Badge>
+                  <Badge size="xs" colorPalette="blue" mt={1}>{s.category}</Badge>
                 </Box>
 
                 <Flex gap={1}>
@@ -283,13 +283,13 @@ export const SuppliersTab: React.FC = () => {
               </Stack>
 
               <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3} mt={4} pt={3} borderTop="1px dashed #e2e8f0">
-                <Box bg="#f8fafc" p={2.5} borderRadius="10px">
+                <Box bg="#f1f5f9" p={2.5} borderRadius="10px">
                   <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Purchase Orders</Text>
                   <Text fontSize="md" fontWeight="bold" color="#0f172a" mt={0.5}>
                     {supplierPOs.length} Issued ({activeCompany.currency} {(totalCommitted / 1000).toFixed(1)}k)
                   </Text>
                 </Box>
-                <Box bg="#f8fafc" p={2.5} borderRadius="10px">
+                <Box bg="#f1f5f9" p={2.5} borderRadius="10px">
                   <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Payment Terms</Text>
                   <Text fontSize="xs" fontWeight="semibold" color="#0f172a" mt={1}>
                     {s.paymentTerms || 'Net 30 Days'}
@@ -431,7 +431,7 @@ export const SuppliersTab: React.FC = () => {
               <Box>
                 <Flex align="center" gap={2}>
                   <Badge size="xs" colorPalette="blue" fontFamily="mono">{viewingSupplier.supplierCode}</Badge>
-                  <Badge size="xs" colorPalette="purple">{viewingSupplier.category}</Badge>
+                  <Badge size="xs" colorPalette="blue">{viewingSupplier.category}</Badge>
                 </Flex>
                 <Heading size="md" color="#0f172a" mt={1}>{viewingSupplier.companyName}</Heading>
                 <Text fontSize="xs" color="#64748b">Contact: {viewingSupplier.contactPerson} • {viewingSupplier.phone} • {viewingSupplier.email}</Text>
@@ -464,7 +464,7 @@ export const SuppliersTab: React.FC = () => {
                         <Table.Cell fontSize="xs" fontFamily="mono" fontWeight="bold">{po.poNumber}</Table.Cell>
                         <Table.Cell fontSize="xs">{po.projectName || 'General Site Stores'}</Table.Cell>
                         <Table.Cell fontSize="xs">{po.orderDate}</Table.Cell>
-                        <Table.Cell fontSize="xs" fontWeight="bold" color="#16a34a">
+                        <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">
                           {activeCompany.currency} {po.totalAmount.toLocaleString()}
                         </Table.Cell>
                         <Table.Cell fontSize="xs">

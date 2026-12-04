@@ -90,7 +90,7 @@ export const InventoryReportsTab: React.FC = () => {
           <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
             {activeCompany.currency} {totalValuation.toLocaleString()}
           </Text>
-          <Text fontSize="11px" color="#16a34a" mt={0.5}>Based on weighted direct cost price</Text>
+          <Text fontSize="11px" color="#0f172a" mt={0.5}>Based on weighted direct cost price</Text>
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
@@ -118,10 +118,10 @@ export const InventoryReportsTab: React.FC = () => {
 
       {/* Reorder Threshold Watchlist */}
       {lowStockItems.length > 0 && (
-        <Card.Root bg="#fffbeb" borderRadius="14px" p={5} border="1px solid #fde68a" boxShadow="xs">
+        <Card.Root bg="#f8fafc" borderRadius="14px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex align="center" gap={2} mb={3}>
-            <AlertTriangle size={18} color="#b45309" />
-            <Heading size="sm" color="#92400e">
+            <AlertTriangle size={18} color="#0f172a" />
+            <Heading size="sm" color="#0f172a">
               Low-Stock Replenishment Urgent Action List
             </Heading>
           </Flex>
@@ -129,7 +129,7 @@ export const InventoryReportsTab: React.FC = () => {
           <Box overflowX="auto" mx={{ base: -5, sm: 0 }} px={{ base: 5, sm: 0 }}>
             <Table.Root size="sm" variant="outline" bg="white" borderRadius="8px" minW="650px">
               <Table.Header>
-                <Table.Row bg="#fef3c7">
+                <Table.Row bg="#f8fafc">
                   <Table.ColumnHeader fontSize="10px">SKU</Table.ColumnHeader>
                   <Table.ColumnHeader fontSize="10px">Material</Table.ColumnHeader>
                   <Table.ColumnHeader fontSize="10px">Current Stock</Table.ColumnHeader>
@@ -147,7 +147,7 @@ export const InventoryReportsTab: React.FC = () => {
                       {item.currentStock} {item.unit}
                     </Table.Cell>
                     <Table.Cell fontSize="xs">{item.minLevel} {item.unit}</Table.Cell>
-                    <Table.Cell fontSize="xs" fontWeight="bold" color="#b45309">
+                    <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">
                       {Math.max(0, item.minLevel - item.currentStock)} {item.unit}
                     </Table.Cell>
                     <Table.Cell fontSize="xs" color="#64748b">{item.warehouseLocation}</Table.Cell>
@@ -190,7 +190,7 @@ export const InventoryReportsTab: React.FC = () => {
                   </Table.Cell>
                   <Table.Cell fontSize="xs">{items.length} materials</Table.Cell>
                   <Table.Cell fontSize="xs">{totalQty.toLocaleString()} units</Table.Cell>
-                  <Table.Cell fontSize="xs" fontWeight="bold" color="#16a34a">
+                  <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">
                     {activeCompany.currency} {catVal.toLocaleString()}
                   </Table.Cell>
                   <Table.Cell fontSize="xs" fontWeight="medium">

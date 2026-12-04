@@ -167,11 +167,11 @@ export const StockMovementsTab: React.FC = () => {
       case 'issue':
         return <Badge size="xs" colorPalette="blue"><ArrowUpRight size={11} style={{ display: 'inline' }} /> Issue (Site)</Badge>;
       case 'transfer':
-        return <Badge size="xs" colorPalette="purple"><ArrowRightLeft size={11} style={{ display: 'inline' }} /> Transfer</Badge>;
+        return <Badge size="xs" colorPalette="blue"><ArrowRightLeft size={11} style={{ display: 'inline' }} /> Transfer</Badge>;
       case 'adjustment':
         return <Badge size="xs" colorPalette="orange"><Sliders size={11} style={{ display: 'inline' }} /> Adjustment</Badge>;
       case 'return':
-        return <Badge size="xs" colorPalette="teal"><RotateCcw size={11} style={{ display: 'inline' }} /> Return</Badge>;
+        return <Badge size="xs" colorPalette="blue"><RotateCcw size={11} style={{ display: 'inline' }} /> Return</Badge>;
       default:
         return <Badge size="xs">{type}</Badge>;
     }
@@ -305,7 +305,7 @@ export const StockMovementsTab: React.FC = () => {
                         <Button
                           size="xs"
                           variant="subtle"
-                          colorPalette="green"
+                          colorPalette="blue"
                           onClick={() => handleViewReceipt(m)}
                           title="View Official Store Order Receipt (GRN)"
                         >
@@ -327,7 +327,7 @@ export const StockMovementsTab: React.FC = () => {
                         <Button
                           size="xs"
                           variant="ghost"
-                          colorPalette="purple"
+                          colorPalette="blue"
                           onClick={() => handleViewReceipt(m)}
                         >
                           <ArrowRightLeft size={12} /> Transfer Note

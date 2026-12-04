@@ -4,7 +4,7 @@ import { X, Search, Users, Plus, Trash2, Forward, Check, Download, BarChart3, Me
 import type { ChatGroup, ChatMessage, ChatPoll, Employee } from '../../../types';
 import { getInitials, getSenderColor } from '../chatUtils';
 
-const GROUP_COLORS = ['#00a884', '#0284c7', '#7c3aed', '#d97706', '#dc2626', '#0d9488', '#2563eb'];
+const GROUP_COLORS = ['#2563eb', '#1d4ed8', '#0f172a', '#334155', '#475569', '#1e40af'];
 
 interface NewGroupModalProps {
   isOpen: boolean;
@@ -62,7 +62,7 @@ export const NewGroupModal: React.FC<NewGroupModalProps> = ({
   return (
     <Flex position="fixed" inset={0} bg="rgba(15, 23, 42, 0.55)" zIndex={1500} align="center" justify="center" p={4}>
       <Box bg="white" borderRadius="14px" maxW="480px" w="100%" overflow="hidden" border="1px solid #e2e8f0" boxShadow="xl">
-        <Flex justify="space-between" align="center" px={5} py={3.5} bg="#075e54" color="white">
+        <Flex justify="space-between" align="center" px={5} py={3.5} bg="#0f172a" color="white">
           <Flex align="center" gap={2}>
             <Users size={18} />
             <Heading size="sm">Create New Team Group</Heading>
@@ -148,8 +148,8 @@ export const NewGroupModal: React.FC<NewGroupModalProps> = ({
                           px={2.5}
                           py={1.5}
                           borderRadius="8px"
-                          bg={checked ? '#ecfdf5' : 'transparent'}
-                          _hover={{ bg: checked ? '#ecfdf5' : '#f8fafc' }}
+                          bg={checked ? '#eff6ff' : 'transparent'}
+                          _hover={{ bg: checked ? '#eff6ff' : '#f8fafc' }}
                           cursor="pointer"
                           onClick={() => toggleMember(emp.name)}
                         >
@@ -178,8 +178,8 @@ export const NewGroupModal: React.FC<NewGroupModalProps> = ({
                             h="18px"
                             borderRadius="full"
                             border="1px solid"
-                            borderColor={checked ? '#00a884' : '#cbd5e1'}
-                            bg={checked ? '#00a884' : 'white'}
+                            borderColor={checked ? '#2563eb' : '#cbd5e1'}
+                            bg={checked ? '#2563eb' : 'white'}
                             color="white"
                             align="center"
                             justify="center"
@@ -197,7 +197,7 @@ export const NewGroupModal: React.FC<NewGroupModalProps> = ({
 
             <Flex justify="flex-end" gap={2} pt={2} borderTop="1px solid #e2e8f0">
               <Button size="sm" variant="outline" type="button" onClick={onClose}>Cancel</Button>
-              <Button size="sm" bg="#00a884" color="white" _hover={{ bg: '#008f72' }} type="submit" disabled={!name.trim()}>
+              <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} type="submit" disabled={!name.trim()}>
                 Create Group
               </Button>
             </Flex>
@@ -241,7 +241,7 @@ export const NewDirectChatModal: React.FC<NewDirectChatModalProps> = ({
   return (
     <Flex position="fixed" inset={0} bg="rgba(15, 23, 42, 0.55)" zIndex={1500} align="center" justify="center" p={4}>
       <Box bg="white" borderRadius="14px" maxW="440px" w="100%" overflow="hidden" border="1px solid #e2e8f0" boxShadow="xl">
-        <Flex justify="space-between" align="center" px={5} py={3.5} bg="#075e54" color="white">
+        <Flex justify="space-between" align="center" px={5} py={3.5} bg="#0f172a" color="white">
           <Flex align="center" gap={2}>
             <MessageSquare size={18} />
             <Heading size="sm">New Chat</Heading>
@@ -272,15 +272,15 @@ export const NewDirectChatModal: React.FC<NewDirectChatModalProps> = ({
             p={2.5}
             mb={2}
             borderRadius="10px"
-            bg="#f0fdf4"
-            _hover={{ bg: '#dcfce7' }}
+            bg="#eff6ff"
+            _hover={{ bg: '#dbeafe' }}
             cursor="pointer"
             onClick={() => {
               onClose();
               onOpenNewGroup();
             }}
           >
-            <Flex w="36px" h="36px" borderRadius="full" bg="#00a884" color="white" align="center" justify="center">
+            <Flex w="36px" h="36px" borderRadius="full" bg="#2563eb" color="white" align="center" justify="center">
               <Users size={17} />
             </Flex>
             <Box textAlign="left">
@@ -394,7 +394,7 @@ export const CreatePollModal: React.FC<CreatePollModalProps> = ({ isOpen, onClos
   return (
     <Flex position="fixed" inset={0} bg="rgba(15, 23, 42, 0.55)" zIndex={1500} align="center" justify="center" p={4}>
       <Box bg="white" borderRadius="14px" maxW="440px" w="100%" overflow="hidden" border="1px solid #e2e8f0" boxShadow="xl">
-        <Flex justify="space-between" align="center" px={5} py={3.5} bg="#075e54" color="white">
+        <Flex justify="space-between" align="center" px={5} py={3.5} bg="#0f172a" color="white">
           <Flex align="center" gap={2}>
             <BarChart3 size={18} />
             <Heading size="sm">Create Poll</Heading>
@@ -446,7 +446,7 @@ export const CreatePollModal: React.FC<CreatePollModalProps> = ({ isOpen, onClos
                 <Button
                   size="xs"
                   variant="ghost"
-                  color="#00a884"
+                  color="#2563eb"
                   mt={2}
                   type="button"
                   onClick={() => setOptions((prev) => [...prev, ''])}
@@ -470,7 +470,7 @@ export const CreatePollModal: React.FC<CreatePollModalProps> = ({ isOpen, onClos
                 w="36px"
                 h="20px"
                 borderRadius="full"
-                bg={allowMultiple ? '#00a884' : '#cbd5e1'}
+                bg={allowMultiple ? '#2563eb' : '#cbd5e1'}
                 position="relative"
                 transition="background-color 0.15s ease"
               >
@@ -491,9 +491,9 @@ export const CreatePollModal: React.FC<CreatePollModalProps> = ({ isOpen, onClos
               <Button size="sm" variant="outline" type="button" onClick={onClose}>Cancel</Button>
               <Button
                 size="sm"
-                bg="#00a884"
+                bg="#2563eb"
                 color="white"
-                _hover={{ bg: '#008f72' }}
+                _hover={{ bg: '#1d4ed8' }}
                 type="submit"
                 disabled={!question.trim() || validOptions.length < 2}
               >
@@ -553,7 +553,7 @@ export const ForwardMessageModal: React.FC<ForwardMessageModalProps> = ({
   return (
     <Flex position="fixed" inset={0} bg="rgba(15, 23, 42, 0.55)" zIndex={1500} align="center" justify="center" p={4}>
       <Box bg="white" borderRadius="14px" maxW="440px" w="100%" overflow="hidden" border="1px solid #e2e8f0" boxShadow="xl">
-        <Flex justify="space-between" align="center" px={5} py={3.5} bg="#075e54" color="white">
+        <Flex justify="space-between" align="center" px={5} py={3.5} bg="#0f172a" color="white">
           <Flex align="center" gap={2}>
             <Forward size={17} />
             <Heading size="sm">Forward {messageCount} {messageCount === 1 ? 'message' : 'messages'} to</Heading>
@@ -585,8 +585,8 @@ export const ForwardMessageModal: React.FC<ForwardMessageModalProps> = ({
                     px={2.5}
                     py={2}
                     borderRadius="8px"
-                    bg={checked ? '#ecfdf5' : 'transparent'}
-                    _hover={{ bg: checked ? '#ecfdf5' : '#f8fafc' }}
+                    bg={checked ? '#eff6ff' : 'transparent'}
+                    _hover={{ bg: checked ? '#eff6ff' : '#f8fafc' }}
                     cursor="pointer"
                     onClick={() => toggleTarget(g.id)}
                   >
@@ -595,7 +595,7 @@ export const ForwardMessageModal: React.FC<ForwardMessageModalProps> = ({
                         w="30px"
                         h="30px"
                         borderRadius="full"
-                        bg={g.avatarColor || '#00a884'}
+                        bg="#2563eb"
                         color="white"
                         fontSize="11px"
                         fontWeight="bold"
@@ -611,8 +611,8 @@ export const ForwardMessageModal: React.FC<ForwardMessageModalProps> = ({
                       h="18px"
                       borderRadius="full"
                       border="1px solid"
-                      borderColor={checked ? '#00a884' : '#cbd5e1'}
-                      bg={checked ? '#00a884' : 'white'}
+                      borderColor={checked ? '#2563eb' : '#cbd5e1'}
+                      bg={checked ? '#2563eb' : 'white'}
                       color="white"
                       align="center"
                       justify="center"
@@ -635,8 +635,8 @@ export const ForwardMessageModal: React.FC<ForwardMessageModalProps> = ({
                     px={2.5}
                     py={2}
                     borderRadius="8px"
-                    bg={checked ? '#ecfdf5' : 'transparent'}
-                    _hover={{ bg: checked ? '#ecfdf5' : '#f8fafc' }}
+                    bg={checked ? '#eff6ff' : 'transparent'}
+                    _hover={{ bg: checked ? '#eff6ff' : '#f8fafc' }}
                     cursor="pointer"
                     onClick={() => toggleTarget(dmId)}
                   >
@@ -664,8 +664,8 @@ export const ForwardMessageModal: React.FC<ForwardMessageModalProps> = ({
                       h="18px"
                       borderRadius="full"
                       border="1px solid"
-                      borderColor={checked ? '#00a884' : '#cbd5e1'}
-                      bg={checked ? '#00a884' : 'white'}
+                      borderColor={checked ? '#2563eb' : '#cbd5e1'}
+                      bg={checked ? '#2563eb' : 'white'}
                       color="white"
                       align="center"
                       justify="center"
@@ -684,9 +684,9 @@ export const ForwardMessageModal: React.FC<ForwardMessageModalProps> = ({
               <Button size="sm" variant="outline" onClick={onClose}>Cancel</Button>
               <Button
                 size="sm"
-                bg="#00a884"
+                bg="#2563eb"
                 color="white"
-                _hover={{ bg: '#008f72' }}
+                _hover={{ bg: '#1d4ed8' }}
                 disabled={selectedTargets.length === 0}
                 onClick={handleConfirm}
               >

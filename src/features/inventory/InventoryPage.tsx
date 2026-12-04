@@ -731,15 +731,15 @@ export const InventoryPage: React.FC = () => {
               onClick={() => setShowImportModal(true)}
               fontWeight="medium"
             >
-              <FileSpreadsheet size={15} color="#16a34a" /> Import Materials (Excel)
+              <FileSpreadsheet size={15} color="#0f172a" /> Import Materials (Excel)
             </Button>
-            <Button size="sm" colorPalette="green" onClick={handleOpenReceiveModal} fontWeight="semibold">
+            <Button size="sm" colorPalette="blue" onClick={handleOpenReceiveModal} fontWeight="semibold">
               <ArrowDownLeft size={16} /> Receive Stock (GRN)
             </Button>
             <Button size="sm" colorPalette="blue" onClick={handleOpenIssueModal} fontWeight="semibold">
               <ArrowUpRight size={16} /> Issue Stock (Outward)
             </Button>
-            <Button size="sm" colorPalette="purple" onClick={handleOpenAddModal} fontWeight="semibold">
+            <Button size="sm" colorPalette="blue" onClick={handleOpenAddModal} fontWeight="semibold">
               <Plus size={16} /> Add Material SKU
             </Button>
           </Flex>
@@ -786,7 +786,7 @@ export const InventoryPage: React.FC = () => {
           <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
             {activeCompany.currency} {totalValuation.toLocaleString()}
           </Text>
-          <Text fontSize="11px" color="#16a34a" mt={0.5}>{inventory.length} total active material SKUs</Text>
+          <Text fontSize="11px" color="#15803d" mt={0.5}>{inventory.length} total active material SKUs</Text>
         </Card.Root>
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
@@ -867,14 +867,14 @@ export const InventoryPage: React.FC = () => {
             const freeNum = i.freeStock !== undefined ? Number(i.freeStock) : Math.max(0, stockNum - allocatedNum);
             return freeNum <= (Number(i.minLevel) || 0);
           }) && (
-            <Card.Root bg="#fffbeb" border="1px solid #fde68a" borderRadius="12px" p={3.5}>
+            <Card.Root bg="#f8fafc" border="1px solid #e2e8f0" borderRadius="12px" p={3.5}>
               <Flex justify="space-between" align={{ base: 'flex-start', sm: 'center' }} direction={{ base: 'column', sm: 'row' }} gap={3}>
                 <Flex align="center" gap={2.5}>
-                  <Box p={2} bg="#fef3c7" borderRadius="8px" color="#d97706">
+                  <Box p={2} bg="#f1f5f9" borderRadius="8px" color="#0f172a">
                     <AlertTriangle size={18} />
                   </Box>
                   <Box>
-                    <Text fontWeight="bold" fontSize="xs" color="#92400e">
+                    <Text fontWeight="bold" fontSize="xs" color="#b45309">
                       Stock Buffer Alert: Materials Need Replenishment
                     </Text>
                     <Text fontSize="11px" color="#b45309">
@@ -884,7 +884,7 @@ export const InventoryPage: React.FC = () => {
                 </Flex>
                 <Button
                   size="xs"
-                  colorPalette="orange"
+                  colorPalette="blue"
                   fontWeight="semibold"
                   onClick={() => navigate('/procurement')}
                 >
@@ -1037,7 +1037,7 @@ export const InventoryPage: React.FC = () => {
                           <Table.Cell fontSize="xs">
                             {activeCompany.currency} {costNum.toFixed(2)}
                           </Table.Cell>
-                          <Table.Cell fontSize="xs" fontWeight="bold" color="#16a34a">
+                          <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">
                             {activeCompany.currency} {lineValuation.toLocaleString()}
                           </Table.Cell>
                           <Table.Cell fontSize="xs" color="#475569" maxW="160px">
@@ -1051,7 +1051,7 @@ export const InventoryPage: React.FC = () => {
                               {(isLow || isOut) && (
                                 <Button
                                   size="xs"
-                                  colorPalette="orange"
+                                  colorPalette="blue"
                                   onClick={() => navigate('/procurement')}
                                   title="Order replacement stock in Procurement"
                                 >
@@ -1061,7 +1061,7 @@ export const InventoryPage: React.FC = () => {
                               <Button
                                 size="xs"
                                 variant="ghost"
-                                colorPalette="green"
+                                colorPalette="blue"
                                 onClick={() => handleOpenReceiveForItem(item)}
                                 title="Receive stock into stores"
                               >
@@ -1079,7 +1079,7 @@ export const InventoryPage: React.FC = () => {
                               <Button
                                 size="xs"
                                 variant="ghost"
-                                colorPalette="teal"
+                                colorPalette="blue"
                                 onClick={() => setSelectedItemForHistory(item)}
                                 title="Stock History Dossier & Forensic Audit Report"
                               >
@@ -1088,7 +1088,7 @@ export const InventoryPage: React.FC = () => {
                               <Button size="xs" variant="ghost" colorPalette="blue" onClick={() => setViewingItem(item)} title="View Item Details">
                                 <Eye size={13} />
                               </Button>
-                              <Button size="xs" variant="ghost" colorPalette="purple" onClick={() => { setAdjustItem(item); setAdjustAmount(10); }} title="Physical Adjust">
+                              <Button size="xs" variant="ghost" colorPalette="blue" onClick={() => { setAdjustItem(item); setAdjustAmount(10); }} title="Physical Adjust">
                                 <Sliders size={13} />
                               </Button>
                               <Button size="xs" variant="ghost" colorPalette="gray" onClick={() => handleOpenEdit(item)} title="Edit SKU">
@@ -1146,7 +1146,7 @@ export const InventoryPage: React.FC = () => {
           <Box bg="white" borderRadius="16px" maxW="600px" w="100%" p={{ base: 4, sm: 6 }} boxShadow="2xl" maxH="90vh" overflowY="auto">
             <Flex justify="space-between" align="center" mb={2}>
               <Flex align="center" gap={2}>
-                <Box p={2} bg="#f0fdf4" color="#16a34a" borderRadius="8px">
+                <Box p={2} bg="#f1f5f9" color="#0f172a" borderRadius="8px">
                   <ArrowDownLeft size={20} />
                 </Box>
                 <Box>
@@ -1324,7 +1324,7 @@ export const InventoryPage: React.FC = () => {
                   <Button size="sm" variant="outline" onClick={() => setShowReceiveModal(false)}>
                     Cancel
                   </Button>
-                  <Button size="sm" colorPalette="green" type="submit">
+                  <Button size="sm" colorPalette="blue" type="submit">
                     Post Stock Receipt
                   </Button>
                 </Flex>
@@ -2052,7 +2052,7 @@ export const InventoryPage: React.FC = () => {
               Adjusting stock for: <Text as="span" fontWeight="bold" color="#0f172a">{adjustItem.name} ({adjustItem.itemCode})</Text>
             </Text>
 
-            <Box p={3} mb={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
+            <Box p={3} mb={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
               <Flex justify="space-between">
                 <Text color="#64748b">Current Stock Level:</Text>
                 <Text fontWeight="bold" color="#0f172a">{adjustItem.currentStock} {adjustItem.unit}</Text>
@@ -2146,25 +2146,25 @@ export const InventoryPage: React.FC = () => {
             </Flex>
 
             <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3} mb={3}>
-              <Box bg="#fffbeb" p={3} borderRadius="10px" border="1px solid #fef3c7">
-                <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#d97706">Allocated Stock (Committed)</Text>
-                <Text fontSize="xl" fontWeight="black" color="#d97706" mt={1}>
+              <Box bg="#f1f5f9" p={3} borderRadius="10px" border="1px solid #e2e8f0">
+                <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#0f172a">Allocated Stock (Committed)</Text>
+                <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                   {(viewingItem.allocatedStock ?? 0).toLocaleString()} {viewingItem.unit}
                 </Text>
-                <Text fontSize="10px" color="#d97706">Reserved in Dispatch Queue</Text>
+                <Text fontSize="10px" color="#0f172a">Reserved in Dispatch Queue</Text>
               </Box>
 
-              <Box bg="#ecfdf5" p={3} borderRadius="10px" border="1px solid #d1fae5">
-                <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#059669">Free Stock (Available)</Text>
-                <Text fontSize="xl" fontWeight="black" color="#059669" mt={1}>
+              <Box bg="#f1f5f9" p={3} borderRadius="10px" border="1px solid #d1fae5">
+                <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#0f172a">Free Stock (Available)</Text>
+                <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                   {(viewingItem.freeStock ?? Math.max(0, (Number(viewingItem.currentStock) || 0) - (Number(viewingItem.allocatedStock) || 0))).toLocaleString()} {viewingItem.unit}
                 </Text>
-                <Text fontSize="10px" color="#059669">Available for Project Requisition</Text>
+                <Text fontSize="10px" color="#0f172a">Available for Project Requisition</Text>
               </Box>
             </SimpleGrid>
 
             <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3} mb={4}>
-              <Box bg="#f8fafc" p={3} borderRadius="10px">
+              <Box bg="#f1f5f9" p={3} borderRadius="10px">
                 <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Total Physical On-Hand</Text>
                 <Text fontSize="lg" fontWeight="black" color="#0f172a" mt={1}>
                   {viewingItem.currentStock} {viewingItem.unit}
@@ -2172,9 +2172,9 @@ export const InventoryPage: React.FC = () => {
                 <Text fontSize="10px" color="#94a3b8">Min Threshold: {viewingItem.minLevel} {viewingItem.unit}</Text>
               </Box>
 
-              <Box bg="#f8fafc" p={3} borderRadius="10px">
+              <Box bg="#f1f5f9" p={3} borderRadius="10px">
                 <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Total Valuation</Text>
-                <Text fontSize="lg" fontWeight="black" color="#16a34a" mt={1}>
+                <Text fontSize="lg" fontWeight="black" color="#0f172a" mt={1}>
                   {activeCompany.currency} {((Number(viewingItem.currentStock) || 0) * (Number(viewingItem.costPrice) || 0)).toLocaleString()}
                 </Text>
                 <Text fontSize="10px" color="#64748b">Unit Cost: {activeCompany.currency}{(Number(viewingItem.costPrice) || 0).toFixed(2)}</Text>

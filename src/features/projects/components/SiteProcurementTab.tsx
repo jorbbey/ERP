@@ -102,15 +102,15 @@ export const SiteProcurementTab: React.FC<SiteProcurementTabProps> = ({ project 
                 </Text>
                 <HelpTip text="Approved and active vendor Purchase Orders (POs) directly tied to this project's procurement pipeline." />
               </Flex>
-              <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#15803d" mt={1}>
                 {currency} {(totalPOValue ?? 0).toLocaleString()}
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <Truck size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={2}>
             {currentPOs.length} Purchase orders issued
           </Text>
         </Card.Root>
@@ -124,11 +124,11 @@ export const SiteProcurementTab: React.FC<SiteProcurementTabProps> = ({ project 
                 </Text>
                 <HelpTip text="Count of requisitions currently under approval review or dispatched from stores in transit to site." />
               </Flex>
-              <Text fontSize="xl" fontWeight="black" color="#d97706" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#b45309" mt={1}>
                 {currentRequisitions.filter(r => r.status === 'Dispatched' || r.status === 'Pending Review').length} In Pipeline
               </Text>
             </Box>
-            <Box p={2.5} bg="#fffbeb" color="#d97706" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#b45309" borderRadius="10px">
               <Clock size={20} />
             </Box>
           </Flex>
@@ -248,7 +248,7 @@ export const SiteProcurementTab: React.FC<SiteProcurementTabProps> = ({ project 
                             {req.status}
                           </Badge>
                           {req.purchaseOrderNo && (
-                            <Badge size="xs" colorPalette="purple" variant="subtle">
+                            <Badge size="xs" colorPalette="blue" variant="subtle">
                               PO: {req.purchaseOrderNo}
                             </Badge>
                           )}
@@ -259,7 +259,7 @@ export const SiteProcurementTab: React.FC<SiteProcurementTabProps> = ({ project 
                           {!req.purchaseOrderNo && (req.status === 'Approved' || req.status === 'Ready for Dispatch' || req.status === 'Pending Review') && (
                             <Button
                               size="xs"
-                              colorPalette="purple"
+                              colorPalette="blue"
                               variant="subtle"
                               onClick={() => navigate('/procurement', { state: { prefillRequisitionId: req.id } })}
                               title="Generate PO in Procurement"
@@ -325,7 +325,7 @@ export const SiteProcurementTab: React.FC<SiteProcurementTabProps> = ({ project 
                       <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">
                         <Text>{po.poNumber}</Text>
                         {po.requisitionNo && (
-                          <Badge size="xs" colorPalette="purple" variant="subtle" mt={0.5}>
+                          <Badge size="xs" colorPalette="blue" variant="subtle" mt={0.5}>
                             Req: {po.requisitionNo}
                           </Badge>
                         )}
@@ -411,7 +411,7 @@ export const SiteProcurementTab: React.FC<SiteProcurementTabProps> = ({ project 
             >
               <Box>
                 <Flex align="center" gap={2}>
-                  <ShoppingCart size={18} color="#38bdf8" />
+                  <ShoppingCart size={18} color="#3b82f6" />
                   <Heading size="md" color="white">Requisition Module — {project.name}</Heading>
                 </Flex>
                 <Text fontSize="xs" color="#94a3b8" mt={0.5}>
@@ -421,7 +421,7 @@ export const SiteProcurementTab: React.FC<SiteProcurementTabProps> = ({ project 
               <Flex gap={2} align="center">
                 <Button
                   size="sm"
-                  bg="#0284c7"
+                  bg="#2563eb"
                   color="white"
                   onClick={() => setShowCreateReqModal(true)}
                 >

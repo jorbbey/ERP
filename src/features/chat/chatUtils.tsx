@@ -23,15 +23,12 @@ export const EMOJI_CATEGORIES: Array<{ label: string; emojis: string[] }> = [
 ];
 
 const SENDER_COLORS = [
-  '#0284c7',
-  '#059669',
-  '#7c3aed',
-  '#d97706',
-  '#dc2626',
-  '#0d9488',
-  '#c026d3',
-  '#ea580c',
-  '#2563eb'
+  '#0f172a',
+  '#2563eb',
+  '#334155',
+  '#1d4ed8',
+  '#475569',
+  '#1e3a8a'
 ];
 
 export function getSenderColor(name: string): string {
@@ -163,7 +160,7 @@ export function renderFormattedMessageText(text: string, searchQuery?: string): 
           href={part}
           target="_blank"
           rel="noopener noreferrer"
-          style={{ color: '#0284c7', textDecoration: 'underline', wordBreak: 'break-all' }}
+          style={{ color: '#2563eb', textDecoration: 'underline', wordBreak: 'break-all' }}
         >
           {highlightSearch(part, `u-${idx}`)}
         </a>
@@ -199,9 +196,9 @@ export function renderFormattedMessageText(text: string, searchQuery?: string): 
         <span
           key={`m-${idx}`}
           style={{
-            color: '#0369a1',
+            color: '#1d4ed8',
             fontWeight: 600,
-            backgroundColor: 'rgba(2, 132, 199, 0.1)',
+            backgroundColor: '#eff6ff',
             borderRadius: '4px',
             padding: '0 3px'
           }}

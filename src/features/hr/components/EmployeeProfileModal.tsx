@@ -24,10 +24,12 @@ import {
   ShieldCheck,
   Award,
   Archive,
-  Printer
+  Printer,
+  Edit2
 } from 'lucide-react';
 import { ERP_MODULES, normalizeRoleName, resolveEffectivePermissions } from '../../../services/rbacService';
 import { ensurePayslipBreakdown } from '../../../services/payrollService';
+import { PayslipEditorModal } from '../../payroll/components/PayslipEditorModal';
 
 interface EmployeeProfileModalProps {
   isOpen: boolean;
@@ -50,10 +52,15 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     leaves,
     leaveBalances,
     payslips,
+    payrollRuns,
+    payrollStructure,
+    updatePayslipComponents,
     salaryAdvances,
     employeeLoans,
     employeeArchives,
     currentUser,
+    activeRole,
+    canPerform,
     users,
     roles,
     modulePermissions,
@@ -61,12 +68,18 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
   } = useERP();
 
   const isSuperAdmin = normalizeRoleName(currentUser?.role) === 'Super Admin';
+  const canEditPayslip =
+    canPerform('payroll', 'edit') ||
+    canPerform('payroll', 'manage') ||
+    canPerform('payroll', 'create') ||
+    ['Managing Director', 'Finance Manager', 'Accountant', 'HR Manager', 'Super Admin'].includes(activeRole);
 
   const [activeTab, setActiveTab] = useState<
     'overview' | 'attendance' | 'leaves' | 'payroll' | 'finance' | 'permissions' | 'history'
   >('overview');
 
   const [viewingPayslip, setViewingPayslip] = useState<Payslip | null>(null);
+  const [editingPayslip, setEditingPayslip] = useState<Payslip | null>(null);
 
   if (!isOpen || !employee) return null;
 
@@ -290,7 +303,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     </Flex>
                     <Flex justify="space-between" py={1} borderBottom="1px solid #f1f5f9">
                       <Text color="#64748b">Monthly Base Salary:</Text>
-                      <Text fontWeight="bold" color="#059669" fontSize="sm">
+                      <Text fontWeight="bold" color="#0f172a" fontSize="sm">
                         {activeCompany.currency} {employee.salary?.toLocaleString() || '0'}
                       </Text>
                     </Flex>
@@ -323,7 +336,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
               {/* Qualifications & Certifications */}
               <Card.Root bg="white" p={5} borderRadius="14px" border="1px solid #e2e8f0" boxShadow="xs">
                 <Heading size="sm" color="#0f172a" mb={3} display="flex" alignItems="center" gap={2}>
-                  <Award size={16} color="#d97706" /> Professional Credentials & Qualifications
+                  <Award size={16} color="#0f172a" /> Professional Credentials & Qualifications
                 </Heading>
                 <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} fontSize="xs">
                   <Box>
@@ -331,7 +344,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     <Flex gap={2} wrap="wrap">
                       {employee.qualifications && employee.qualifications.length > 0 ? (
                         employee.qualifications.map((q, idx) => (
-                          <Badge key={idx} colorPalette="purple" variant="subtle" size="sm">{q}</Badge>
+                          <Badge key={idx} colorPalette="blue" variant="subtle" size="sm">{q}</Badge>
                         ))
                       ) : (
                         <Text color="#94a3b8">B.Sc Civil & Construction Engineering</Text>
@@ -343,7 +356,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     <Flex gap={2} wrap="wrap">
                       {employee.certifications && employee.certifications.length > 0 ? (
                         employee.certifications.map((c, idx) => (
-                          <Badge key={idx} colorPalette="teal" variant="subtle" size="sm">{c}</Badge>
+                          <Badge key={idx} colorPalette="blue" variant="subtle" size="sm">{c}</Badge>
                         ))
                       ) : (
                         <Text color="#94a3b8">COREN Registered, NSE Associate</Text>
@@ -441,7 +454,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 <Card.Root bg="white" p={4} borderRadius="12px" border="1px solid #e2e8f0">
                   <Text fontSize="xs" color="#64748b" fontWeight="semibold">Sick Leave Balance</Text>
                   <Flex align="baseline" gap={2} mt={1}>
-                    <Heading size="lg" color="#059669">
+                    <Heading size="lg" color="#0f172a">
                       {empBalance ? empBalance.sickRemaining : 12}
                     </Heading>
                     <Text fontSize="xs" color="#94a3b8">
@@ -456,7 +469,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 <Card.Root bg="white" p={4} borderRadius="12px" border="1px solid #e2e8f0">
                   <Text fontSize="xs" color="#64748b" fontWeight="semibold">Casual Leave Balance</Text>
                   <Flex align="baseline" gap={2} mt={1}>
-                    <Heading size="lg" color="#d97706">
+                    <Heading size="lg" color="#0f172a">
                       {empBalance ? empBalance.casualRemaining : 5}
                     </Heading>
                     <Text fontSize="xs" color="#94a3b8">
@@ -563,17 +576,30 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                           <Table.Cell color="#dc2626">
                             {slip.loanDeduction > 0 ? `-${activeCompany.currency} ${slip.loanDeduction.toLocaleString()}` : '—'}
                           </Table.Cell>
-                          <Table.Cell fontWeight="bold" color="#059669">
+                          <Table.Cell fontWeight="bold" color="#0f172a">
                             {activeCompany.currency} {slip.netPay.toLocaleString()}
                           </Table.Cell>
                           <Table.Cell>
-                            <Button
-                              size="xs"
-                              variant="outline"
-                              onClick={() => setViewingPayslip(slip)}
-                            >
-                              <FileText size={12} /> View Slip
-                            </Button>
+                            <Flex gap={1.5}>
+                              {canEditPayslip && (
+                                <Button
+                                  size="xs"
+                                  colorPalette="blue"
+                                  variant="outline"
+                                  onClick={() => setEditingPayslip(slip)}
+                                  title="Edit individual payslip"
+                                >
+                                  <Edit2 size={12} /> Edit
+                                </Button>
+                              )}
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                onClick={() => setViewingPayslip(slip)}
+                              >
+                                <FileText size={12} /> View Slip
+                              </Button>
+                            </Flex>
                           </Table.Cell>
                         </Table.Row>
                       ))}
@@ -650,7 +676,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                           <Table.Row key={l.id}>
                             <Table.Cell fontWeight="bold">{activeCompany.currency} {l.totalAmount.toLocaleString()}</Table.Cell>
                             <Table.Cell>{activeCompany.currency} {l.monthlyDeduction.toLocaleString()}/mo</Table.Cell>
-                            <Table.Cell color="#059669">{activeCompany.currency} {l.repaidAmount.toLocaleString()}</Table.Cell>
+                            <Table.Cell color="#0f172a">{activeCompany.currency} {l.repaidAmount.toLocaleString()}</Table.Cell>
                             <Table.Cell color="#dc2626" fontWeight="semibold">
                               {activeCompany.currency} {(l.totalAmount - l.repaidAmount).toLocaleString()}
                             </Table.Cell>
@@ -710,7 +736,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                         borderRadius="10px"
                         border="1px solid"
                         borderColor={granted ? '#bbf7d0' : '#e2e8f0'}
-                        bg={granted ? '#f0fdf4' : '#f8fafc'}
+                        bg={granted ? '#eff6ff' : '#f8fafc'}
                       >
                         <Flex justify="space-between" align="center">
                           <Text fontWeight="bold" fontSize="xs" color="#0f172a">{mod.label}</Text>
@@ -839,7 +865,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 const deductionItems = breakdown.filter(b => b.category === 'deduction');
                 return (
                   <>
-                    <Box my={2} p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                    <Box my={2} p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
                       <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#2563eb" mb={2}>Earnings & Allowances</Text>
                       <Flex justify="space-between" py={0.5}>
                         <Text color="#64748b">Basic Salary:</Text>
@@ -864,44 +890,63 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       </Flex>
                     </Box>
 
-                    <Box my={1} p={3} bg="#fff1f2" borderRadius="8px" border="1px solid #fecdd3">
-                      <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#e11d48" mb={2}>Statutory & Other Deductions</Text>
+                    <Box my={1} p={3} bg="#fef2f2" borderRadius="8px" border="1px solid #fecaca">
+                      <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#dc2626" mb={2}>Statutory & Other Deductions</Text>
                       {deductionItems.map((item, idx) => (
                         <Flex key={item.itemId || `ded-${idx}`} justify="space-between" py={0.5}>
                           <Text color="#64748b">
                             {item.name}
                             {!item.isFixed && item.percentage > 0 ? ` (${item.percentage}%)` : ''}:
                           </Text>
-                          <Text fontWeight="semibold" color="#e11d48">-{activeCompany.currency} {item.amount.toLocaleString()}</Text>
+                          <Text fontWeight="semibold" color="#dc2626">-{activeCompany.currency} {item.amount.toLocaleString()}</Text>
                         </Flex>
                       ))}
                       {viewingPayslip.loanDeduction > 0 && (
                         <Flex justify="space-between" py={0.5}>
                           <Text color="#64748b">Advance / Loan Recovery:</Text>
-                          <Text fontWeight="semibold" color="#e11d48">-{activeCompany.currency} {viewingPayslip.loanDeduction.toLocaleString()}</Text>
+                          <Text fontWeight="semibold" color="#dc2626">-{activeCompany.currency} {viewingPayslip.loanDeduction.toLocaleString()}</Text>
                         </Flex>
                       )}
                       {deductionItems.length === 0 && viewingPayslip.loanDeduction === 0 && (
                         <Text color="#64748b" fontSize="xs">No deductions applied.</Text>
                       )}
-                      <Flex justify="space-between" py={1} borderTop="1px solid #fecdd3" mt={1}>
-                        <Text fontWeight="bold" color="#9f1239">Total Deductions:</Text>
-                        <Text fontWeight="bold" color="#9f1239">-{activeCompany.currency} {viewingPayslip.totalDeductions.toLocaleString()}</Text>
+                      <Flex justify="space-between" py={1} borderTop="1px solid #fecaca" mt={1}>
+                        <Text fontWeight="bold" color="#991b1b">Total Deductions:</Text>
+                        <Text fontWeight="bold" color="#991b1b">-{activeCompany.currency} {viewingPayslip.totalDeductions.toLocaleString()}</Text>
                       </Flex>
                     </Box>
 
-                    <Flex justify="space-between" p={3} bg="#ecfdf5" borderRadius="8px" border="1px solid #a7f3d0" align="center">
-                      <Text fontWeight="bold" color="#065f46" fontSize="sm">NET TAKE-HOME PAY:</Text>
-                      <Text fontWeight="bold" color="#047857" fontSize="md" fontFamily="mono">
+                    <Flex justify="space-between" p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0" align="center">
+                      <Text fontWeight="bold" color="#0f172a" fontSize="sm">NET TAKE-HOME PAY:</Text>
+                      <Text fontWeight="bold" color="#0f172a" fontSize="md" fontFamily="mono">
                         {activeCompany.currency} {viewingPayslip.netPay.toLocaleString()}
                       </Text>
                     </Flex>
+
+                    {viewingPayslip.notes && (
+                      <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                        <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#475569" mb={1}>
+                          Payroll Remarks / Adjustment Note
+                        </Text>
+                        <Text fontSize="xs" color="#0f172a">{viewingPayslip.notes}</Text>
+                      </Box>
+                    )}
                   </>
                 );
               })()}
             </Stack>
 
-            <Flex justify="flex-end" gap={2} mt={5}>
+            <Flex justify="flex-end" gap={2} mt={5} wrap="wrap">
+              {canEditPayslip && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  colorPalette="blue"
+                  onClick={() => setEditingPayslip(viewingPayslip)}
+                >
+                  <Edit2 size={14} /> Edit Payslip
+                </Button>
+              )}
               <Button size="sm" variant="outline" onClick={() => setViewingPayslip(null)}>
                 Close
               </Button>
@@ -912,6 +957,28 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           </Box>
         </Box>
       )}
+
+      {/* Individual Payslip Editor Modal */}
+      <PayslipEditorModal
+        payslip={editingPayslip}
+        parentRun={editingPayslip ? payrollRuns.find(r => r.id === editingPayslip.payrollRunId) : null}
+        currency={activeCompany.currency}
+        structureItems={payrollStructure?.items || []}
+        onClose={() => setEditingPayslip(null)}
+        onSave={(payload) => {
+          const res = updatePayslipComponents(payload.payslipId, {
+            basicSalary: payload.basicSalary,
+            itemBreakdown: payload.itemBreakdown,
+            loanDeduction: payload.loanDeduction,
+            recomputePercentageItems: false,
+            notes: payload.notes
+          });
+          if (res.success && res.payslip && viewingPayslip?.id === res.payslip.id) {
+            setViewingPayslip(res.payslip);
+          }
+          return res;
+        }}
+      />
     </Box>
   );
 };

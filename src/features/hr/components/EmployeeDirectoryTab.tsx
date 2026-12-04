@@ -348,10 +348,10 @@ export const EmployeeDirectoryTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Active Workforce</Text>
-              <Heading size="xl" color="#059669" mt={1}>{activeCount}</Heading>
-              <Text fontSize="11px" color="#059669" mt={1}>On Active Duty</Text>
+              <Heading size="xl" color="#15803d" mt={1}>{activeCount}</Heading>
+              <Text fontSize="11px" color="#15803d" mt={1}>On Active Duty</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#ecfdf5" color="#059669">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#15803d">
               <UserCheck size={22} />
             </Box>
           </Flex>
@@ -361,10 +361,10 @@ export const EmployeeDirectoryTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">On Approved Leave</Text>
-              <Heading size="xl" color="#d97706" mt={1}>{onLeaveCount}</Heading>
-              <Text fontSize="11px" color="#d97706" mt={1}>Casual / Sick / Annual</Text>
+              <Heading size="xl" color="#0f172a" mt={1}>{onLeaveCount}</Heading>
+              <Text fontSize="11px" color="#0f172a" mt={1}>Casual / Sick / Annual</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#fffbeb" color="#d97706">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <Building size={22} />
             </Box>
           </Flex>
@@ -374,10 +374,10 @@ export const EmployeeDirectoryTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Operational Departments</Text>
-              <Heading size="xl" color="#7c3aed" mt={1}>{departments.length}</Heading>
-              <Text fontSize="11px" color="#7c3aed" mt={1}>{archivedCount} Archived Records</Text>
+              <Heading size="xl" color="#2563eb" mt={1}>{departments.length}</Heading>
+              <Text fontSize="11px" color="#2563eb" mt={1}>{archivedCount} Archived Records</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#f5f3ff" color="#7c3aed">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#2563eb">
               <CheckCircle2 size={22} />
             </Box>
           </Flex>
@@ -440,7 +440,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
                   onClick={() => setShowImportModal(true)}
                   fontWeight="medium"
                 >
-                  <FileSpreadsheet size={14} color="#16a34a" /> Import Staff (Excel)
+                  <FileSpreadsheet size={14} color="#0f172a" /> Import Staff (Excel)
                 </Button>
                 <Button
                   size="sm"
@@ -532,7 +532,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
 
         {/* Column Visibility Popover Panel */}
         {showColumnPicker && (
-          <Box mt={3} p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+          <Box mt={3} p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
             <Flex justify="space-between" align="center" mb={2}>
               <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                 Configurable Table Columns (employee_disabled_columns)
@@ -671,7 +671,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
                   )}
 
                   {!disabledColumns.includes('salary') && (
-                    <Table.Cell fontSize="xs" fontWeight="bold" color="#059669">
+                    <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">
                       {activeCompany.currency} {emp.salary?.toLocaleString() || '0'}
                     </Table.Cell>
                   )}
@@ -793,7 +793,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
                         <Button
                           size="xs"
                           variant="ghost"
-                          color="#059669"
+                          color="#2563eb"
                           onClick={() => loginAsEmployee(emp)}
                           title="Super Admin: Impersonate / Preview Role Persona"
                         >
@@ -805,7 +805,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
                           <Button
                             size="xs"
                             variant="ghost"
-                            color="#059669"
+                            color="#2563eb"
                             onClick={() => restoreEmployee(emp.id)}
                             title="Restore Employee"
                           >
@@ -1019,7 +1019,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
               </Button>
             </Flex>
 
-            <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" mb={4}>
+            <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" mb={4}>
               <Text fontSize="11px" color="#475569">
                 Staff accounts are strictly administrator-controlled and isolated to <strong>{activeCompany.name}</strong>. Ordinary employees cannot self-register.
               </Text>
@@ -1032,7 +1032,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
             )}
 
             {provisionSuccess && (
-              <Box p={3} mb={3} bg="#f0fdf4" borderRadius="8px" border="1px solid #bbf7d0" color="#16a34a" fontSize="xs">
+              <Box p={3} mb={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0" color="#0f172a" fontSize="xs">
                 {provisionSuccess}
               </Box>
             )}
@@ -1139,7 +1139,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
           <Box bg="white" borderRadius="18px" maxW="520px" w="100%" p={6} border="1px solid #cbd5e1" boxShadow="2xl">
             <Flex justify="space-between" align="flex-start" mb={4}>
               <Flex align="center" gap={3}>
-                <Box p={2.5} bg="#ecfdf5" color="#059669" borderRadius="12px">
+                <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="12px">
                   <ShieldCheck size={24} />
                 </Box>
                 <Box>
@@ -1198,7 +1198,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
                       <Button
                         size="xs"
                         variant="outline"
-                        colorPalette="orange"
+                        colorPalette="blue"
                         onClick={() => handleChangeStatus('Suspended')}
                         flex="1"
                       >
@@ -1217,7 +1217,7 @@ export const EmployeeDirectoryTab: React.FC = () => {
                   ) : (
                     <Button
                       size="xs"
-                      colorPalette="green"
+                      colorPalette="blue"
                       onClick={() => handleChangeStatus('Active')}
                       flex="1"
                     >

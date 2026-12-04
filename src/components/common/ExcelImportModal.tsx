@@ -312,7 +312,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         </Flex>
 
         {/* Workflow Steps Indicator */}
-        <Flex gap={2} mb={4} p={1.5} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+        <Flex gap={2} mb={4} p={1.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
           <Button
             size="xs"
             variant="plain"
@@ -385,7 +385,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
               {/* Right: Upload File */}
               <Box p={5} bg="#f8fafc" borderRadius="12px" border="1px solid #e2e8f0">
                 <Flex align="center" gap={2} mb={2}>
-                  <Upload size={18} color="#16a34a" />
+                  <Upload size={18} color="#0f172a" />
                   <Heading size="xs" color="#0f172a">Step 2: Upload Populated Spreadsheet</Heading>
                 </Flex>
                 <Text fontSize="xs" color="#64748b" mb={4}>
@@ -411,7 +411,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                   <Upload size={15} /> {isProcessing ? 'Validating...' : 'Select File to Upload'}
                 </Button>
                 {fileName && (
-                  <Text fontSize="11px" color="#16a34a" mt={2} fontWeight="medium">
+                  <Text fontSize="11px" color="#0f172a" mt={2} fontWeight="medium">
                     Selected: {fileName}
                   </Text>
                 )}
@@ -419,12 +419,12 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             </SimpleGrid>
 
             {/* Business Rules & Guidance */}
-            <Box p={4} bg="#fefce8" borderRadius="10px" border="1px solid #fef08a" mb={4}>
+            <Box p={4} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" mb={4}>
               <Flex align="flex-start" gap={2.5}>
-                <HelpCircle size={18} color="#ca8a04" style={{ marginTop: '2px', flexShrink: 0 }} />
+                <HelpCircle size={18} color="#2563eb" style={{ marginTop: '2px', flexShrink: 0 }} />
                 <Box fontSize="xs">
-                  <Text fontWeight="bold" color="#854d0e" mb={1}>Business Rules & Data Integrity Requirements:</Text>
-                  <Stack gap={1} color="#713f12">
+                  <Text fontWeight="bold" color="#0f172a" mb={1}>Business Rules & Data Integrity Requirements:</Text>
+                  <Stack gap={1} color="#475569">
                     {moduleKey === 'inventory' && (
                       <>
                         <Text>• <strong>Master Catalog Only:</strong> Importing material records creates catalog master data. It does NOT automatically inflate physical warehouse stock quantities.</Text>
@@ -473,7 +473,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         {step === 'preview' && (
           <Box flex="1" display="flex" flexDirection="column" overflow="hidden">
             {/* Validation KPI bar */}
-            <Flex justify="space-between" align="center" p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" mb={3}>
+            <Flex justify="space-between" align="center" p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" mb={3}>
               <Flex align="center" gap={3}>
                 <Text fontSize="xs" color="#64748b">File: <strong>{fileName}</strong></Text>
                 <Badge size="xs" colorPalette="green">{validCount} Ready to Import</Badge>
@@ -484,7 +484,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 <Button size="xs" variant={filterView === 'all' ? 'solid' : 'ghost'} colorPalette="blue" onClick={() => setFilterView('all')}>
                   All ({parsedRows.length})
                 </Button>
-                <Button size="xs" variant={filterView === 'valid' ? 'solid' : 'ghost'} colorPalette="green" onClick={() => setFilterView('valid')}>
+                <Button size="xs" variant={filterView === 'valid' ? 'solid' : 'ghost'} colorPalette="blue" onClick={() => setFilterView('valid')}>
                   Valid ({validCount})
                 </Button>
                 <Button size="xs" variant={filterView === 'errors' ? 'solid' : 'ghost'} colorPalette="red" onClick={() => setFilterView('errors')}>
@@ -533,7 +533,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                           </Stack>
                         )}
                         {row.warnings.length > 0 && (
-                          <Stack gap={0.5} color="#d97706" mt={0.5}>
+                          <Stack gap={0.5} color="#0f172a" mt={0.5}>
                             {row.warnings.map((warn, i) => (
                               <Flex key={i} align="center" gap={1}>
                                 <AlertCircle size={10} /> <Text as="span">{warn}</Text>
@@ -542,7 +542,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                           </Stack>
                         )}
                         {row.isValid && row.warnings.length === 0 && (
-                          <Flex color="#16a34a" align="center" gap={1}>
+                          <Flex color="#0f172a" align="center" gap={1}>
                             <CheckCircle2 size={10} /> <Text as="span">Passed all validation checks</Text>
                           </Flex>
                         )}
@@ -580,7 +580,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         {/* STEP 3: Summary Report */}
         {step === 'summary' && importResult && (
           <Box flex="1" overflowY="auto" textAlign="center" py={8} px={4}>
-            <Box w="64px" h="64px" borderRadius="full" bg="#f0fdf4" color="#16a34a" display="flex" alignItems="center" justifyContent="center" mx="auto" mb={4}>
+            <Box w="64px" h="64px" borderRadius="full" bg="#f8fafc" color="#0f172a" display="flex" alignItems="center" justifyContent="center" mx="auto" mb={4}>
               <CheckCircle2 size={36} />
             </Box>
             <Heading size="lg" color="#0f172a" mb={2}>Import Operation Completed</Heading>
@@ -589,9 +589,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             </Text>
 
             <SimpleGrid columns={2} gap={4} maxW="400px" mx="auto" mb={6}>
-              <Box p={4} bg="#f0fdf4" borderRadius="12px" border="1px solid #bbf7d0">
-                <Text fontSize="xs" fontWeight="bold" color="#166534">SUCCESSFULLY IMPORTED</Text>
-                <Text fontSize="2xl" fontWeight="black" color="#16a34a">{importResult.successCount}</Text>
+              <Box p={4} bg="#f8fafc" borderRadius="12px" border="1px solid #e2e8f0">
+                <Text fontSize="xs" fontWeight="bold" color="#0f172a">SUCCESSFULLY IMPORTED</Text>
+                <Text fontSize="2xl" fontWeight="black" color="#0f172a">{importResult.successCount}</Text>
               </Box>
               <Box p={4} bg="#fef2f2" borderRadius="12px" border="1px solid #fecaca">
                 <Text fontSize="xs" fontWeight="bold" color="#991b1b">REJECTED / SKIPPED</Text>
@@ -600,7 +600,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             </SimpleGrid>
 
             {importResult.errors && importResult.errors.length > 0 && (
-              <Box maxW="500px" mx="auto" p={3} bg="#f8fafc" borderRadius="10px" textAlign="left" mb={6}>
+              <Box maxW="500px" mx="auto" p={3} bg="#f1f5f9" borderRadius="10px" textAlign="left" mb={6}>
                 <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Rejected Row Reasons:</Text>
                 <Stack gap={1} fontSize="11px" color="#64748b">
                   {importResult.errors.map((err, i) => (

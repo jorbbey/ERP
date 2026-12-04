@@ -214,7 +214,7 @@ export const DepartmentsTab: React.FC = () => {
               </Text>
 
               {/* Head of Department box */}
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9" mb={3}>
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9" mb={3}>
                 <Flex justify="space-between" align="center" mb={1}>
                   <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                     Head of Department (HOD)
@@ -237,7 +237,7 @@ export const DepartmentsTab: React.FC = () => {
                 </Flex>
                 {dept.headName ? (
                   <Flex align="center" gap={1.5}>
-                    <UserCheck size={14} color="#059669" />
+                    <UserCheck size={14} color="#0f172a" />
                     <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                       {dept.headName}
                     </Text>
@@ -272,7 +272,7 @@ export const DepartmentsTab: React.FC = () => {
 
               {/* Footer */}
               <Flex justify="space-between" align="center" pt={3} borderTop="1px solid #f1f5f9">
-                <Badge colorPalette="purple" size="sm">
+                <Badge colorPalette="blue" size="sm">
                   <Users size={12} /> {staffCount} Staff Members
                 </Badge>
                 <Button

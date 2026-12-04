@@ -90,7 +90,7 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
         h="34px"
         minW="34px"
         borderRadius="full"
-        bg={isMe ? '#00a884' : '#0f172a'}
+        bg={isMe ? '#2563eb' : '#0f172a'}
         color="white"
         _hover={{ opacity: 0.9 }}
         onClick={togglePlay}
@@ -110,7 +110,7 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
                 flex="1"
                 h={`${Math.max(18, Math.min(100, heightPct))}%`}
                 borderRadius="full"
-                bg={filled ? (isMe ? '#008069' : '#0284c7') : isMe ? '#9ecbb7' : '#cbd5e1'}
+                bg={filled ? '#2563eb' : isMe ? '#93c5fd' : '#cbd5e1'}
                 transition="background-color 0.12s ease"
                 onClick={() => handleSeek(idx)}
               />
@@ -132,8 +132,8 @@ export const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({
             px={1.5}
             py="1px"
             borderRadius="md"
-            bg={isMe ? 'rgba(0, 128, 105, 0.14)' : '#f1f5f9'}
-            color={isMe ? '#065f46' : '#334155'}
+            bg={isMe ? '#dbeafe' : '#f1f5f9'}
+            color={isMe ? '#1d4ed8' : '#334155'}
           >
             {speed}x
           </Button>
@@ -326,7 +326,7 @@ export const VoiceRecorderBar: React.FC<VoiceRecorderBarProps> = ({ onSendVoice,
   }
 
   return (
-    <Flex align="center" gap={3} w="100%" px={3} py={2} bg="#f0fdf4" borderRadius="12px" border="1px solid #bbf7d0">
+    <Flex align="center" gap={3} w="100%" px={3} py={2} bg="#eff6ff" borderRadius="12px" border="1px solid #bfdbfe">
       <Button
         size="xs"
         variant="ghost"
@@ -353,7 +353,7 @@ export const VoiceRecorderBar: React.FC<VoiceRecorderBarProps> = ({ onSendVoice,
                   key={i}
                   flex="1"
                   h={`${h}%`}
-                  bg="#00a884"
+                  bg="#2563eb"
                   borderRadius="full"
                   transition="height 0.1s ease"
                 />
@@ -386,11 +386,11 @@ export const VoiceRecorderBar: React.FC<VoiceRecorderBarProps> = ({ onSendVoice,
 
       <Button
         size="sm"
-        bg="#00a884"
+        bg="#2563eb"
         color="white"
         borderRadius="full"
         px={3.5}
-        _hover={{ bg: '#008f72' }}
+        _hover={{ bg: '#1d4ed8' }}
         onClick={handleFinishAndSend}
         disabled={!isRecording && !recordedBlobUrl}
       >

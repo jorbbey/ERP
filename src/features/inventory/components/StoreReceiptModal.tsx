@@ -123,7 +123,7 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
     .voucher-pill {
       font-size: 12px;
       font-weight: 700;
-      background: ${isOrderReceipt ? '#ecfdf5' : '#eff6ff'};
+      background: #eff6ff;
       color: ${isOrderReceipt ? '#047857' : '#1d4ed8'};
       border: 1px solid ${isOrderReceipt ? '#a7f3d0' : '#bfdbfe'};
       padding: 5px 12px;
@@ -219,7 +219,7 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
       </div>
       ${isOrderReceipt
         ? `<div class="info-row"><span class="label">Supplier Entity:</span> <span class="val">${receipt.supplierName || 'Commercial Vendor'}</span></div>
-           <div class="info-row"><span class="label">Quality Condition:</span> <span class="val" style="color: #047857;">Verified & Accepted</span></div>`
+           <div class="info-row"><span class="label">Quality Condition:</span> <span class="val" style="color: #0f172a;">Verified & Accepted</span></div>`
         : `<div class="info-row"><span class="label">Target Project / Site:</span> <span class="val">${receipt.projectName || 'Civil Project Site'}</span></div>
            <div class="info-row"><span class="label">Site Recipient:</span> <span class="val">${receipt.recipientName || 'Resident Engineer'}</span></div>
            <div class="info-row"><span class="label">Gate Pass / Voucher:</span> <span class="val" style="font-family: monospace;">${receipt.gatePassNo || receipt.receiptNo}</span></div>`
@@ -350,10 +350,10 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
         <Flex justify="space-between" align="center" borderBottom="2px solid #0f172a" pb={3} mb={4}>
           <Box>
             <Flex align="center" gap={2}>
-              {isOrderReceipt ? <FileCheck2 size={20} color="#16a34a" /> : <Truck size={20} color="#2563eb" />}
+              {isOrderReceipt ? <FileCheck2 size={20} color="#0f172a" /> : <Truck size={20} color="#2563eb" />}
               <Heading size="md" color="#0f172a">{activeCompany.name}</Heading>
             </Flex>
-            <Text fontSize="xs" fontWeight="bold" color={isOrderReceipt ? '#16a34a' : '#2563eb'} mt={0.5}>
+            <Text fontSize="xs" fontWeight="bold" color="#2563eb" mt={0.5}>
               {title}
             </Text>
             <Text fontSize="10px" color="#64748b">{subtitle}</Text>
@@ -366,7 +366,7 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
         {/* Content details */}
         <Stack gap={3.5} fontSize="xs">
           <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
-            <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+            <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
               <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#64748b" mb={1.5}>
                 Receipt Metadata
               </Text>
@@ -391,7 +391,7 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
               )}
             </Box>
 
-            <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+            <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
               <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#64748b" mb={1.5}>
                 {isOrderReceipt ? 'Supplier / Origin' : 'Destination / Consignee'}
               </Text>
@@ -426,7 +426,7 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
           </SimpleGrid>
 
           {/* Item details */}
-          <Box p={3} bg={isOrderReceipt ? '#f0fdf4' : '#eff6ff'} borderRadius="8px" border={isOrderReceipt ? '1px solid #bbf7d0' : '1px solid #bfdbfe'}>
+          <Box p={3} bg="#eff6ff" borderRadius="8px" border="1px solid #bfdbfe">
             <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color={isOrderReceipt ? '#166534' : '#1e40af'} mb={1.5}>
               Material Line Specification
             </Text>
@@ -436,7 +436,7 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
             </Flex>
             <Flex justify="space-between" py={0.5}>
               <Text color="#64748b">{isOrderReceipt ? 'Intake Quantity:' : 'Issued Quantity:'}</Text>
-              <Text fontWeight="bold" fontSize="sm" color={isOrderReceipt ? '#16a34a' : '#2563eb'}>
+              <Text fontWeight="bold" fontSize="sm" color="#2563eb">
                 {qtyVal.toLocaleString()} {receipt.unit || 'Units'}
               </Text>
             </Flex>

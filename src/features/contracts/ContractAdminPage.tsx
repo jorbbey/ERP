@@ -151,13 +151,13 @@ export const ContractAdminPage: React.FC = () => {
       case 'awarded':
         return <Badge colorPalette="blue" variant="solid">Awarded</Badge>;
       case 'tendering':
-        return <Badge colorPalette="purple" variant="subtle">Tendering</Badge>;
+        return <Badge colorPalette="blue" variant="subtle">Tendering</Badge>;
       case 'under_evaluation':
-        return <Badge colorPalette="cyan" variant="subtle">Under Eval</Badge>;
+        return <Badge colorPalette="blue" variant="subtle">Under Eval</Badge>;
       case 'opportunity':
         return <Badge colorPalette="yellow" variant="subtle">Opportunity</Badge>;
       case 'completed':
-        return <Badge colorPalette="teal" variant="solid">Completed</Badge>;
+        return <Badge colorPalette="blue" variant="solid">Completed</Badge>;
       default:
         return <Badge colorPalette="gray">{status}</Badge>;
     }
@@ -268,7 +268,7 @@ export const ContractAdminPage: React.FC = () => {
               <TrendingUp size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#15803d" fontWeight="medium" mt={2}>
             Across all pipeline & active engagements
           </Text>
         </Card.Root>
@@ -280,11 +280,11 @@ export const ContractAdminPage: React.FC = () => {
                 Active Execution
                 <HelpTip text="Contracts currently awarded or in active construction generating interim payment certificates (IPCs)." size={12} />
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#15803d" mt={1}>
                 {activeContractsCount} Contracts
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <CheckCircle2 size={20} />
             </Box>
           </Flex>
@@ -300,11 +300,11 @@ export const ContractAdminPage: React.FC = () => {
                 Tendering Pipeline
                 <HelpTip text="Opportunities and tenders under pricing, technical submission, or client evaluation." size={12} />
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#7c3aed" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#2563eb" mt={1}>
                 {tenderingCount} Bids
               </Text>
             </Box>
-            <Box p={2.5} bg="#faf5ff" color="#7c3aed" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#2563eb" borderRadius="10px">
               <FileCheck size={20} />
             </Box>
           </Flex>
@@ -320,11 +320,11 @@ export const ContractAdminPage: React.FC = () => {
                 Contract Variations
                 <HelpTip text="Logged legal events including Engineer's Instructions, scope variations, cost claims, and Extensions of Time (EOT)." size={12} />
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#d97706" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {contractEvents.length} Events
               </Text>
             </Box>
-            <Box p={2.5} bg="#fffbeb" color="#d97706" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <Scale size={20} />
             </Box>
           </Flex>
@@ -442,7 +442,7 @@ export const ContractAdminPage: React.FC = () => {
                   <Building2 size={14} /> Client: <Text as="span" fontWeight="semibold" color="#334155">{contract.clientName}</Text>
                 </Text>
 
-                <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9" mb={3} fontSize="xs">
+                <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9" mb={3} fontSize="xs">
                   <Flex justify="space-between" mb={1.5}>
                     <Text color="#64748b">Procurement Route:</Text>
                     <Text fontWeight="semibold" color="#0f172a">{contract.procurementRoute}</Text>
@@ -786,14 +786,14 @@ export const ContractAdminPage: React.FC = () => {
             <Heading size="md" color="#0f172a" mb={1}>{selectedContract.title}</Heading>
             <Text fontSize="xs" color="#64748b" mb={4}>Client: {selectedContract.clientName}</Text>
 
-            <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3} p={4} bg="#f8fafc" borderRadius="12px" mb={4} fontSize="xs">
+            <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3} p={4} bg="#f1f5f9" borderRadius="12px" mb={4} fontSize="xs">
               <Box>
                 <Text color="#64748b" textTransform="uppercase" fontSize="10px" fontWeight="bold">Procurement Route</Text>
                 <Text fontWeight="bold" color="#0f172a">{selectedContract.procurementRoute}</Text>
               </Box>
               <Box>
                 <Text color="#64748b" textTransform="uppercase" fontSize="10px" fontWeight="bold">Awarded Value</Text>
-                <Text fontWeight="bold" color="#16a34a">
+                <Text fontWeight="bold" color="#0f172a">
                   {activeCompany.currency} {(selectedContract.awardedValue || selectedContract.estimatedValue).toLocaleString()}
                 </Text>
               </Box>

@@ -139,8 +139,8 @@ export const PageActionGuide: React.FC<PageActionGuideProps> = ({
           )}
 
           {effectiveTips.length > 0 && (
-            <Flex align="center" gap={2} fontSize="11px" color="#475569" bg="#fffbeb" p={2} borderRadius="6px" border="1px solid #fef3c7">
-              <Text fontWeight="bold" color="#b45309" flexShrink={0}>💡 Helpful Tip:</Text>
+            <Flex align="center" gap={2} fontSize="11px" color="#475569" bg="#f1f5f9" p={2} borderRadius="6px" border="1px solid #e2e8f0">
+              <Text fontWeight="bold" color="#0f172a" flexShrink={0}>💡 Helpful Tip:</Text>
               <Text>{effectiveTips.join(' • ')}</Text>
             </Flex>
           )}

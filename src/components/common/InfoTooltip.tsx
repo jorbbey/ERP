@@ -137,7 +137,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
                   fontSize: '9px',
                   lineHeight: 1.25,
                   fontWeight: 600,
-                  color: '#7dd3fc',
+                  color: '#93c5fd',
                   marginBottom: '2px',
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em'

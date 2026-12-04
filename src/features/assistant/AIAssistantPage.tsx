@@ -184,7 +184,7 @@ export const AIAssistantPage: React.FC = () => {
           <Badge bg="blue.50" color="blue.700" border="1px solid" borderColor="blue.200" px={3} py={1} borderRadius="md" fontSize="xs">
             🏢 {activeCompany?.name || 'Apex Holding'}
           </Badge>
-          <Badge bg="purple.50" color="purple.700" border="1px solid" borderColor="purple.200" px={3} py={1} borderRadius="md" fontSize="xs">
+          <Badge bg="blue.50" color="blue.700" border="1px solid" borderColor="blue.200" px={3} py={1} borderRadius="md" fontSize="xs">
             👤 Role: {activeRole}
           </Badge>
           <Badge bg="emerald.50" color="emerald.700" border="1px solid" borderColor="emerald.200" px={3} py={1} borderRadius="md" fontSize="xs">
@@ -235,7 +235,7 @@ export const AIAssistantPage: React.FC = () => {
                 <Box p={3} bg="gray.50" borderRadius="md" border="1px solid" borderColor="gray.100">
                   <Text fontSize="2xs" color="gray.500" textTransform="uppercase">Active Workforce</Text>
                   <Text fontSize="xl" fontWeight="bold" color="gray.800">{employees?.length || 0}</Text>
-                  <Text fontSize="2xs" color="purple.600">Across 6 departments</Text>
+                  <Text fontSize="2xs" color="blue.600">Across 6 departments</Text>
                 </Box>
               </SimpleGrid>
             </Box>
@@ -313,7 +313,7 @@ export const AIAssistantPage: React.FC = () => {
             {/* Enterprise Security Note */}
             <Box bg="gray.50" p={4} borderRadius="xl" border="1px solid" borderColor="gray.200">
               <Flex gap={2.5} align="flex-start">
-                <ShieldCheck size={18} color="#0284c7" style={{ marginTop: 2, flexShrink: 0 }} />
+                <ShieldCheck size={18} color="#2563eb" style={{ marginTop: 2, flexShrink: 0 }} />
                 <Box>
                   <Text fontSize="xs" fontWeight="bold" color="gray.800">
                     Role-Based Access Guard
@@ -538,7 +538,7 @@ export const AIAssistantPage: React.FC = () => {
                       alignItems="center"
                       gap={2}
                     >
-                      <RefreshCw size={14} className="animate-spin" color="#0284c7" />
+                      <RefreshCw size={14} className="animate-spin" color="#2563eb" />
                       <Text fontSize="xs" color="gray.600">
                         Querying ERP context & synthesizing operations insights...
                       </Text>

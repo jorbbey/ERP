@@ -261,8 +261,8 @@ export const SettingsPage: React.FC = () => {
               size="sm"
               variant="outline"
               bg="white"
-              borderColor="purple.200"
-              color="purple.700"
+              borderColor="blue.200"
+              color="blue.700"
               onClick={() => navigate('/audit-logs')}
             >
               <History size={14} />
@@ -332,8 +332,8 @@ export const SettingsPage: React.FC = () => {
               borderLeft={{ base: 'none', xl: '1px solid #e2e8f0' }}
             >
               <HStack gap={1.5} mb={2} px={1}>
-                <Badge colorPalette="purple" size="xs" variant="solid">SUPER ADMIN</Badge>
-                <Text fontSize="10px" fontWeight="800" color="purple.700" textTransform="uppercase" letterSpacing="0.06em">
+                <Badge colorPalette="blue" size="xs" variant="solid">SUPER ADMIN</Badge>
+                <Text fontSize="10px" fontWeight="800" color="blue.700" textTransform="uppercase" letterSpacing="0.06em">
                   Platform Administration
                 </Text>
               </HStack>
@@ -597,7 +597,7 @@ export const SettingsPage: React.FC = () => {
 
               <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={5}>
                 <Flex align="center" gap={2} mb={2}>
-                  <CalendarDays size={16} color="#0d9488" />
+                  <CalendarDays size={16} color="#2563eb" />
                   <Heading size="sm" color="#0f172a">Company Leave Policy</Heading>
                 </Flex>
                 <Text fontSize="xs" color="#64748b" mb={3}>
@@ -605,7 +605,7 @@ export const SettingsPage: React.FC = () => {
                 </Text>
 
                 {leavePolicyToast && (
-                  <Box p={2} mb={3} borderRadius="8px" bg="#f0fdf4" border="1px solid #bbf7d0" color="#166534" fontSize="xs">
+                  <Box p={2} mb={3} borderRadius="8px" bg="#f1f5f9" border="1px solid #e2e8f0" color="#0f172a" fontSize="xs">
                     Company leave policy saved.
                   </Box>
                 )}
@@ -645,7 +645,7 @@ export const SettingsPage: React.FC = () => {
                     />
                   </Flex>
                   {canManagePolicy && (
-                    <Button size="xs" colorPalette="teal" onClick={handleSaveLeavePolicy}>
+                    <Button size="xs" colorPalette="blue" onClick={handleSaveLeavePolicy}>
                       <Save size={13} /> Save Leave Policy
                     </Button>
                   )}
@@ -689,7 +689,7 @@ export const SettingsPage: React.FC = () => {
             </Flex>
 
             {policySavedToast && (
-              <Box p={3} mb={4} borderRadius="8px" bg="#f0fdf4" border="1px solid #bbf7d0" color="#166534" fontSize="xs" display="flex" alignItems="center" gap={2}>
+              <Box p={3} mb={4} borderRadius="8px" bg="#f1f5f9" border="1px solid #e2e8f0" color="#0f172a" fontSize="xs" display="flex" alignItems="center" gap={2}>
                 <CheckCircle2 size={16} />
                 <Text fontWeight="medium">Mandatory requisition approval offices updated for {activeCompany.name}.</Text>
               </Box>
@@ -855,14 +855,14 @@ export const SettingsPage: React.FC = () => {
                     </Table.Cell>
                     <Table.Cell>
                       {['procurement', 'inventory', 'requisitions', 'chat'].includes(mod.key) ? (
-                        <Badge colorPalette="purple" size="xs">Authorized</Badge>
+                        <Badge colorPalette="blue" size="xs">Authorized</Badge>
                       ) : (
                         <Badge colorPalette="gray" size="xs">Restricted</Badge>
                       )}
                     </Table.Cell>
                     <Table.Cell>
                       {['hr', 'payroll', 'accounting', 'audit_logs', 'chat'].includes(mod.key) ? (
-                        <Badge colorPalette="teal" size="xs">Authorized</Badge>
+                        <Badge colorPalette="blue" size="xs">Authorized</Badge>
                       ) : (
                         <Badge colorPalette="gray" size="xs">Restricted</Badge>
                       )}
@@ -881,7 +881,7 @@ export const SettingsPage: React.FC = () => {
           <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={2}>
             <Box>
               <HStack gap={2} mb={1}>
-                <Badge colorPalette="purple" variant="solid" size="xs">PLATFORM ADMINISTRATION</Badge>
+                <Badge colorPalette="blue" variant="solid" size="xs">PLATFORM ADMINISTRATION</Badge>
                 <Heading size="sm" color="#0f172a">Registered Companies & Subsidiaries</Heading>
               </HStack>
               <Text fontSize="xs" color="#64748b">
@@ -899,8 +899,8 @@ export const SettingsPage: React.FC = () => {
                   p={4}
                   borderRadius="12px"
                   border="1.5px solid"
-                  borderColor={isSelected ? '#7c3aed' : '#e2e8f0'}
-                  bg={isSelected ? '#faf5ff' : 'white'}
+                  borderColor={isSelected ? '#2563eb' : '#e2e8f0'}
+                  bg={isSelected ? '#f8fafc' : 'white'}
                 >
                   <Flex justify="space-between" align="flex-start" gap={3}>
                     <Flex align="center" gap={3}>
@@ -921,7 +921,7 @@ export const SettingsPage: React.FC = () => {
                       <Box>
                         <HStack gap={2}>
                           <Text fontSize="sm" fontWeight="bold" color="#0f172a">{c.name}</Text>
-                          {isSelected && <Badge colorPalette="purple" size="xs">Active Workspace</Badge>}
+                          {isSelected && <Badge colorPalette="blue" size="xs">Active Workspace</Badge>}
                         </HStack>
                         <Text fontSize="xs" color="#64748b">
                           {c.code} • Currency: {c.currency} • {c.country || 'Nigeria'}
@@ -939,7 +939,7 @@ export const SettingsPage: React.FC = () => {
 
                     <Stack gap={1.5} align="flex-end">
                       {!isSelected && (
-                        <Button size="xs" colorPalette="purple" onClick={() => setActiveCompanyId(c.id)}>
+                        <Button size="xs" colorPalette="blue" onClick={() => setActiveCompanyId(c.id)}>
                           Switch To
                         </Button>
                       )}
@@ -983,7 +983,7 @@ export const SettingsPage: React.FC = () => {
           >
             <Box>
               <HStack gap={2}>
-                <Badge colorPalette="purple" variant="solid" size="xs">TECHNICAL DIAGNOSTICS</Badge>
+                <Badge colorPalette="blue" variant="solid" size="xs">TECHNICAL DIAGNOSTICS</Badge>
                 <Text fontSize="xs" fontWeight="700" color="#0f172a">
                   System Integrity Logs (Separated from Compliance Audit Logs)
                 </Text>
@@ -992,7 +992,7 @@ export const SettingsPage: React.FC = () => {
                 Captures platform sync events, storage health, security blocks, and technical diagnostics. Business compliance records live in the dedicated Audit Logs module.
               </Text>
             </Box>
-            <Button size="xs" variant="outline" bg="white" colorPalette="purple" onClick={() => navigate('/audit-logs')}>
+            <Button size="xs" variant="outline" bg="white" colorPalette="blue" onClick={() => navigate('/audit-logs')}>
               <History size={12} /> View Business Audit Logs
             </Button>
           </Flex>
@@ -1020,7 +1020,7 @@ export const SettingsPage: React.FC = () => {
 
             <Card.Root bg="white" p={4} borderRadius="12px" border="1px solid #e2e8f0">
               <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">System Health</Text>
-              <Text fontSize="2xl" fontWeight="black" color="#059669" mt={1}>Healthy</Text>
+              <Text fontSize="2xl" fontWeight="black" color="#15803d" mt={1}>Healthy</Text>
               <Text fontSize="10px" color="#64748b" mt={0.5}>RLS & Cache Sync Ready</Text>
             </Card.Root>
           </SimpleGrid>
@@ -1028,7 +1028,7 @@ export const SettingsPage: React.FC = () => {
           <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" overflow="hidden">
             <Box p={4} borderBottom="1px solid #e2e8f0" bg="#f8fafc">
               <Heading size="xs" color="#0f172a" display="flex" alignItems="center" gap={2}>
-                <Terminal size={15} color="#7c3aed" /> System Event &amp; Integrity Stream
+                <Terminal size={15} color="#2563eb" /> System Event &amp; Integrity Stream
               </Heading>
             </Box>
             <Box overflowX="auto">

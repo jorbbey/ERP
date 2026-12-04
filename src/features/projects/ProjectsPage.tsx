@@ -241,7 +241,7 @@ export const ProjectsPage: React.FC = () => {
       case 'completed':
         return <Badge colorPalette="green" variant="solid">Completed</Badge>;
       case 'planned':
-        return <Badge colorPalette="purple" variant="subtle">Planned</Badge>;
+        return <Badge colorPalette="blue" variant="subtle">Planned</Badge>;
       case 'on_hold':
         return <Badge colorPalette="orange" variant="subtle">On Hold</Badge>;
       case 'cancelled':
@@ -284,9 +284,9 @@ export const ProjectsPage: React.FC = () => {
           <Button 
             size="sm" 
             variant="outline" 
-            borderColor="#16a34a" 
-            color="#16a34a" 
-            _hover={{ bg: '#f0fdf4' }}
+            borderColor="#2563eb" 
+            color="#2563eb" 
+            _hover={{ bg: '#eff6ff' }}
             onClick={() => setShowImportModal(true)}
           >
             <FileSpreadsheet size={16} /> Import from Excel
@@ -362,7 +362,7 @@ export const ProjectsPage: React.FC = () => {
               <DollarSign size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={2}>
             {companyProjects.length} Projects Under Management
           </Text>
         </Card.Root>
@@ -402,7 +402,7 @@ export const ProjectsPage: React.FC = () => {
                 {currency} {(totalSpent / 1000000).toFixed(2)}M
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <TrendingUp size={20} />
             </Box>
           </Flex>
@@ -424,7 +424,7 @@ export const ProjectsPage: React.FC = () => {
                 {avgProgress}%
               </Text>
             </Box>
-            <Box p={2.5} bg="#faf5ff" color="#7c3aed" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#2563eb" borderRadius="10px">
               <CheckCircle size={20} />
             </Box>
           </Flex>
@@ -629,7 +629,7 @@ export const ProjectsPage: React.FC = () => {
                       </Text>
                     )}
 
-                    <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9" mb={4} fontSize="xs">
+                    <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9" mb={4} fontSize="xs">
                       <Flex justify="space-between" mb={1.5}>
                         <Text color="#64748b">Contract Value:</Text>
                         <Text fontWeight="bold" color="#2563eb">
@@ -644,7 +644,7 @@ export const ProjectsPage: React.FC = () => {
                       </Flex>
                       <Flex justify="space-between">
                         <Text color="#64748b">Actual Spent:</Text>
-                        <Text fontWeight="semibold" color="#16a34a">
+                        <Text fontWeight="semibold" color="#0f172a">
                           {currency} {(project.spent || 0).toLocaleString()}
                         </Text>
                       </Flex>

@@ -95,7 +95,7 @@ export const StructuredResponseView: React.FC<Props> = ({ data, onActionClick })
               <Box mt={2.5}>
                 <Flex justify="space-between" align="center" fontSize="10px" color="#64748b" mb={1}>
                   <Text fontWeight="medium">Physical Progress</Text>
-                  <Text fontWeight="bold" color={p.progress < 50 ? '#e11d48' : '#2563eb'}>
+                  <Text fontWeight="bold" color={p.progress < 50 ? '#dc2626' : '#2563eb'}>
                     {p.progress}%
                   </Text>
                 </Flex>
@@ -111,7 +111,7 @@ export const StructuredResponseView: React.FC<Props> = ({ data, onActionClick })
               </Box>
 
               <Flex justify="space-between" align="center" mt={3} pt={2} borderTop="1px solid #f1f5f9">
-                <Text fontSize="11px" fontFamily="mono" color="#047857" fontWeight="medium">
+                <Text fontSize="11px" fontFamily="mono" color="#0f172a" fontWeight="medium">
                   {currency} {p.budget ? (p.budget / 1000).toFixed(0) + 'k' : '0'} Budget
                 </Text>
                 <Button 
@@ -162,7 +162,7 @@ export const StructuredResponseView: React.FC<Props> = ({ data, onActionClick })
                 )}
               </Flex>
 
-              <Flex justify="space-between" align="center" mt={2} p={2} bg="#f8fafc" borderRadius="6px">
+              <Flex justify="space-between" align="center" mt={2} p={2} bg="#f1f5f9" borderRadius="6px">
                 <Box>
                   <Text fontSize="10px" color="#64748b">Current Stock</Text>
                   <Text fontSize="xs" fontWeight="bold" color={item.isLow ? '#dc2626' : '#0f172a'}>
@@ -264,7 +264,7 @@ export const StructuredResponseView: React.FC<Props> = ({ data, onActionClick })
               </Flex>
 
               <Flex justify="space-between" align="center" mt={2.5} pt={2} borderTop="1px solid #f1f5f9">
-                <Text fontSize="xs" fontWeight="bold" fontFamily="mono" color="#047857">
+                <Text fontSize="xs" fontWeight="bold" fontFamily="mono" color="#0f172a">
                   {currency} {po.totalAmount.toLocaleString()}
                 </Text>
                 <Button 
@@ -329,7 +329,7 @@ export const StructuredResponseView: React.FC<Props> = ({ data, onActionClick })
             </Badge>
           </Flex>
 
-          <SimpleGrid columns={2} gap={2} p={2.5} bg="#f8fafc" borderRadius="8px" mb={3}>
+          <SimpleGrid columns={2} gap={2} p={2.5} bg="#f1f5f9" borderRadius="8px" mb={3}>
             <Box>
               <Text fontSize="10px" color="#64748b">Total Gross Pay</Text>
               <Text fontSize="xs" fontWeight="bold" fontFamily="mono" color="#0f172a">
@@ -338,7 +338,7 @@ export const StructuredResponseView: React.FC<Props> = ({ data, onActionClick })
             </Box>
             <Box>
               <Text fontSize="10px" color="#64748b">Net Disbursed</Text>
-              <Text fontSize="xs" fontWeight="bold" fontFamily="mono" color="#047857">
+              <Text fontSize="xs" fontWeight="bold" fontFamily="mono" color="#0f172a">
                 {currency} {data.payroll.totalNet.toLocaleString()}
               </Text>
             </Box>

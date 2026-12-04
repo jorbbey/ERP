@@ -216,7 +216,7 @@ export const SecurityPage: React.FC = () => {
             </Box>
 
             <Box bg="#ffffff" p={6} borderRadius="16px" border="1px solid #e2e8f0" boxShadow="xs">
-              <Box w="44px" h="44px" borderRadius="12px" bg="#ecfdf5" color="#059669" display="flex" alignItems="center" justifyContent="center" mb={4}>
+              <Box w="44px" h="44px" borderRadius="12px" bg="#f8fafc" color="#0f172a" display="flex" alignItems="center" justifyContent="center" mb={4}>
                 <FileCheck size={22} />
               </Box>
               <Heading size="md" color="#0f172a" mb={2}>Cryptographic Immutable Audit Vault</Heading>
@@ -226,7 +226,7 @@ export const SecurityPage: React.FC = () => {
             </Box>
 
             <Box bg="#ffffff" p={6} borderRadius="16px" border="1px solid #e2e8f0" boxShadow="xs">
-              <Box w="44px" h="44px" borderRadius="12px" bg="#faf5ff" color="#7c3aed" display="flex" alignItems="center" justifyContent="center" mb={4}>
+              <Box w="44px" h="44px" borderRadius="12px" bg="#f8fafc" color="#2563eb" display="flex" alignItems="center" justifyContent="center" mb={4}>
                 <UserCheck size={22} />
               </Box>
               <Heading size="md" color="#0f172a" mb={2}>Strict Separation of Duties (SoD)</Heading>
@@ -236,7 +236,7 @@ export const SecurityPage: React.FC = () => {
             </Box>
 
             <Box bg="#ffffff" p={6} borderRadius="16px" border="1px solid #e2e8f0" boxShadow="xs">
-              <Box w="44px" h="44px" borderRadius="12px" bg="#fff7ed" color="#ea580c" display="flex" alignItems="center" justifyContent="center" mb={4}>
+              <Box w="44px" h="44px" borderRadius="12px" bg="#f8fafc" color="#0f172a" display="flex" alignItems="center" justifyContent="center" mb={4}>
                 <RefreshCw size={22} />
               </Box>
               <Heading size="md" color="#0f172a" mb={2}>Offline Cryptographic Field Sync</Heading>
@@ -246,7 +246,7 @@ export const SecurityPage: React.FC = () => {
             </Box>
 
             <Box bg="#ffffff" p={6} borderRadius="16px" border="1px solid #e2e8f0" boxShadow="xs">
-              <Box w="44px" h="44px" borderRadius="12px" bg="#f0f9ff" color="#0284c7" display="flex" alignItems="center" justifyContent="center" mb={4}>
+              <Box w="44px" h="44px" borderRadius="12px" bg="#eff6ff" color="#2563eb" display="flex" alignItems="center" justifyContent="center" mb={4}>
                 <Database size={22} />
               </Box>
               <Heading size="md" color="#0f172a" mb={2}>Joint Venture & Entity Isolation</Heading>

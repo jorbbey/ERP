@@ -288,7 +288,7 @@ export const EnterpriseSearchModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     onClick={() => handleSelect('/inventory')}
                   >
                     <Flex align="center" gap={2.5}>
-                      <Boxes size={16} color="#059669" />
+                      <Boxes size={16} color="#0f172a" />
                       <Box>
                         <Text fontSize="xs" fontWeight="bold" color="#0f172a">{i.name}</Text>
                         <Text fontSize="11px" color="#64748b">Code: {i.itemCode} • {i.warehouseLocation}</Text>
@@ -322,11 +322,11 @@ export const EnterpriseSearchModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     px={3}
                     py={2}
                     borderRadius="8px"
-                    _hover={{ bg: '#fffbeb' }}
+                    _hover={{ bg: '#f8fafc' }}
                     onClick={() => handleSelect('/requisitions')}
                   >
                     <Flex align="center" gap={2.5}>
-                      <ClipboardList size={16} color="#d97706" />
+                      <ClipboardList size={16} color="#0f172a" />
                       <Box>
                         <Text fontSize="xs" fontWeight="bold" color="#0f172a">{r.requisitionNo}</Text>
                         <Text fontSize="11px" color="#64748b">Requested by: {r.requestedBy} • {r.projectName}</Text>
@@ -358,17 +358,17 @@ export const EnterpriseSearchModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     px={3}
                     py={2}
                     borderRadius="8px"
-                    _hover={{ bg: '#fdf4ff' }}
+                    _hover={{ bg: '#f8fafc' }}
                     onClick={() => handleSelect('/hr')}
                   >
                     <Flex align="center" gap={2.5}>
-                      <Users size={16} color="#9333ea" />
+                      <Users size={16} color="#2563eb" />
                       <Box>
                         <Text fontSize="xs" fontWeight="bold" color="#0f172a">{e.name}</Text>
                         <Text fontSize="11px" color="#64748b">{e.position} • {e.department}</Text>
                       </Box>
                     </Flex>
-                    <Badge size="xs" colorPalette="purple">{e.code}</Badge>
+                    <Badge size="xs" colorPalette="blue">{e.code}</Badge>
                   </Box>
                 ))}
               </Stack>

@@ -76,10 +76,10 @@ export const ProcurementAnalyticsTab: React.FC = () => {
 
         <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" boxShadow="xs">
           <Text fontSize="xs" fontWeight="bold" color="#64748b" textTransform="uppercase">Delivered & Credited to Stock</Text>
-          <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+          <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
             {activeCompany.currency} {totalReceivedSpend.toLocaleString()}
           </Text>
-          <Text fontSize="11px" color="#16a34a" mt={0.5}>
+          <Text fontSize="11px" color="#0f172a" mt={0.5}>
             {totalCommittedSpend > 0 ? ((totalReceivedSpend / totalCommittedSpend) * 100).toFixed(0) : 0}% fulfillment rate
           </Text>
         </Card.Root>

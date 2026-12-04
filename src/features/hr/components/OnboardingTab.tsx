@@ -186,7 +186,7 @@ export const OnboardingTab: React.FC = () => {
                 </Box>
 
                 <Box textAlign="right">
-                  <Text fontSize="2xl" fontWeight="bold" color={progressPercent === 100 ? '#059669' : '#2563eb'}>
+                  <Text fontSize="2xl" fontWeight="bold" color="#2563eb">
                     {progressPercent}%
                   </Text>
                   <Text fontSize="10px" color="#64748b">
@@ -207,7 +207,7 @@ export const OnboardingTab: React.FC = () => {
                       borderRadius="12px"
                       border="1px solid"
                       borderColor={isDone ? '#bbf7d0' : '#e2e8f0'}
-                      bg={isDone ? '#f0fdf4' : 'white'}
+                      bg={isDone ? '#eff6ff' : 'white'}
                       transition="all 0.15s"
                     >
                       <Flex justify="space-between" align="flex-start" gap={3}>
@@ -217,7 +217,7 @@ export const OnboardingTab: React.FC = () => {
                             w="20px"
                             h="20px"
                             borderRadius="full"
-                            bg={isDone ? '#059669' : '#e2e8f0'}
+                            bg={isDone ? '#2563eb' : '#e2e8f0'}
                             color="white"
                             display="flex"
                             alignItems="center"
@@ -258,20 +258,20 @@ export const OnboardingTab: React.FC = () => {
 
               {/* Summary note */}
               {progressPercent === 100 ? (
-                <Box mt={5} p={3.5} bg="#ecfdf5" borderRadius="10px" border="1px solid #a7f3d0">
+                <Box mt={5} p={3.5} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
                   <Flex align="center" gap={2}>
-                    <CheckCircle2 size={16} color="#059669" />
-                    <Text fontSize="xs" fontWeight="bold" color="#065f46">
+                    <CheckCircle2 size={16} color="#0f172a" />
+                    <Text fontSize="xs" fontWeight="bold" color="#15803d">
                       Onboarding Fully Completed
                     </Text>
                   </Flex>
-                  <Text fontSize="11px" color="#047857" mt={1}>
+                  <Text fontSize="11px" color="#15803d" mt={1}>
                     All statutory documentation, banking arrangements, safety gear, and ERP credentials have been formally verified.
                   </Text>
                 </Box>
               ) : (
-                <Box mt={5} p={3} bg="#fffbeb" borderRadius="10px" border="1px solid #fde68a">
-                  <Text fontSize="xs" color="#92400e" fontWeight="medium">
+                <Box mt={5} p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
+                  <Text fontSize="xs" color="#b45309" fontWeight="medium">
                     ⚠️ {ONBOARDING_STEPS.length - empCompletedSteps.length} onboarding milestones remain pending before full operational clearance.
                   </Text>
                 </Box>

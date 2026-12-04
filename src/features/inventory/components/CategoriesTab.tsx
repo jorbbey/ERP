@@ -118,13 +118,13 @@ export const CategoriesTab: React.FC = () => {
               </Text>
 
               <SimpleGrid columns={{ base: 1, sm: 2 }} gap={2} mt={3} pt={3} borderTop="1px dashed #e2e8f0">
-                <Box bg="#f8fafc" p={2} borderRadius="8px">
+                <Box bg="#f1f5f9" p={2} borderRadius="8px">
                   <Text fontSize="9px" textTransform="uppercase" fontWeight="bold" color="#64748b">Catalog SKUs</Text>
                   <Text fontSize="sm" fontWeight="bold" color="#0f172a">{items.length} Items</Text>
                 </Box>
-                <Box bg="#f8fafc" p={2} borderRadius="8px">
+                <Box bg="#f1f5f9" p={2} borderRadius="8px">
                   <Text fontSize="9px" textTransform="uppercase" fontWeight="bold" color="#64748b">Category Value</Text>
-                  <Text fontSize="sm" fontWeight="bold" color="#16a34a">
+                  <Text fontSize="sm" fontWeight="bold" color="#0f172a">
                     {activeCompany.currency} {totalVal.toLocaleString()}
                   </Text>
                 </Box>

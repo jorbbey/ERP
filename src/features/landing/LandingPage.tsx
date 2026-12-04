@@ -275,7 +275,7 @@ export const LandingPage: React.FC = () => {
 
             <Box p={4} bg="#ffffff" borderRadius="12px" border="1px solid #e2e8f0" boxShadow="xs">
               <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b" letterSpacing="0.05em">Contract Book Managed</Text>
-              <Text fontSize="2xl" fontWeight="black" color="#059669" mt={1} fontFamily="mono">
+              <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1} fontFamily="mono">
                 ₦{(((projects || []).reduce((acc, p) => acc + (p?.contractValue ?? p?.budget ?? 0), 0)) / 1000000).toFixed(1)}M
               </Text>
               <Text fontSize="11px" color="#64748b" mt={1}>FIDIC Controlled Commercial Ledger</Text>
@@ -286,7 +286,7 @@ export const LandingPage: React.FC = () => {
               <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1} fontFamily="mono">
                 142 Personnel
               </Text>
-              <Text fontSize="11px" color="#7c3aed" fontWeight="medium" mt={1}>Biometric Synchronized Muster</Text>
+              <Text fontSize="11px" color="#2563eb" fontWeight="medium" mt={1}>Biometric Synchronized Muster</Text>
             </Box>
 
             <Box p={4} bg="#ffffff" borderRadius="12px" border="1px solid #e2e8f0" boxShadow="xs">
@@ -294,7 +294,7 @@ export const LandingPage: React.FC = () => {
               <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1} fontFamily="mono">
                 {(inventory || []).length} Stocked Items
               </Text>
-              <Text fontSize="11px" color="#059669" fontWeight="medium" mt={1}>Direct Waybill & Weighbridge Linked</Text>
+              <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={1}>Direct Waybill & Weighbridge Linked</Text>
             </Box>
           </SimpleGrid>
         </Box>
@@ -399,7 +399,7 @@ export const LandingPage: React.FC = () => {
                   <Text fontSize="sm" color="#475569" mb={4} lineHeight="relaxed">
                     Submit progress claims with timestamped photographic proof. Reconcile back-to-back contract milestones without disputed variation deductions.
                   </Text>
-                  <Button size="sm" bg="#7c3aed" color="white" onClick={() => navigate('/portals')}>
+                  <Button size="sm" bg="#2563eb" color="white" onClick={() => navigate('/portals')}>
                     Explore Subcontractor Portal <ArrowRight size={14} />
                   </Button>
                 </Box>
@@ -431,7 +431,7 @@ export const LandingPage: React.FC = () => {
                   <Text fontSize="sm" color="#475569" mb={4} lineHeight="relaxed">
                     Institutional oversight with live progress dashboards, verified physical milestones, and independent Quantity Surveyor sign-off.
                   </Text>
-                  <Button size="sm" bg="#059669" color="white" onClick={() => navigate('/contract-admin')}>
+                  <Button size="sm" bg="#2563eb" color="white" onClick={() => navigate('/contract-admin')}>
                     Review Contract Administration <ArrowRight size={14} />
                   </Button>
                 </Box>
@@ -463,7 +463,7 @@ export const LandingPage: React.FC = () => {
                   <Text fontSize="sm" color="#475569" mb={4} lineHeight="relaxed">
                     Designed for heavy road corridors, bridges, and batching plants. Automated moisture compensation, cube break test logging, and telematics.
                   </Text>
-                  <Button size="sm" bg="#ea580c" color="white" onClick={() => navigate('/rmc')}>
+                  <Button size="sm" bg="#2563eb" color="white" onClick={() => navigate('/rmc')}>
                     Inspect Batching Module <ArrowRight size={14} />
                   </Button>
                 </Box>
@@ -523,7 +523,7 @@ export const LandingPage: React.FC = () => {
             {/* Hub 2: Modules */}
             <Box bg="#ffffff" p={6} borderRadius="16px" border="1px solid #e2e8f0" boxShadow="xs" display="flex" flexDirection="column" justifyContent="space-between">
               <Box>
-                <Box w="44px" h="44px" borderRadius="12px" bg="#f5f3ff" color="#7c3aed" display="flex" alignItems="center" justifyContent="center" mb={4}>
+                <Box w="44px" h="44px" borderRadius="12px" bg="#f8fafc" color="#2563eb" display="flex" alignItems="center" justifyContent="center" mb={4}>
                   <Layers size={22} />
                 </Box>
                 <Heading size="md" color="#0f172a" mb={2}>12 Core Modules</Heading>
@@ -531,7 +531,7 @@ export const LandingPage: React.FC = () => {
                   Detailed technical tour of all 12 modules including Projects, Material Requisitions, Stores, Procurement, Ready-Mix, Fleet, HR, and Accounting.
                 </Text>
               </Box>
-              <Button size="sm" variant="outline" borderColor="#7c3aed" color="#7c3aed" _hover={{ bg: '#f5f3ff' }} onClick={() => navigate('/modules')} w="100%">
+              <Button size="sm" variant="outline" borderColor="#2563eb" color="#2563eb" _hover={{ bg: '#f8fafc' }} onClick={() => navigate('/modules')} w="100%">
                 Explore 12 Modules <ArrowRight size={14} />
               </Button>
             </Box>
@@ -539,7 +539,7 @@ export const LandingPage: React.FC = () => {
             {/* Hub 3: Workflow */}
             <Box bg="#ffffff" p={6} borderRadius="16px" border="1px solid #e2e8f0" boxShadow="xs" display="flex" flexDirection="column" justifyContent="space-between">
               <Box>
-                <Box w="44px" h="44px" borderRadius="12px" bg="#fffbeb" color="#d97706" display="flex" alignItems="center" justifyContent="center" mb={4}>
+                <Box w="44px" h="44px" borderRadius="12px" bg="#f8fafc" color="#0f172a" display="flex" alignItems="center" justifyContent="center" mb={4}>
                   <Workflow size={22} />
                 </Box>
                 <Heading size="md" color="#0f172a" mb={2}>Multi-Stage Approval Workflow</Heading>
@@ -547,7 +547,7 @@ export const LandingPage: React.FC = () => {
                   Interactive 6-stage governance stepper showing how material requisitions flow from jobsite engineers through QS audit to finance disbursement.
                 </Text>
               </Box>
-              <Button size="sm" variant="outline" borderColor="#d97706" color="#d97706" _hover={{ bg: '#fffbeb' }} onClick={() => navigate('/workflows')} w="100%">
+              <Button size="sm" variant="outline" borderColor="#2563eb" color="#2563eb" _hover={{ bg: '#eff6ff' }} onClick={() => navigate('/workflows')} w="100%">
                 Explore Workflows Page <ArrowRight size={14} />
               </Button>
             </Box>
@@ -555,7 +555,7 @@ export const LandingPage: React.FC = () => {
             {/* Hub 4: Benefits */}
             <Box bg="#ffffff" p={6} borderRadius="16px" border="1px solid #e2e8f0" boxShadow="xs" display="flex" flexDirection="column" justifyContent="space-between">
               <Box>
-                <Box w="44px" h="44px" borderRadius="12px" bg="#ecfdf5" color="#059669" display="flex" alignItems="center" justifyContent="center" mb={4}>
+                <Box w="44px" h="44px" borderRadius="12px" bg="#f8fafc" color="#0f172a" display="flex" alignItems="center" justifyContent="center" mb={4}>
                   <TrendingUp size={22} />
                 </Box>
                 <Heading size="md" color="#0f172a" mb={2}>Benefits & ROI Calculator</Heading>
@@ -563,7 +563,7 @@ export const LandingPage: React.FC = () => {
                   Hard financial returns: 38% material shrinkage reduction, 4.2x faster IPC cashflow, and an interactive calculator to estimate your annual bottom-line return.
                 </Text>
               </Box>
-              <Button size="sm" variant="outline" borderColor="#059669" color="#059669" _hover={{ bg: '#ecfdf5' }} onClick={() => navigate('/benefits')} w="100%">
+              <Button size="sm" variant="outline" borderColor="#2563eb" color="#2563eb" _hover={{ bg: '#eff6ff' }} onClick={() => navigate('/benefits')} w="100%">
                 Explore Benefits & ROI <ArrowRight size={14} />
               </Button>
             </Box>
@@ -571,7 +571,7 @@ export const LandingPage: React.FC = () => {
             {/* Hub 5: Live Dashboard Preview */}
             <Box bg="#ffffff" p={6} borderRadius="16px" border="1px solid #e2e8f0" boxShadow="xs" display="flex" flexDirection="column" justifyContent="space-between">
               <Box>
-                <Box w="44px" h="44px" borderRadius="12px" bg="#f0f9ff" color="#0284c7" display="flex" alignItems="center" justifyContent="center" mb={4}>
+                <Box w="44px" h="44px" borderRadius="12px" bg="#eff6ff" color="#2563eb" display="flex" alignItems="center" justifyContent="center" mb={4}>
                   <BarChart3 size={22} />
                 </Box>
                 <Heading size="md" color="#0f172a" mb={2}>Interactive Platform Tour</Heading>
@@ -579,7 +579,7 @@ export const LandingPage: React.FC = () => {
                   Take a complete visual tour across live workspace views including executive KPIs, active civil projects, site delay logs, and fleet telematics.
                 </Text>
               </Box>
-              <Button size="sm" variant="outline" borderColor="#0284c7" color="#0284c7" _hover={{ bg: '#f0f9ff' }} onClick={() => navigate('/preview')} w="100%">
+              <Button size="sm" variant="outline" borderColor="#2563eb" color="#2563eb" _hover={{ bg: '#eff6ff' }} onClick={() => navigate('/preview')} w="100%">
                 Open Platform Tour <ArrowRight size={14} />
               </Button>
             </Box>

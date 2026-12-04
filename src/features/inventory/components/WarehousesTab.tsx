@@ -194,15 +194,15 @@ export const WarehousesTab: React.FC<WarehousesTabProps> = ({ onInitiateTransfer
 
               {/* Stored Stats */}
               <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3} mt={4} pt={3} borderTop="1px dashed #e2e8f0">
-                <Box bg="#f8fafc" p={2.5} borderRadius="10px">
+                <Box bg="#f1f5f9" p={2.5} borderRadius="10px">
                   <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Stored SKUs</Text>
                   <Text fontSize="md" fontWeight="bold" color="#0f172a" mt={0.5}>
                     {items.length} Materials
                   </Text>
                 </Box>
-                <Box bg="#f8fafc" p={2.5} borderRadius="10px">
+                <Box bg="#f1f5f9" p={2.5} borderRadius="10px">
                   <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Stored Valuation</Text>
-                  <Text fontSize="md" fontWeight="bold" color="#16a34a" mt={0.5}>
+                  <Text fontSize="md" fontWeight="bold" color="#0f172a" mt={0.5}>
                     {activeCompany.currency} {totalVal.toLocaleString()}
                   </Text>
                 </Box>
@@ -375,7 +375,7 @@ export const WarehousesTab: React.FC<WarehousesTabProps> = ({ onInitiateTransfer
                         <Table.Cell fontSize="xs">
                           {activeCompany.currency} {(Number(item.costPrice) || 0).toFixed(2)}
                         </Table.Cell>
-                        <Table.Cell fontSize="xs" fontWeight="bold" color="#16a34a">
+                        <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">
                           {activeCompany.currency} {((Number(item.currentStock) || 0) * (Number(item.costPrice) || 0)).toLocaleString()}
                         </Table.Cell>
                       </Table.Row>

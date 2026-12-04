@@ -375,7 +375,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
           <Box>
             <Flex align="center" gap={2}>
               <Badge size="xs" colorPalette="blue" px={2} py={0.5}>FLEXIBLE REQUISITION</Badge>
-              <Badge size="xs" colorPalette="purple" px={2} py={0.5}>COLLABORATIVE APPROVAL</Badge>
+              <Badge size="xs" colorPalette="blue" px={2} py={0.5}>COLLABORATIVE APPROVAL</Badge>
             </Flex>
             <Heading size="md" color="#0f172a" mt={1}>
               Raise Project Requisition
@@ -390,7 +390,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
         </Flex>
 
         {/* Informative Guidance Banner */}
-        <Flex align="center" gap={2.5} p={3} mb={4} bg="#f0f9ff" border="1px solid #bae6fd" borderRadius="10px" fontSize="xs" color="#0369a1">
+        <Flex align="center" gap={2.5} p={3} mb={4} bg="#eff6ff" border="1px solid #bfdbfe" borderRadius="10px" fontSize="xs" color="#1d4ed8">
           <Info size={18} style={{ flexShrink: 0 }} />
           <Text>
             <Text as="span" fontWeight="bold">Procurement Independence:</Text> Submitting this requisition routes it for site technical and executive authorization only. It does <Text as="span" fontWeight="bold">not</Text> automatically generate a purchase order or financial commitment. Unit rates and suppliers are completely optional.
@@ -751,7 +751,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                                 <Text fontSize="xs" fontWeight="bold" color="#0f172a">{emp.name}</Text>
                                 <Badge size="xs" colorPalette="blue">{emp.role || emp.position}</Badge>
                                 {satisfiesMandatory && (
-                                  <Badge size="xs" colorPalette="purple">Mandated: {satisfiesMandatory}</Badge>
+                                  <Badge size="xs" colorPalette="blue">Mandated: {satisfiesMandatory}</Badge>
                                 )}
                               </Flex>
                               <Text fontSize="10px" color="#64748b">
@@ -804,7 +804,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                           {emp.role || emp.position}
                         </Badge>
                         {satisfiesMandatory && (
-                          <Badge size="xs" colorPalette="purple">
+                          <Badge size="xs" colorPalette="blue">
                             Mandatory: {satisfiesMandatory}
                           </Badge>
                         )}
@@ -900,7 +900,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                               required
                             />
                             {row.isCustom ? (
-                              <Badge size="xs" colorPalette="purple" ml={1}>CUSTOM</Badge>
+                              <Badge size="xs" colorPalette="blue" ml={1}>CUSTOM</Badge>
                             ) : (
                               <Badge size="xs" colorPalette="green" ml={1}>INVENTORY</Badge>
                             )}
@@ -955,7 +955,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                                     </Box>
                                     <Box textAlign="right">
                                       <Badge size="xs" colorPalette="blue">{Number(inv.currentStock) || 0} {inv.unit} in store</Badge>
-                                      <Text fontSize="10px" color="#16a34a">{activeCompany.currency} {(Number(inv.costPrice) || 0).toFixed(2)}</Text>
+                                      <Text fontSize="10px" color="#0f172a">{activeCompany.currency} {(Number(inv.costPrice) || 0).toFixed(2)}</Text>
                                     </Box>
                                   </Flex>
                                 </Box>
@@ -964,9 +964,9 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                               {row.searchQuery.trim() && (
                                 <Box
                                   p={2}
-                                  bg="#faf5ff"
+                                  bg="#f8fafc"
                                   cursor="pointer"
-                                  _hover={{ bg: '#f3e8ff' }}
+                                  _hover={{ bg: '#eff6ff' }}
                                   onClick={() => {
                                     const updated = [...itemRows];
                                     updated[idx].itemName = row.searchQuery.trim();
@@ -975,10 +975,10 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                                     setItemRows(updated);
                                   }}
                                 >
-                                  <Text fontSize="xs" fontWeight="bold" color="#7c3aed">
+                                  <Text fontSize="xs" fontWeight="bold" color="#2563eb">
                                     + Use "{row.searchQuery}" as Custom Non-Inventory Requirement
                                   </Text>
-                                  <Text fontSize="10px" color="#6b21a8">
+                                  <Text fontSize="10px" color="#1d4ed8">
                                     Does not require existing warehouse SKU record.
                                   </Text>
                                 </Box>
@@ -1039,7 +1039,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                           <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase" mb={1}>
                             Est. Total
                           </Text>
-                          <Text fontSize="xs" fontWeight="bold" color={row.value ? '#16a34a' : '#94a3b8'}>
+                          <Text fontSize="xs" fontWeight="bold" color={row.value ? '#0f172a' : '#94a3b8'}>
                             {row.value !== undefined
                               ? `${activeCompany.currency} ${row.value.toLocaleString()}`
                               : 'Unpriced'}
@@ -1139,7 +1139,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                 <Text fontSize="10px" textTransform="uppercase" color="#64748b" fontWeight="bold">
                   Total Requisition Estimate
                 </Text>
-                <Text fontSize="lg" fontWeight="black" color={hasAnyPricedItems ? '#16a34a' : '#64748b'}>
+                <Text fontSize="lg" fontWeight="black" color={hasAnyPricedItems ? '#2563eb' : '#64748b'}>
                   {hasAnyPricedItems
                     ? `${activeCompany.currency} ${totalCalculated.toLocaleString()}`
                     : 'Unpriced at Submission'}

@@ -64,8 +64,8 @@ export const WorkflowPublicPage: React.FC = () => {
       title: 'Project Director Authorization',
       actor: 'Project Director / GM',
       actorIcon: Users,
-      color: '#7c3aed',
-      bgLight: '#f5f3ff',
+      color: '#2563eb',
+      bgLight: '#f8fafc',
       tag: 'Executive Governance',
       summary: 'Executive sign-off based on project milestone completion, client certification status, and cash flow forecast.',
       checks: [
@@ -80,8 +80,8 @@ export const WorkflowPublicPage: React.FC = () => {
       title: 'Commercial Procurement & PO',
       actor: 'Procurement Specialist',
       actorIcon: Boxes,
-      color: '#0284c7',
-      bgLight: '#f0f9ff',
+      color: '#2563eb',
+      bgLight: '#eff6ff',
       tag: '3-Way Bidding',
       summary: 'Central purchasing generates competitive RFQs, selects pre-qualified suppliers, and issues legal Purchase Orders.',
       checks: [
@@ -337,8 +337,8 @@ export const WorkflowPublicPage: React.FC = () => {
 
               <SimpleGrid columns={{ base: 1, md: 2 }} gap={3.5}>
                 {currentWorkflow.checks.map((chk, i) => (
-                  <Flex key={i} align="start" gap={3} p={3.5} bg="#f8fafc" borderRadius="12px" border="1px solid #e2e8f0">
-                    <Box color="#16a34a" mt={0.5} flexShrink={0}>
+                  <Flex key={i} align="start" gap={3} p={3.5} bg="#f1f5f9" borderRadius="12px" border="1px solid #e2e8f0">
+                    <Box color="#0f172a" mt={0.5} flexShrink={0}>
                       <CheckCircle2 size={16} />
                     </Box>
                     <Text fontSize="xs" color="#334155" fontWeight="medium" lineHeight="short">
@@ -363,7 +363,7 @@ export const WorkflowPublicPage: React.FC = () => {
             </Box>
 
             <Box bg="#ffffff" p={6} borderRadius="16px" border="1px solid #e2e8f0">
-              <Box w="40px" h="40px" borderRadius="10px" bg="#fef3c7" color="#d97706" display="flex" alignItems="center" justifyContent="center" mb={4}>
+              <Box w="40px" h="40px" borderRadius="10px" bg="#f8fafc" color="#0f172a" display="flex" alignItems="center" justifyContent="center" mb={4}>
                 <Clock size={20} />
               </Box>
               <Heading size="sm" color="#0f172a" mb={2}>Automated SLAs & Dynamic Escalation</Heading>

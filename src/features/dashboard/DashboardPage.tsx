@@ -206,7 +206,7 @@ export const DashboardPage: React.FC = () => {
           title: `${l.action} (${l.module})`,
           detail: `${l.userName}: ${l.details}`,
           time: l.createdAt || 'Recent',
-          color: '#7c3aed',
+          color: '#0f172a',
           module: l.module
         });
       }
@@ -293,10 +293,10 @@ export const DashboardPage: React.FC = () => {
         value: String(activeProjectsCount),
         sub: `of ${projects.length} total projects`,
         badge: 'Active',
-        badgeColor: 'green',
+        badgeColor: 'gray',
         icon: HardHat,
-        iconBg: '#eff6ff',
-        iconColor: '#2563eb',
+        iconBg: '#f1f5f9',
+        iconColor: '#0f172a',
         onClick: () => navigate('/projects')
       });
     }
@@ -308,10 +308,10 @@ export const DashboardPage: React.FC = () => {
         tip: 'Sum of contract values across active projects compared to recorded spend.',
         value: `${currency} ${(totalContract / 1000000).toFixed(1)}M`,
         sub: `${currency} ${(totalSpent / 1000000).toFixed(1)}M spent (${budgetUtilization}%)`,
-        valueColor: '#059669',
+        valueColor: '#0f172a',
         icon: Wallet,
-        iconBg: '#ecfdf5',
-        iconColor: '#059669',
+        iconBg: '#f1f5f9',
+        iconColor: '#0f172a',
         onClick: () => navigate('/projects')
       });
     }
@@ -324,11 +324,11 @@ export const DashboardPage: React.FC = () => {
         value: `${pendingReqs.length} Pending`,
         sub: `${pendingReqs.filter(r => r.priority === 'Urgent').length} marked urgent`,
         badge: pendingReqs.length > 0 ? 'Needs Review' : 'Clear',
-        badgeColor: pendingReqs.length > 0 ? 'orange' : 'green',
-        valueColor: pendingReqs.length > 0 ? '#d97706' : '#0f172a',
+        badgeColor: pendingReqs.length > 0 ? 'blue' : 'gray',
+        valueColor: '#0f172a',
         icon: ClipboardList,
-        iconBg: '#fffbeb',
-        iconColor: '#d97706',
+        iconBg: '#f1f5f9',
+        iconColor: '#0f172a',
         onClick: () => navigate('/requisitions')
       });
     }
@@ -341,11 +341,11 @@ export const DashboardPage: React.FC = () => {
         value: `${lowStockItems.length} Low`,
         sub: `${inventory.length} materials tracked`,
         badge: lowStockItems.length > 0 ? 'Reorder' : 'Healthy',
-        badgeColor: lowStockItems.length > 0 ? 'red' : 'green',
+        badgeColor: lowStockItems.length > 0 ? 'red' : 'gray',
         valueColor: lowStockItems.length > 0 ? '#dc2626' : '#0f172a',
         icon: Boxes,
-        iconBg: lowStockItems.length > 0 ? '#fef2f2' : '#f8fafc',
-        iconColor: lowStockItems.length > 0 ? '#dc2626' : '#64748b',
+        iconBg: lowStockItems.length > 0 ? '#fef2f2' : '#f1f5f9',
+        iconColor: lowStockItems.length > 0 ? '#dc2626' : '#0f172a',
         onClick: () => navigate('/inventory')
       });
     }
@@ -358,8 +358,8 @@ export const DashboardPage: React.FC = () => {
         value: `${openPOs.length} Open`,
         sub: `${purchaseOrders.length} total POs`,
         icon: ShoppingCart,
-        iconBg: '#eff6ff',
-        iconColor: '#0284c7',
+        iconBg: '#f1f5f9',
+        iconColor: '#0f172a',
         onClick: () => navigate('/procurement')
       });
     }
@@ -372,11 +372,11 @@ export const DashboardPage: React.FC = () => {
         value: latestPayrollRun ? `${currency} ${(latestPayrollRun.totalNet / 1000000).toFixed(2)}M` : 'No Runs',
         sub: latestPayrollRun ? `${latestPayrollRun.monthYear} • ${latestPayrollRun.employeeCount} staff` : 'Process payroll to start',
         badge: latestPayrollRun?.status || undefined,
-        badgeColor: latestPayrollRun?.status === 'Paid' ? 'green' : latestPayrollRun?.status === 'Finalized' ? 'blue' : 'orange',
-        valueColor: '#059669',
+        badgeColor: latestPayrollRun?.status === 'Paid' ? 'green' : 'gray',
+        valueColor: '#0f172a',
         icon: Wallet,
-        iconBg: '#ecfdf5',
-        iconColor: '#059669',
+        iconBg: '#f1f5f9',
+        iconColor: '#0f172a',
         onClick: () => navigate('/payroll')
       });
     }
@@ -389,10 +389,10 @@ export const DashboardPage: React.FC = () => {
         value: `${employees.length} Staff`,
         sub: `${pendingLeaves.length + pendingAdvances.length} pending HR request(s)`,
         badge: pendingLeaves.length + pendingAdvances.length > 0 ? 'Action Needed' : 'Up to Date',
-        badgeColor: pendingLeaves.length + pendingAdvances.length > 0 ? 'purple' : 'green',
+        badgeColor: pendingLeaves.length + pendingAdvances.length > 0 ? 'blue' : 'gray',
         icon: Users,
-        iconBg: '#f3e8ff',
-        iconColor: '#7c3aed',
+        iconBg: '#f1f5f9',
+        iconColor: '#0f172a',
         onClick: () => navigate('/hr')
       });
     }
@@ -405,8 +405,8 @@ export const DashboardPage: React.FC = () => {
         value: `${currency} ${(totalLedgerBalance / 1000000).toFixed(1)}M`,
         sub: `${accountsLedger.length} accounts tracked`,
         icon: Scale,
-        iconBg: '#ecfeff',
-        iconColor: '#0891b2',
+        iconBg: '#f1f5f9',
+        iconColor: '#0f172a',
         onClick: () => navigate('/accounting')
       });
     }
@@ -419,8 +419,8 @@ export const DashboardPage: React.FC = () => {
         value: `${equipment.length} Units`,
         sub: 'Plant & fleet register',
         icon: Truck,
-        iconBg: '#fef3c7',
-        iconColor: '#d97706',
+        iconBg: '#f1f5f9',
+        iconColor: '#0f172a',
         onClick: () => navigate('/equipment')
       });
     }
@@ -474,7 +474,7 @@ export const DashboardPage: React.FC = () => {
               <Badge size="sm" colorPalette="blue" variant="solid">
                 {activeCompany.code}
               </Badge>
-              <Badge size="sm" colorPalette={isSuperAdmin ? 'purple' : 'teal'} variant="subtle">
+              <Badge size="sm" colorPalette="gray" variant="subtle">
                 {normalizedRole}
               </Badge>
             </Flex>
@@ -520,7 +520,7 @@ export const DashboardPage: React.FC = () => {
               </Button>
             )}
             {showAuditLogs && (
-              <Button size="sm" h="36px" px={3.5} variant="outline" borderColor="purple.200" color="purple.700" onClick={() => navigate('/audit-logs')}>
+              <Button size="sm" h="36px" px={3.5} variant="outline" borderColor="#cbd5e1" color="#0f172a" onClick={() => navigate('/audit-logs')}>
                 <History size={15} /> Audit Logs
               </Button>
             )}
@@ -540,29 +540,29 @@ export const DashboardPage: React.FC = () => {
 
       {/* 1B. Super Admin Platform Governance Strip (Super Admin ONLY) */}
       {isSuperAdmin && (
-        <Card.Root bg="purple.50" borderRadius="14px" border="1px solid" borderColor="purple.200" p={4}>
+        <Card.Root bg="#ffffff" borderRadius="14px" border="1px solid #e2e8f0" p={4}>
           <Flex justify="space-between" align="center" wrap="wrap" gap={3}>
             <HStack gap={3} wrap="wrap">
-              <Badge colorPalette="purple" variant="solid" size="sm">PLATFORM OVERVIEW</Badge>
-              <HStack gap={1.5} fontSize="xs" color="purple.900">
-                <Globe size={14} />
+              <Badge colorPalette="blue" variant="subtle" size="sm">PLATFORM OVERVIEW</Badge>
+              <HStack gap={1.5} fontSize="xs" color="#0f172a">
+                <Globe size={14} color="#475569" />
                 <Text><strong>{companies.length}</strong> Companies</Text>
               </HStack>
-              <HStack gap={1.5} fontSize="xs" color="purple.900">
-                <ShieldCheck size={14} />
+              <HStack gap={1.5} fontSize="xs" color="#0f172a">
+                <ShieldCheck size={14} color="#475569" />
                 <Text><strong>{users.filter(u => u.status === 'active').length}</strong> Active Accounts</Text>
               </HStack>
-              <HStack gap={1.5} fontSize="xs" color="purple.900">
-                <Activity size={14} />
+              <HStack gap={1.5} fontSize="xs" color="#0f172a">
+                <Activity size={14} color="#475569" />
                 <Text><strong>{authLogs.length}</strong> Recorded Login Events</Text>
               </HStack>
             </HStack>
 
             <HStack gap={2}>
-              <Button size="xs" bg="white" variant="outline" colorPalette="purple" onClick={() => navigate('/settings?tab=users')}>
+              <Button size="xs" bg="white" variant="outline" borderColor="#cbd5e1" color="#0f172a" onClick={() => navigate('/settings?tab=users')}>
                 Manage Module Access
               </Button>
-              <Button size="xs" colorPalette="purple" onClick={() => navigate('/settings?tab=platform-logins')}>
+              <Button size="xs" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => navigate('/settings?tab=platform-logins')}>
                 Inspect Login Activity
               </Button>
             </HStack>
@@ -672,12 +672,12 @@ export const DashboardPage: React.FC = () => {
                         <Box textAlign="right">
                           <Flex align="center" gap={2} justify="flex-end">
                             <Text fontWeight="black" fontSize="sm" color="#0f172a">{project.progressPercent}%</Text>
-                            <Badge size="xs" colorPalette={project.status === 'in_progress' ? 'blue' : 'green'}>
+                            <Badge size="xs" colorPalette={project.status === 'in_progress' ? 'blue' : 'gray'}>
                               {project.status.replace('_', ' ')}
                             </Badge>
                           </Flex>
                           {showBudgets && (
-                            <Text fontSize="xs" fontFamily="mono" color="#059669" mt={0.5}>
+                            <Text fontSize="xs" fontFamily="mono" color="#475569" mt={0.5}>
                               {currency} {(project.spent / 1000).toFixed(0)}k / {(project.budget / 1000).toFixed(0)}k
                             </Text>
                           )}
@@ -687,7 +687,7 @@ export const DashboardPage: React.FC = () => {
                         <Box
                           h="100%"
                           w={`${project.progressPercent}%`}
-                          bg={project.progressPercent < 45 ? '#ef4444' : '#2563eb'}
+                          bg="#2563eb"
                           borderRadius="full"
                         />
                       </Box>
@@ -703,21 +703,21 @@ export const DashboardPage: React.FC = () => {
               <Box>
                 <Flex justify="space-between" align="center" pb={3} borderBottom="1px solid #e2e8f0">
                   <Flex align="center" gap={2}>
-                    <Clock size={16} color="#d97706" />
+                    <Clock size={16} color="#475569" />
                     <Heading size="sm" color="#0f172a" fontWeight="bold">Material Requests Queue</Heading>
                   </Flex>
-                  <Badge colorPalette="orange" size="sm" variant="solid">{pendingReqs.length}</Badge>
+                  <Badge colorPalette="blue" size="sm" variant="subtle">{pendingReqs.length}</Badge>
                 </Flex>
 
                 <Stack gap={3} mt={3}>
                   {pendingReqs.length === 0 ? (
                     <Box py={8} textAlign="center" color="#64748b" fontSize="xs">
-                      <CheckCircle2 size={28} color="#10b981" style={{ margin: '0 auto 8px' }} />
+                      <CheckCircle2 size={28} color="#2563eb" style={{ margin: '0 auto 8px' }} />
                       All material requests are up to date.
                     </Box>
                   ) : (
                     pendingReqs.slice(0, 3).map(req => (
-                      <Box key={req.id} p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                      <Box key={req.id} p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                         <Flex justify="space-between" align="center">
                           <Text fontSize="xs" fontWeight="bold" color="#0f172a" fontFamily="mono">{req.requisitionNo}</Text>
                           <Badge size="xs" colorPalette={req.priority === 'Urgent' ? 'red' : 'gray'}>{req.priority}</Badge>
@@ -733,9 +733,9 @@ export const DashboardPage: React.FC = () => {
                             <Button
                               size="xs"
                               h="30px"
-                              bg="#10b981"
+                              bg="#2563eb"
                               color="white"
-                              _hover={{ bg: '#059669' }}
+                              _hover={{ bg: '#1d4ed8' }}
                               flex="1"
                               onClick={() => updateRequisitionStatus(req.id, 'Approved')}
                             >
@@ -776,7 +776,7 @@ export const DashboardPage: React.FC = () => {
           <Card.Root bg="#ffffff" borderRadius="16px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
             <Flex justify="space-between" align="center" pb={3} borderBottom="1px solid #e2e8f0">
               <Flex align="center" gap={2}>
-                <Wallet size={17} color="#059669" />
+                <Wallet size={17} color="#0f172a" />
                 <Heading size="sm" color="#0f172a" fontWeight="bold">Payroll &amp; Payslips</Heading>
               </Flex>
               <Button size="xs" variant="ghost" color="#2563eb" onClick={() => navigate('/payroll')}>
@@ -787,22 +787,22 @@ export const DashboardPage: React.FC = () => {
               <Stack gap={2.5} mt={3}>
                 <Flex justify="space-between" align="center">
                   <Text fontSize="sm" fontWeight="bold" color="#0f172a">{latestPayrollRun.monthYear}</Text>
-                  <Badge colorPalette={latestPayrollRun.status === 'Paid' ? 'green' : latestPayrollRun.status === 'Finalized' ? 'blue' : 'orange'}>
+                  <Badge colorPalette={latestPayrollRun.status === 'Paid' ? 'green' : 'gray'}>
                     {latestPayrollRun.status}
                   </Badge>
                 </Flex>
-                <SimpleGrid columns={3} gap={2} p={2.5} bg="#f8fafc" borderRadius="10px" fontSize="xs">
+                <SimpleGrid columns={3} gap={2} p={2.5} bg="#f1f5f9" borderRadius="10px" fontSize="xs">
                   <Box>
                     <Text color="#64748b" fontSize="10px">Gross</Text>
                     <Text fontWeight="bold" fontFamily="mono">{currency}{latestPayrollRun.totalGross.toLocaleString()}</Text>
                   </Box>
                   <Box>
                     <Text color="#64748b" fontSize="10px">Deductions</Text>
-                    <Text fontWeight="bold" color="#dc2626" fontFamily="mono">-{currency}{latestPayrollRun.totalDeductions.toLocaleString()}</Text>
+                    <Text fontWeight="bold" color="#475569" fontFamily="mono">-{currency}{latestPayrollRun.totalDeductions.toLocaleString()}</Text>
                   </Box>
                   <Box>
                     <Text color="#64748b" fontSize="10px">Net Pay</Text>
-                    <Text fontWeight="bold" color="#059669" fontFamily="mono">{currency}{latestPayrollRun.totalNet.toLocaleString()}</Text>
+                    <Text fontWeight="bold" color="#0f172a" fontFamily="mono">{currency}{latestPayrollRun.totalNet.toLocaleString()}</Text>
                   </Box>
                 </SimpleGrid>
                 <Text fontSize="xs" color="#64748b">
@@ -822,7 +822,7 @@ export const DashboardPage: React.FC = () => {
           <Card.Root bg="#ffffff" borderRadius="16px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
             <Flex justify="space-between" align="center" pb={3} borderBottom="1px solid #e2e8f0">
               <Flex align="center" gap={2}>
-                <CalendarDays size={17} color="#7c3aed" />
+                <CalendarDays size={17} color="#0f172a" />
                 <Heading size="sm" color="#0f172a" fontWeight="bold">HR Pending Approvals</Heading>
               </Flex>
               <Button size="xs" variant="ghost" color="#2563eb" onClick={() => navigate('/hr')}>
@@ -832,25 +832,25 @@ export const DashboardPage: React.FC = () => {
             <Stack gap={2.5} mt={3}>
               {pendingLeaves.length === 0 && pendingAdvances.length === 0 ? (
                 <Box py={6} textAlign="center" color="#64748b" fontSize="xs">
-                  <CheckCircle2 size={24} color="#10b981" style={{ margin: '0 auto 6px' }} />
+                  <CheckCircle2 size={24} color="#2563eb" style={{ margin: '0 auto 6px' }} />
                   No pending leave or salary advance approvals.
                 </Box>
               ) : (
                 <>
                   {pendingLeaves.slice(0, 2).map(lv => (
-                    <Box key={lv.id} p={2.5} bg="#faf5ff" borderRadius="10px" border="1px solid #e9d5ff">
+                    <Box key={lv.id} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                       <Flex justify="space-between" align="center">
                         <Text fontSize="xs" fontWeight="bold" color="#0f172a">{lv.employeeName}</Text>
-                        <Badge size="xs" colorPalette="purple">{lv.leaveType} Leave</Badge>
+                        <Badge size="xs" colorPalette="blue">{lv.leaveType} Leave</Badge>
                       </Flex>
                       <Text fontSize="11px" color="#64748b">{lv.startDate} to {lv.endDate} ({lv.daysCount} days)</Text>
                     </Box>
                   ))}
                   {pendingAdvances.slice(0, 2).map(adv => (
-                    <Box key={adv.id} p={2.5} bg="#fffbeb" borderRadius="10px" border="1px solid #fde68a">
+                    <Box key={adv.id} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                       <Flex justify="space-between" align="center">
                         <Text fontSize="xs" fontWeight="bold" color="#0f172a">{adv.employeeName}</Text>
-                        <Badge size="xs" colorPalette="orange">Advance</Badge>
+                        <Badge size="xs" colorPalette="gray">Advance</Badge>
                       </Flex>
                       <Text fontSize="11px" color="#64748b">
                         {currency}{adv.amount.toLocaleString()} • {adv.reason}
@@ -878,7 +878,7 @@ export const DashboardPage: React.FC = () => {
             <Stack gap={2.5} mt={3}>
               {lowStockItems.length === 0 ? (
                 <Box py={6} textAlign="center" color="#64748b" fontSize="xs">
-                  <CheckCircle2 size={24} color="#10b981" style={{ margin: '0 auto 6px' }} />
+                  <CheckCircle2 size={24} color="#0f172a" style={{ margin: '0 auto 6px' }} />
                   All stock levels are above minimum safety thresholds.
                 </Box>
               ) : (
@@ -915,7 +915,7 @@ export const DashboardPage: React.FC = () => {
             </Flex>
             <Stack gap={2.5} mt={3}>
               {batchRecords.slice(0, 3).map(batch => (
-                <Box key={batch.id} p={2.5} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                <Box key={batch.id} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                   <Flex justify="space-between" align="center">
                     <Box>
                       <HStack gap={1.5}>
@@ -925,7 +925,7 @@ export const DashboardPage: React.FC = () => {
                       </HStack>
                       <Text fontSize="11px" color="#334155">{batch.clientProject}</Text>
                     </Box>
-                    <Badge colorPalette={batch.status === 'Poured' ? 'green' : 'cyan'} size="xs" variant="solid">
+                    <Badge colorPalette={batch.status === 'Poured' ? 'blue' : 'gray'} size="xs" variant="subtle">
                       {batch.status}
                     </Badge>
                   </Flex>
@@ -940,11 +940,11 @@ export const DashboardPage: React.FC = () => {
           <Card.Root bg="#ffffff" borderRadius="16px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
             <Flex justify="space-between" align="center" pb={3} borderBottom="1px solid #e2e8f0">
               <Flex align="center" gap={2}>
-                <FileText size={17} color="#059669" />
+                <FileText size={17} color="#0f172a" />
                 <Heading size="sm" color="#0f172a" fontWeight="bold">My Payslips &amp; Leave</Heading>
               </Flex>
               {myLeaveBalance && (
-                <Badge colorPalette="teal" size="xs">
+                <Badge colorPalette="gray" size="xs">
                   {myLeaveBalance.annualRemaining}d Leave Left
                 </Badge>
               )}
@@ -958,14 +958,14 @@ export const DashboardPage: React.FC = () => {
                 myDeliveredPayslips.map(slip => {
                   const run = payrollRuns.find(r => r.id === slip.payrollRunId);
                   return (
-                    <Flex key={slip.id} p={2.5} bg="#f0fdf4" borderRadius="10px" border="1px solid #bbf7d0" justify="space-between" align="center">
+                    <Flex key={slip.id} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" justify="space-between" align="center">
                       <Box>
                         <Text fontSize="xs" fontWeight="bold" color="#0f172a">{run?.monthYear || `Voucher #${slip.id}`}</Text>
-                        <Text fontSize="11px" color="#047857" fontFamily="mono" fontWeight="bold">
+                        <Text fontSize="11px" color="#475569" fontFamily="mono" fontWeight="bold">
                           Net: {currency}{slip.netPay.toLocaleString()}
                         </Text>
                       </Box>
-                      <Button size="xs" colorPalette="green" variant="subtle" onClick={() => setViewingPersonalSlip(slip)}>
+                      <Button size="xs" colorPalette="blue" variant="subtle" onClick={() => setViewingPersonalSlip(slip)}>
                         View Slip
                       </Button>
                     </Flex>
@@ -980,7 +980,7 @@ export const DashboardPage: React.FC = () => {
         <Card.Root bg="#ffffff" borderRadius="16px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex justify="space-between" align="center" pb={3} borderBottom="1px solid #e2e8f0">
             <Flex align="center" gap={2}>
-              <Wallet size={17} color="#2563eb" />
+              <Wallet size={17} color="#0f172a" />
               <Heading size="sm" color="#0f172a" fontWeight="bold">Staff Loans &amp; Self-Service</Heading>
             </Flex>
             <Button size="xs" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => setShowLoanApplyModal(true)}>
@@ -1005,12 +1005,12 @@ export const DashboardPage: React.FC = () => {
             )}
 
             {myActiveLoans.length > 0 && (
-              <Box p={2.5} bg="#f0fdf4" borderRadius="10px" border="1px solid #bbf7d0">
-                <Text fontSize="10px" fontWeight="bold" color="#166534" mb={1}>MY ACTIVE PAYROLL LOANS ({myActiveLoans.length})</Text>
+              <Box p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
+                <Text fontSize="10px" fontWeight="bold" color="#475569" mb={1}>MY ACTIVE PAYROLL LOANS ({myActiveLoans.length})</Text>
                 {myActiveLoans.slice(0, 2).map(loan => (
                   <Flex key={loan.id} justify="space-between" align="center" fontSize="xs" py={0.5}>
                     <Text color="#0f172a" fontWeight="semibold">{loan.applicationNo || `Loan #${loan.id}`}</Text>
-                    <Text color="#047857" fontFamily="mono" fontWeight="bold">
+                    <Text color="#0f172a" fontFamily="mono" fontWeight="bold">
                       Bal: {currency}{Math.max(0, loan.totalAmount - loan.repaidAmount).toLocaleString()}
                     </Text>
                   </Flex>
@@ -1027,10 +1027,10 @@ export const DashboardPage: React.FC = () => {
                 <Flex
                   key={app.id}
                   p={2.5}
-                  bg={app.status === 'Info Requested' ? '#faf5ff' : '#f8fafc'}
+                  bg={app.status === 'Info Requested' ? '#eff6ff' : '#f8fafc'}
                   borderRadius="10px"
                   border="1px solid"
-                  borderColor={app.status === 'Info Requested' ? '#d8b4fe' : '#e2e8f0'}
+                  borderColor={app.status === 'Info Requested' ? '#bfdbfe' : '#e2e8f0'}
                   justify="space-between"
                   align="center"
                   cursor="pointer"
@@ -1045,8 +1045,7 @@ export const DashboardPage: React.FC = () => {
                         colorPalette={
                           app.status === 'Approved' ? 'green'
                             : app.status === 'Rejected' ? 'red'
-                            : app.status === 'Info Requested' ? 'purple'
-                            : 'orange'
+                            : 'blue'
                         }
                       >
                         {app.status}
@@ -1068,11 +1067,11 @@ export const DashboardPage: React.FC = () => {
         <Card.Root bg="#ffffff" borderRadius="16px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex justify="space-between" align="center" pb={3} borderBottom="1px solid #e2e8f0">
             <Flex align="center" gap={2}>
-              <Activity size={17} color="#2563eb" />
+              <Activity size={17} color="#0f172a" />
               <Heading size="sm" color="#0f172a" fontWeight="bold">Recent Activity</Heading>
             </Flex>
             {showAuditLogs && (
-              <Button size="xs" variant="ghost" color="#7c3aed" onClick={() => navigate('/audit-logs')}>
+              <Button size="xs" variant="ghost" color="#2563eb" onClick={() => navigate('/audit-logs')}>
                 Full Audit →
               </Button>
             )}
@@ -1116,7 +1115,7 @@ export const DashboardPage: React.FC = () => {
 
               <Stack gap={2.5} fontSize="xs">
                 <Flex justify="space-between"><Text color="#64748b">Employee:</Text><Text fontWeight="bold">{viewingPersonalSlip.employeeName} ({viewingPersonalSlip.employeeCode})</Text></Flex>
-                <Box p={3} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
                   <Text fontSize="11px" fontWeight="bold" color="#2563eb" mb={1.5}>EARNINGS &amp; ALLOWANCES</Text>
                   <Flex justify="space-between" py={0.5}><Text color="#64748b">Basic Salary</Text><Text fontWeight="semibold">{currency}{viewingPersonalSlip.basicSalary.toLocaleString()}</Text></Flex>
                   {earnings.map((item, idx) => (
@@ -1131,29 +1130,29 @@ export const DashboardPage: React.FC = () => {
                   </Flex>
                 </Box>
 
-                <Box p={3} bg="#fff1f2" borderRadius="8px" border="1px solid #fecdd3">
-                  <Text fontSize="11px" fontWeight="bold" color="#e11d48" mb={1.5}>DEDUCTIONS</Text>
+                <Box p={3} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
+                  <Text fontSize="11px" fontWeight="bold" color="#475569" mb={1.5}>DEDUCTIONS</Text>
                   {deductions.map((item, idx) => (
                     <Flex key={idx} justify="space-between" py={0.5}>
                       <Text color="#64748b">{item.name}</Text>
-                      <Text fontWeight="semibold" color="#e11d48">-{currency}{item.amount.toLocaleString()}</Text>
+                      <Text fontWeight="semibold" color="#0f172a">-{currency}{item.amount.toLocaleString()}</Text>
                     </Flex>
                   ))}
                   {viewingPersonalSlip.loanDeduction > 0 && (
                     <Flex justify="space-between" py={0.5}>
                       <Text color="#64748b">Loan / Advance Recovery</Text>
-                      <Text fontWeight="semibold" color="#e11d48">-{currency}{viewingPersonalSlip.loanDeduction.toLocaleString()}</Text>
+                      <Text fontWeight="semibold" color="#0f172a">-{currency}{viewingPersonalSlip.loanDeduction.toLocaleString()}</Text>
                     </Flex>
                   )}
-                  <Flex justify="space-between" py={1} mt={1} borderTop="1px solid #fecdd3">
-                    <Text fontWeight="bold" color="#9f1239">Total Deductions</Text>
-                    <Text fontWeight="bold" color="#9f1239">-{currency}{viewingPersonalSlip.totalDeductions.toLocaleString()}</Text>
+                  <Flex justify="space-between" py={1} mt={1} borderTop="1px solid #e2e8f0">
+                    <Text fontWeight="bold" color="#0f172a">Total Deductions</Text>
+                    <Text fontWeight="bold" color="#dc2626">-{currency}{viewingPersonalSlip.totalDeductions.toLocaleString()}</Text>
                   </Flex>
                 </Box>
 
-                <Flex justify="space-between" p={3} bg="#ecfdf5" borderRadius="8px" border="1px solid #a7f3d0" align="center">
-                  <Text fontWeight="bold" color="#065f46" fontSize="sm">NET TAKE-HOME PAY</Text>
-                  <Text fontWeight="bold" color="#047857" fontSize="md" fontFamily="mono">{currency}{viewingPersonalSlip.netPay.toLocaleString()}</Text>
+                <Flex justify="space-between" p={3} bg="#eff6ff" borderRadius="8px" border="1px solid #bfdbfe" align="center">
+                  <Text fontWeight="bold" color="#0f172a" fontSize="sm">NET TAKE-HOME PAY</Text>
+                  <Text fontWeight="bold" color="#2563eb" fontSize="md" fontFamily="mono">{currency}{viewingPersonalSlip.netPay.toLocaleString()}</Text>
                 </Flex>
               </Stack>
 

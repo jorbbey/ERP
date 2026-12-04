@@ -165,14 +165,14 @@ export const ProjectCreatePage: React.FC = () => {
 
       {/* Permission Warning */}
       {!isAuthorized && (
-        <Card.Root bg="#fffbeb" border="1px solid #fde68a" p={4} mb={6} borderRadius="12px">
+        <Card.Root bg="#f8fafc" border="1px solid #e2e8f0" p={4} mb={6} borderRadius="12px">
           <Flex gap={3} align="center">
-            <AlertCircle size={20} color="#d97706" />
+            <AlertCircle size={20} color="#0f172a" />
             <Box>
-              <Text fontSize="xs" fontWeight="bold" color="#92400e">
+              <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                 Limited Permission Notice
               </Text>
-              <Text fontSize="11px" color="#b45309">
+              <Text fontSize="11px" color="#0f172a">
                 Creating new projects usually requires Project Manager or Managing Director privileges. Changes made will update local session state.
               </Text>
             </Box>
@@ -194,7 +194,7 @@ export const ProjectCreatePage: React.FC = () => {
             {feedback.type === 'error' ? (
               <AlertCircle size={18} color="#dc2626" />
             ) : (
-              <CheckCircle2 size={18} color="#16a34a" />
+              <CheckCircle2 size={18} color="#0f172a" />
             )}
             <Text fontSize="xs" fontWeight="bold" color={feedback.type === 'error' ? '#b91c1c' : '#15803d'}>
               {feedback.message}
@@ -407,7 +407,7 @@ export const ProjectCreatePage: React.FC = () => {
           {/* Section 3: Financial Parameters */}
           <Card.Root bg="white" borderRadius="16px" p={{ base: 4, sm: 6 }} border="1px solid #e2e8f0" boxShadow="xs">
             <Heading size="sm" color="#0f172a" mb={1} display="flex" alignItems="center" gap={2}>
-              <DollarSign size={18} color="#16a34a" /> Contract Financials & Budget Allocation
+              <DollarSign size={18} color="#0f172a" /> Contract Financials & Budget Allocation
             </Heading>
             <Text fontSize="xs" color="#64748b" mb={4}>
               Agreed client contract value, baseline cost budget, and expected profit margin in {currency}.
@@ -446,7 +446,7 @@ export const ProjectCreatePage: React.FC = () => {
                 <Text fontSize="10px" color="#64748b" mt={1}>Direct project delivery budget</Text>
               </Box>
 
-              <Box p={3} bg="#f8fafc" borderRadius="12px" border="1px solid #e2e8f0">
+              <Box p={3} bg="#f1f5f9" borderRadius="12px" border="1px solid #e2e8f0">
                 <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">
                   Projected Gross Margin
                 </Text>

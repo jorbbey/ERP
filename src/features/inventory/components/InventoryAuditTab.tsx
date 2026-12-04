@@ -162,8 +162,8 @@ export const InventoryAuditTab: React.FC = () => {
                         {log.beforeData}
                       </Box>
                     </Table.Cell>
-                    <Table.Cell fontSize="11px" fontFamily="mono" color="#166534" maxW="160px">
-                      <Box bg="#f0fdf4" p={1.5} borderRadius="6px" border="1px solid #bbf7d0" truncate>
+                    <Table.Cell fontSize="11px" fontFamily="mono" color="#0f172a" maxW="160px">
+                      <Box bg="#f8fafc" p={1.5} borderRadius="6px" border="1px solid #e2e8f0" truncate>
                         {log.afterData}
                       </Box>
                     </Table.Cell>

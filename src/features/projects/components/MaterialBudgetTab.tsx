@@ -156,7 +156,7 @@ export const MaterialBudgetTab: React.FC<MaterialBudgetTabProps> = ({ project })
                 {currentMaterials.length} Materials
               </Text>
             </Box>
-            <Box p={2.5} bg="#faf5ff" color="#7c3aed" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#2563eb" borderRadius="10px">
               <Package size={20} />
             </Box>
           </Flex>
@@ -171,15 +171,15 @@ export const MaterialBudgetTab: React.FC<MaterialBudgetTabProps> = ({ project })
               <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                 Primary Material Category
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {currentMaterials[0]?.category || 'General Civil'}
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <Layers size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={2}>
             Key structural procurement package
           </Text>
         </Card.Root>
@@ -225,7 +225,7 @@ export const MaterialBudgetTab: React.FC<MaterialBudgetTabProps> = ({ project })
                       {item.materialName}
                     </Table.Cell>
                     <Table.Cell>
-                      <Badge size="xs" colorPalette="cyan" variant="subtle">
+                      <Badge size="xs" colorPalette="blue" variant="subtle">
                         {item.category || 'General'}
                       </Badge>
                     </Table.Cell>

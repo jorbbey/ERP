@@ -207,7 +207,7 @@ export const RmcPage: React.FC = () => {
                 Site Destination: <Text as="span" fontWeight="bold" color="#0f172a">{batch.clientProject}</Text>
               </Text>
 
-              <SimpleGrid columns={2} gap={2} my={3} p={3} bg="#f8fafc" borderRadius="10px" fontSize="xs">
+              <SimpleGrid columns={2} gap={2} my={3} p={3} bg="#f1f5f9" borderRadius="10px" fontSize="xs">
                 <Box>
                   <Text color="#64748b">Mix Formulation:</Text>
                   <Text fontWeight="bold" color="#0f172a">{batch.mixDesignCode}</Text>
@@ -219,7 +219,7 @@ export const RmcPage: React.FC = () => {
               </SimpleGrid>
 
               <Flex justify="space-between" align="center" pt={2} borderTop="1px solid #f1f5f9" fontSize="xs" color="#64748b">
-                <Text>Slump Test: <Text as="span" fontWeight="bold" color="#059669">{batch.slumpMeasured}</Text></Text>
+                <Text>Slump Test: <Text as="span" fontWeight="bold" color="#0f172a">{batch.slumpMeasured}</Text></Text>
                 <Text>Dispatched: {batch.batchTime}</Text>
               </Flex>
             </Card.Root>
@@ -235,7 +235,7 @@ export const RmcPage: React.FC = () => {
               <Heading size="md" color="#0f172a">{mix.grade}</Heading>
               <Text fontSize="xs" color="#64748b" mt={0.5}>Code: {mix.code} • Target Slump: {mix.slumpTarget}</Text>
 
-              <Stack gap={1.5} my={3} p={3} bg="#f8fafc" borderRadius="10px" fontSize="xs">
+              <Stack gap={1.5} my={3} p={3} bg="#f1f5f9" borderRadius="10px" fontSize="xs">
                 <Text fontWeight="bold" color="#334155" borderBottom="1px solid #e2e8f0" pb={1}>
                   Mix Ratios per 1m³:
                 </Text>
@@ -246,7 +246,7 @@ export const RmcPage: React.FC = () => {
                 <Flex justify="space-between"><Text color="#64748b">Admixture:</Text><Text fontWeight="semibold">{mix.admixtureLitres} L</Text></Flex>
               </Stack>
 
-              <Flex justify="space-between" align="center" p={2.5} bg="#ecfdf5" borderRadius="8px" fontSize="xs" fontWeight="bold" color="#065f46">
+              <Flex justify="space-between" align="center" p={2.5} bg="#f1f5f9" borderRadius="8px" fontSize="xs" fontWeight="bold" color="#0f172a">
                 <Text>28-Day Strength:</Text>
                 <Text fontFamily="mono">{mix.target28DayStrength}</Text>
               </Flex>

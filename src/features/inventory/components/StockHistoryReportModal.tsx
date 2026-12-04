@@ -169,7 +169,7 @@ export const StockHistoryReportModal: React.FC<StockHistoryReportModalProps> = (
     </div>
     <div class="kpi">
       <div class="kpi-title">Total Inward GRN Receipts</div>
-      <div class="kpi-val" style="color: #16a34a;">+${totalReceived.toLocaleString()} ${item.unit || 'Units'}</div>
+      <div class="kpi-val" style="color: #0f172a;">+${totalReceived.toLocaleString()} ${item.unit || 'Units'}</div>
     </div>
     <div class="kpi">
       <div class="kpi-title">Total Site Dispatches</div>
@@ -312,7 +312,7 @@ export const StockHistoryReportModal: React.FC<StockHistoryReportModalProps> = (
 
         {/* Metrics Overview Cards */}
         <SimpleGrid columns={{ base: 2, sm: 4 }} gap={3} mb={4}>
-          <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+          <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
             <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#64748b">Current Stock</Text>
             <Text fontSize="lg" fontWeight="black" color="#2563eb" mt={0.5}>
               {currentStockVal.toLocaleString()} {item.unit || 'Units'}
@@ -320,12 +320,12 @@ export const StockHistoryReportModal: React.FC<StockHistoryReportModalProps> = (
             <Text fontSize="10px" color="#64748b">Min buffer: {item.minLevel ?? 0} {item.unit || 'Units'}</Text>
           </Box>
 
-          <Box p={3} bg="#f0fdf4" borderRadius="10px" border="1px solid #bbf7d0">
-            <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#166534">Total GRN Received</Text>
-            <Text fontSize="lg" fontWeight="black" color="#16a34a" mt={0.5}>
+          <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
+            <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#0f172a">Total GRN Received</Text>
+            <Text fontSize="lg" fontWeight="black" color="#0f172a" mt={0.5}>
               +{totalReceived.toLocaleString()} {item.unit || 'Units'}
             </Text>
-            <Text fontSize="10px" color="#166534">Inward procurement</Text>
+            <Text fontSize="10px" color="#0f172a">Inward procurement</Text>
           </Box>
 
           <Box p={3} bg="#fef2f2" borderRadius="10px" border="1px solid #fecaca">
@@ -336,7 +336,7 @@ export const StockHistoryReportModal: React.FC<StockHistoryReportModalProps> = (
             <Text fontSize="10px" color="#991b1b">Approved site requisitions</Text>
           </Box>
 
-          <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+          <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
             <Text fontSize="10px" fontWeight="bold" textTransform="uppercase" color="#64748b">Asset Valuation</Text>
             <Text fontSize="lg" fontWeight="black" color="#0f172a" mt={0.5}>
               {activeCompany.currency} {totalValuation.toLocaleString()}
@@ -368,7 +368,7 @@ export const StockHistoryReportModal: React.FC<StockHistoryReportModalProps> = (
             </Button>
             <Button
               size="xs"
-              colorPalette="green"
+              colorPalette="blue"
               variant={filterType === 'receipt' ? 'solid' : 'outline'}
               onClick={() => setFilterType('receipt')}
             >
@@ -384,7 +384,7 @@ export const StockHistoryReportModal: React.FC<StockHistoryReportModalProps> = (
             </Button>
             <Button
               size="xs"
-              colorPalette="purple"
+              colorPalette="blue"
               variant={filterType === 'transfer' ? 'solid' : 'outline'}
               onClick={() => setFilterType('transfer')}
             >
@@ -392,7 +392,7 @@ export const StockHistoryReportModal: React.FC<StockHistoryReportModalProps> = (
             </Button>
             <Button
               size="xs"
-              colorPalette="teal"
+              colorPalette="blue"
               variant={filterType === 'edit' ? 'solid' : 'outline'}
               onClick={() => setFilterType('edit')}
             >
@@ -440,7 +440,7 @@ export const StockHistoryReportModal: React.FC<StockHistoryReportModalProps> = (
                             {entry.quantityChange > 0 ? `+${entry.quantityChange}` : entry.quantityChange} {item.unit}
                           </Text>
                         ) : (
-                          <Badge size="xs" variant="subtle" colorPalette="teal">Specification Edit</Badge>
+                          <Badge size="xs" variant="subtle" colorPalette="blue">Specification Edit</Badge>
                         )}
                       </Table.Cell>
                       <Table.Cell fontSize="xs" fontWeight="medium" color="#334155">

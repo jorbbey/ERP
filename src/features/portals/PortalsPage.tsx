@@ -72,8 +72,8 @@ export const PortalsPage: React.FC = () => {
       title: 'Site Engineer Field Terminal',
       department: 'Civil Construction & Operations',
       icon: HardHat,
-      color: '#d97706',
-      bgColor: '#fffbeb',
+      color: '#2563eb',
+      bgColor: '#eff6ff',
       description: 'Daily construction site execution, concrete pours, slump tests, workforce headcount, and site safety management.',
       keyResponsibilities: [
         'Logging daily site progress, weather & manpower',
@@ -88,8 +88,8 @@ export const PortalsPage: React.FC = () => {
       title: 'Site Quantity Surveyor Terminal',
       department: 'Cost & Measurement',
       icon: Calculator,
-      color: '#0891b2',
-      bgColor: '#ecfeff',
+      color: '#2563eb',
+      bgColor: '#eff6ff',
       description: 'Measurement, BOQ take-offs, site material requirements verification, and interim contractor claims.',
       keyResponsibilities: [
         'Creating project-linked material requisitions',
@@ -104,8 +104,8 @@ export const PortalsPage: React.FC = () => {
       title: 'Procurement & Supply Chain Desk',
       department: 'Procurement & Logistics',
       icon: ShoppingCart,
-      color: '#7c3aed',
-      bgColor: '#faf5ff',
+      color: '#2563eb',
+      bgColor: '#f8fafc',
       description: 'Sourcing construction materials, issuing vendor Purchase Orders, and managing supplier goods receipt.',
       keyResponsibilities: [
         'Converting approved requisitions into POs',
@@ -120,8 +120,8 @@ export const PortalsPage: React.FC = () => {
       title: 'Human Resources & Personnel Desk',
       department: 'Human Capital',
       icon: Users,
-      color: '#db2777',
-      bgColor: '#fdf2f8',
+      color: '#2563eb',
+      bgColor: '#f8fafc',
       description: 'Workforce management, staff onboarding, loan approvals, salary advances, and departmental assignments.',
       keyResponsibilities: [
         'Maintaining employee records & statutory numbers',
@@ -136,8 +136,8 @@ export const PortalsPage: React.FC = () => {
       title: 'Finance & Treasury Office',
       department: 'Finance & Accounts',
       icon: Wallet,
-      color: '#16a34a',
-      bgColor: '#f0fdf4',
+      color: '#2563eb',
+      bgColor: '#eff6ff',
       description: 'Financial controls, payroll execution, general ledger accounting, and supplier disbursement clearance.',
       keyResponsibilities: [
         'Computing and finalizing monthly payroll',
@@ -271,7 +271,7 @@ export const PortalsPage: React.FC = () => {
                 {portal.description}
               </Text>
 
-              <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9" mb={4}>
+              <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9" mb={4}>
                 <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b" mb={1.5}>
                   Core Workflows & Privileges:
                 </Text>

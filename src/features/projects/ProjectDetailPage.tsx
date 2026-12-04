@@ -946,18 +946,18 @@ export const ProjectDetailPage: React.FC = () => {
       {/* Site Operations & Environmental Conditions Strip */}
       <Card.Root bg="#ffffff" borderRadius="14px" p={3.5} border="1px solid #e2e8f0" boxShadow="xs">
         <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} gap={3}>
-          <Flex align="center" gap={3} p={2.5} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9">
-            <Box p={2} bg="#fff7ed" color="#ea580c" borderRadius="8px">
+          <Flex align="center" gap={3} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9">
+            <Box p={2} bg="#f1f5f9" color="#0f172a" borderRadius="8px">
               <Sun size={18} />
             </Box>
             <Box>
               <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase">Site Weather & Wind</Text>
               <Text fontSize="xs" fontWeight="bold" color="#0f172a">Clear, 29°C • 9 km/h NE</Text>
-              <Text fontSize="10px" color="#16a34a">Optimal for Crane & Pour</Text>
+              <Text fontSize="10px" color="#0f172a">Optimal for Crane & Pour</Text>
             </Box>
           </Flex>
 
-          <Flex align="center" gap={3} p={2.5} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9">
+          <Flex align="center" gap={3} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9">
             <Box p={2} bg="#eff6ff" color="#2563eb" borderRadius="8px">
               <Users size={18} />
             </Box>
@@ -968,19 +968,19 @@ export const ProjectDetailPage: React.FC = () => {
             </Box>
           </Flex>
 
-          <Flex align="center" gap={3} p={2.5} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9">
-            <Box p={2} bg="#f0fdf4" color="#16a34a" borderRadius="8px">
+          <Flex align="center" gap={3} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9">
+            <Box p={2} bg="#f1f5f9" color="#0f172a" borderRadius="8px">
               <ShieldCheck size={18} />
             </Box>
             <Box>
               <Text fontSize="10px" fontWeight="bold" color="#64748b" textTransform="uppercase">EHS Safety Record</Text>
               <Text fontSize="xs" fontWeight="bold" color="#0f172a">142 Days Zero Lost-Time</Text>
-              <Text fontSize="10px" color="#16a34a">PPE Protocol Compliant</Text>
+              <Text fontSize="10px" color="#0f172a">PPE Protocol Compliant</Text>
             </Box>
           </Flex>
 
-          <Flex align="center" gap={3} p={2.5} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9">
-            <Box p={2} bg="#fef3c7" color="#d97706" borderRadius="8px">
+          <Flex align="center" gap={3} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9">
+            <Box p={2} bg="#f1f5f9" color="#0f172a" borderRadius="8px">
               <Clock size={18} />
             </Box>
             <Box>
@@ -988,7 +988,7 @@ export const ProjectDetailPage: React.FC = () => {
               <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                 {currentRFIs.filter(r => r.status === 'Open').length} Open RFIs • {currentRequisitions.filter(r => r.status.includes('Pending')).length} Pending MRs
               </Text>
-              <Text fontSize="10px" color="#d97706">Items Requiring Review</Text>
+              <Text fontSize="10px" color="#b45309">Items Requiring Review</Text>
             </Box>
           </Flex>
         </SimpleGrid>
@@ -1024,7 +1024,7 @@ export const ProjectDetailPage: React.FC = () => {
           <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
             Actual Direct Spend
           </Text>
-          <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+          <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
             {currency} {(projectSpentVal ?? 0).toLocaleString()}
           </Text>
           <Text fontSize="11px" color="#64748b" mt={1}>
@@ -1139,7 +1139,7 @@ export const ProjectDetailPage: React.FC = () => {
                 ? project.assignedEngineers 
                 : [project.manager || 'Resident Engineer']
               ).map((eng, idx) => (
-                <Flex key={idx} align="center" justify="space-between" p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #f1f5f9">
+                <Flex key={idx} align="center" justify="space-between" p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #f1f5f9">
                   <Flex align="center" gap={3}>
                     <Box w="34px" h="34px" borderRadius="full" bg="#2563eb" color="white" display="flex" alignItems="center" justifyContent="center" fontSize="xs" fontWeight="bold">
                       {(eng || '').split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2) || 'RE'}
@@ -1203,7 +1203,7 @@ export const ProjectDetailPage: React.FC = () => {
             </Flex>
 
             <Flex align="center" gap={2}>
-              <Badge size="sm" colorPalette="teal" variant="subtle" px={2.5} py={1}>
+              <Badge size="sm" colorPalette="blue" variant="subtle" px={2.5} py={1}>
                 <Link2 size={12} style={{ marginRight: '4px' }} />
                 {boqLinkedCount}/{currentBudgets.length} Linked to Schedule/Tasks • EV: {currency} {Math.round(boqEarnedValue).toLocaleString()}
               </Badge>
@@ -1276,15 +1276,15 @@ export const ProjectDetailPage: React.FC = () => {
                   <Text fontSize="10px" color="#94a3b8">Site safety & setup</Text>
                 </Card.Root>
 
-                <Card.Root bg="#f0fdf4" borderRadius="12px" p={3.5} border="1px solid #bbf7d0">
+                <Card.Root bg="#f8fafc" borderRadius="12px" p={3.5} border="1px solid #e2e8f0">
                   <Flex align="center" gap={1}>
-                    <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#15803d">Earned Value (EV)</Text>
+                    <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#0f172a">Earned Value (EV)</Text>
                     <HelpTip label="Value of BOQ work earned based on real completion % of each item's linked Schedule Phase and Field Task." />
                   </Flex>
-                  <Text fontSize="sm" fontWeight="black" color="#166534" mt={1}>
+                  <Text fontSize="sm" fontWeight="black" color="#0f172a" mt={1}>
                     {currency} {Math.round(boqEarnedValue).toLocaleString()}
                   </Text>
-                  <Text fontSize="10px" color="#15803d">
+                  <Text fontSize="10px" color="#0f172a">
                     {totalBOQCost > 0 ? Math.round((boqEarnedValue / totalBOQCost) * 100) : 0}% of total BOQ
                   </Text>
                 </Card.Root>
@@ -1401,7 +1401,7 @@ export const ProjectDetailPage: React.FC = () => {
                                 {(taskObj || b.linkedTaskTitle) && (
                                   <Badge
                                     size="xs"
-                                    colorPalette="purple"
+                                    colorPalette="blue"
                                     variant="subtle"
                                     cursor="pointer"
                                     onClick={() => { setScheduleSubView('tasks'); setActiveTab('schedule'); }}
@@ -1440,7 +1440,7 @@ export const ProjectDetailPage: React.FC = () => {
                               {currency} {lineTotal.toLocaleString()}
                             </Table.Cell>
                             <Table.Cell textAlign="right">
-                              <Text fontSize="xs" fontWeight="bold" color="#15803d">
+                              <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                                 {currency} {evValue.toLocaleString()}
                               </Text>
                               <Text fontSize="10px" color="#64748b">{linkedPct}% earned</Text>
@@ -1468,7 +1468,7 @@ export const ProjectDetailPage: React.FC = () => {
                 )}
 
                 {/* Total Footer Banner */}
-                <Flex justify="space-between" align="center" p={3.5} mt={3} bg="#f8fafc" borderRadius="10px" border="1px solid #edf2f7" flexWrap="wrap" gap={2}>
+                <Flex justify="space-between" align="center" p={3.5} mt={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #edf2f7" flexWrap="wrap" gap={2}>
                   <Text fontSize="xs" fontWeight="bold" color="#64748b">
                     TOTAL CALCULATED BOQ LINE VALUE ({filteredBOQ.length} Items Displayed)
                   </Text>
@@ -1622,7 +1622,7 @@ export const ProjectDetailPage: React.FC = () => {
               <Flex justify="space-between" align="center" mb={3}>
                 <Box>
                   <Heading size="sm" color="#0f172a" display="flex" alignItems="center" gap={2}>
-                    <AlertTriangle size={18} color="#d97706" /> Site Delay Logs & Extension of Time (EOT)
+                    <AlertTriangle size={18} color="#0f172a" /> Site Delay Logs & Extension of Time (EOT)
                   </Heading>
                   <Text fontSize="xs" color="#64748b">Formal site delays impacting critical path schedule with reasons and impact days.</Text>
                 </Box>
@@ -1731,7 +1731,7 @@ export const ProjectDetailPage: React.FC = () => {
                                   >
                                     {linkedBoq.length} BOQ • {currency} {linkedBoqTotal.toLocaleString()}
                                   </Badge>
-                                  <Text fontSize="10px" color="#15803d" fontWeight="bold" mt={0.5}>
+                                  <Text fontSize="10px" color="#0f172a" fontWeight="bold" mt={0.5}>
                                     EV: {currency} {taskEV.toLocaleString()}
                                   </Text>
                                 </Box>
@@ -1808,14 +1808,14 @@ export const ProjectDetailPage: React.FC = () => {
                     borderRadius="full" 
                     bg={
                       act.activityType === 'Progress Update' ? '#eff6ff' :
-                      act.activityType === 'BOQ Change' ? '#f0fdf4' :
-                      act.activityType === 'Daily Log' ? '#faf5ff' :
+                      act.activityType === 'BOQ Change' ? '#eff6ff' :
+                      act.activityType === 'Daily Log' ? '#f8fafc' :
                       act.activityType === 'Safety' ? '#fef2f2' : '#f8fafc'
                     }
                     color={
                       act.activityType === 'Progress Update' ? '#2563eb' :
-                      act.activityType === 'BOQ Change' ? '#16a34a' :
-                      act.activityType === 'Daily Log' ? '#7c3aed' :
+                      act.activityType === 'BOQ Change' ? '#2563eb' :
+                      act.activityType === 'Daily Log' ? '#2563eb' :
                       act.activityType === 'Safety' ? '#dc2626' : '#475569'
                     }
                     display="flex" 
@@ -1927,7 +1927,7 @@ export const ProjectDetailPage: React.FC = () => {
                 {/* Left Column: RFI Email Inbox List */}
                 <Box w={{ base: '100%', lg: '360px' }} borderBottom={{ base: '1px solid #e2e8f0', lg: 'none' }} bg="#f8fafc" display="flex" flexDirection="column">
                   <Box p={3} borderBottom="1px solid #e2e8f0" bg="white">
-                    <Flex align="center" gap={2} bg="#f8fafc" px={2.5} py={1} borderRadius="8px" border="1px solid #e2e8f0" mb={2}>
+                    <Flex align="center" gap={2} bg="#f1f5f9" px={2.5} py={1} borderRadius="8px" border="1px solid #e2e8f0" mb={2}>
                       <Search size={14} color="#94a3b8" />
                       <Input
                         size="xs"
@@ -2058,14 +2058,14 @@ export const ProjectDetailPage: React.FC = () => {
                           </Box>
 
                           {selectedRFI.status !== 'Resolved' && (
-                            <Button size="xs" colorPalette="green" onClick={() => setResolvingRFI(selectedRFI)}>
+                            <Button size="xs" colorPalette="blue" onClick={() => setResolvingRFI(selectedRFI)}>
                               <CheckCircle2 size={13} /> Formal Resolution Sign-Off
                             </Button>
                           )}
                         </Flex>
 
                         {/* Envelope Headers */}
-                        <Box p={3} my={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
+                        <Box p={3} my={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
                           <SimpleGrid columns={{ base: 1, sm: 2 }} gap={1.5}>
                             <Text color="#475569">
                               <Text as="span" fontWeight="bold" color="#0f172a">From:</Text> {selectedRFI.submittedBy}{' '}
@@ -2107,8 +2107,8 @@ export const ProjectDetailPage: React.FC = () => {
 
                         {/* Resolution Banner if Resolved */}
                         {selectedRFI.resolution && (
-                          <Box p={3.5} mb={3} bg="#f0fdf4" borderRadius="10px" border="1px solid #bbf7d0">
-                            <Text fontSize="11px" fontWeight="bold" color="#15803d" textTransform="uppercase">
+                          <Box p={3.5} mb={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                            <Text fontSize="11px" fontWeight="bold" color="#0f172a" textTransform="uppercase">
                               Official Engineering Resolution
                             </Text>
                             <Text fontSize="xs" color="#14532d" mt={1}>
@@ -2128,7 +2128,7 @@ export const ProjectDetailPage: React.FC = () => {
                                 key={rep.id}
                                 p={3.5}
                                 borderRadius="10px"
-                                bg={rep.isResolution ? '#f0fdf4' : '#f8fafc'}
+                                bg={rep.isResolution ? '#eff6ff' : '#f8fafc'}
                                 border="1px solid"
                                 borderColor={rep.isResolution ? '#bbf7d0' : '#e2e8f0'}
                               >
@@ -2186,7 +2186,7 @@ export const ProjectDetailPage: React.FC = () => {
                           {selectedRFI.status !== 'Resolved' && (
                             <Button
                               size="xs"
-                              colorPalette="green"
+                              colorPalette="blue"
                               disabled={!rfiReplyText.trim()}
                               onClick={() => handleSendRFIReply(true)}
                             >
@@ -2210,7 +2210,7 @@ export const ProjectDetailPage: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Heading size="sm" color="#0f172a" display="flex" alignItems="center" gap={2}>
-                <ShieldCheck size={18} color="#16a34a" /> Site Health & Safety Management
+                <ShieldCheck size={18} color="#0f172a" /> Site Health & Safety Management
               </Heading>
               <Text fontSize="xs" color="#64748b">Site incident logs, hazard severity rankings, and mandatory corrective actions.</Text>
             </Box>
@@ -2221,7 +2221,7 @@ export const ProjectDetailPage: React.FC = () => {
 
           <Card.Root bg="white" borderRadius="14px" p={4} border="1px solid #e2e8f0" overflowX="auto">
             {currentSafety.length === 0 ? (
-              <Box py={8} textAlign="center" color="#16a34a" fontSize="xs" fontWeight="medium">
+              <Box py={8} textAlign="center" color="#0f172a" fontSize="xs" fontWeight="medium">
                 Zero safety incidents reported on this site! Excellent HSE compliance.
               </Box>
             ) : (
@@ -2274,7 +2274,7 @@ export const ProjectDetailPage: React.FC = () => {
           {/* Search & Category Filter Toolbar */}
           <Card.Root bg="white" borderRadius="12px" p={3} border="1px solid #e2e8f0" boxShadow="xs">
             <Flex direction={{ base: 'column', sm: 'row' }} gap={2.5} align={{ base: 'stretch', sm: 'center' }} justify="space-between">
-              <Flex align="center" gap={2} bg="#f8fafc" px={3} py={1} borderRadius="8px" border="1px solid #e2e8f0" flex="1" maxW={{ sm: '280px' }}>
+              <Flex align="center" gap={2} bg="#f1f5f9" px={3} py={1} borderRadius="8px" border="1px solid #e2e8f0" flex="1" maxW={{ sm: '280px' }}>
                 <Search size={14} color="#94a3b8" />
                 <Input
                   variant="subtle"
@@ -2335,8 +2335,8 @@ export const ProjectDetailPage: React.FC = () => {
                         w="32px"
                         h="32px"
                         borderRadius="8px"
-                        bg={isCad ? '#eff6ff' : isImg ? '#f0fdf4' : '#f8fafc'}
-                        color={isCad ? '#2563eb' : isImg ? '#16a34a' : '#64748b'}
+                        bg={isCad ? '#eff6ff' : '#f8fafc'}
+                        color={isCad ? '#2563eb' : '#475569'}
                         display="flex"
                         alignItems="center"
                         justifyContent="center"
@@ -2765,7 +2765,7 @@ export const ProjectDetailPage: React.FC = () => {
                   <Input size="sm" value={newDailyLog.safetyNote} onChange={(e) => setNewDailyLog({ ...newDailyLog, safetyNote: e.target.value })} />
                 </Box>
 
-                <Flex align="center" gap={2} p={2.5} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0">
+                <Flex align="center" gap={2} p={2.5} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
                   <input
                     type="checkbox"
                     id="siteSafetyCheck"
@@ -3095,7 +3095,7 @@ export const ProjectDetailPage: React.FC = () => {
 
                 <Flex justify="flex-end" gap={2} mt={3}>
                   <Button size="sm" variant="outline" onClick={() => setResolvingRFI(null)}>Cancel</Button>
-                  <Button size="sm" colorPalette="green" type="submit">Mark Resolved</Button>
+                  <Button size="sm" colorPalette="blue" type="submit">Mark Resolved</Button>
                 </Flex>
               </Stack>
             </form>
@@ -3235,7 +3235,7 @@ export const ProjectDetailPage: React.FC = () => {
               <Box>
                 <Flex align="center" gap={2}>
                   <Badge size="xs" colorPalette="blue">{previewProjectDoc.category}</Badge>
-                  <Badge size="xs" colorPalette="cyan">{previewProjectDoc.version || 'v1.0'}</Badge>
+                  <Badge size="xs" colorPalette="blue">{previewProjectDoc.version || 'v1.0'}</Badge>
                 </Flex>
                 <Heading size="md" color="#0f172a" mt={1}>
                   {previewProjectDoc.title}
@@ -3252,7 +3252,7 @@ export const ProjectDetailPage: React.FC = () => {
             {/* Simulated Technical Drawing Canvas */}
             <Box
               bg="#0f172a"
-              color="#38bdf8"
+              color="#3b82f6"
               p={{ base: 4, sm: 6 }}
               borderRadius="12px"
               mb={4}
@@ -3264,7 +3264,7 @@ export const ProjectDetailPage: React.FC = () => {
               border="1px solid #1e293b"
             >
               <Box p={3} bg="rgba(56, 189, 248, 0.1)" borderRadius="full" mb={2}>
-                <FileCode size={36} color="#38bdf8" />
+                <FileCode size={36} color="#3b82f6" />
               </Box>
               <Text fontSize="sm" fontWeight="bold" color="white" textAlign="center">
                 Technical Drawing / Specification View
@@ -3303,7 +3303,7 @@ export const ProjectDetailPage: React.FC = () => {
               </Box>
             </Flex>
 
-            <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" mb={4}>
+            <Box p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0" mb={4}>
               <Text fontSize="xs" fontWeight="bold" color="#0f172a">{deleteProjectDocConfirm.title}</Text>
               <Text fontSize="11px" fontFamily="mono" color="#64748b">{deleteProjectDocConfirm.fileName} ({deleteProjectDocConfirm.size})</Text>
             </Box>

@@ -131,7 +131,7 @@ export const StaffManagementTab: React.FC<StaffManagementTabProps> = ({
                 {project.manager}
               </Text>
             </Box>
-            <Box p={2.5} bg="#faf5ff" color="#7c3aed" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#2563eb" borderRadius="10px">
               <Shield size={20} />
             </Box>
           </Flex>
@@ -146,15 +146,15 @@ export const StaffManagementTab: React.FC<StaffManagementTabProps> = ({
               <Text fontSize="11px" fontWeight="bold" textTransform="uppercase" color="#64748b">
                 Personnel Deployments Logged
               </Text>
-              <Text fontSize="xl" fontWeight="black" color="#16a34a" mt={1}>
+              <Text fontSize="xl" fontWeight="black" color="#0f172a" mt={1}>
                 {currentHistory.length} Recorded Actions
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <History size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" fontWeight="medium" mt={2}>
+          <Text fontSize="11px" color="#0f172a" fontWeight="medium" mt={2}>
             Historical staff assignments & transfers
           </Text>
         </Card.Root>

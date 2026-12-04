@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.companies (
     name VARCHAR(255) NOT NULL,
     code VARCHAR(50) NOT NULL UNIQUE,
     currency VARCHAR(10) DEFAULT '₦',
-    theme_color VARCHAR(20) DEFAULT '#0284c7',
+    theme_color VARCHAR(20) DEFAULT '#2563eb',
     logo_path TEXT,
     address TEXT NOT NULL,
     tax_number VARCHAR(100),
@@ -1387,7 +1387,7 @@ CREATE INDEX IF NOT EXISTS idx_fuel_consumptions_project ON public.fuel_consumpt
 
 INSERT INTO public.companies (id, name, code, currency, theme_color, address, tax_number, phone, email, is_active)
 VALUES 
-(1, 'Apex Construction & Civil Works Ltd', 'APEX-CIVIL', '₦', '#0284c7', 'Plot 14 Victoria Island Commercial Corridor, Lagos, Nigeria', 'TIN-8849201-NG', '+234 803 234 8900', 'info@apexconstruction.ng', true),
+(1, 'Apex Construction & Civil Works Ltd', 'APEX-CIVIL', '₦', '#2563eb', 'Plot 14 Victoria Island Commercial Corridor, Lagos, Nigeria', 'TIN-8849201-NG', '+234 803 234 8900', 'info@apexconstruction.ng', true),
 (2, 'BuildCraft Infrastructure Nigeria Ltd', 'BC-INFRA', '₦', '#059669', 'Plot 12 Central Business District, Abuja, Nigeria', 'TIN-9920144-NG', '+234 802 794 6091', 'contact@buildcraft-infra.ng', true),
 (3, 'Metro Ready-Mix Concrete & Materials Ltd', 'METRO-RMC', '₦', '#d97706', 'Batching Plant Yard 7, Ibeju-Lekki Expressway, Lagos, Nigeria', 'TIN-3301982-NG', '+234 805 891 4455', 'dispatch@metrormc.ng', true)
 ON CONFLICT (id) DO NOTHING;

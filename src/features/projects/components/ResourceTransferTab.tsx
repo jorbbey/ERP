@@ -218,11 +218,11 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                 </Text>
                 <HelpTip text="Transfer requisitions awaiting Project Manager or Executive Director sign-off before resource mobilization." />
               </Flex>
-              <Text fontSize="2xl" fontWeight="black" color="#d97706" mt={1}>
+              <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>
                 {pendingCount}
               </Text>
             </Box>
-            <Box p={2.5} bg="#fffbeb" color="#d97706" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <Clock size={20} />
             </Box>
           </Flex>
@@ -262,15 +262,15 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                 </Text>
                 <HelpTip text="Confirmed inter-site transfers that automatically updated project staff rosters and fleet allocation records." />
               </Flex>
-              <Text fontSize="2xl" fontWeight="black" color="#16a34a" mt={1}>
+              <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>
                 {completedCount}
               </Text>
             </Box>
-            <Box p={2.5} bg="#f0fdf4" color="#16a34a" borderRadius="10px">
+            <Box p={2.5} bg="#f1f5f9" color="#0f172a" borderRadius="10px">
               <CheckCircle2 size={20} />
             </Box>
           </Flex>
-          <Text fontSize="11px" color="#16a34a" mt={2}>
+          <Text fontSize="11px" color="#0f172a" mt={2}>
             Site rosters &amp; asset logs updated
           </Text>
         </Card.Root>
@@ -290,7 +290,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
               Controlled inter-site redeployment with approval tracking and automatic roster/asset updates.
             </Text>
           </Box>
-          <Button size="sm" bg="#0284c7" color="white" onClick={handleOpenCreate}>
+          <Button size="sm" bg="#2563eb" color="white" onClick={handleOpenCreate}>
             <Plus size={15} /> Raise Transfer Requisition
           </Button>
         </Flex>
@@ -420,7 +420,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                           <>
                             <Button
                               size="xs"
-                              colorPalette="green"
+                              colorPalette="blue"
                               variant="subtle"
                               onClick={() => updateResourceTransferStatus(tr.id, 'Approved', 'Approved for site mobilization.')}
                               title="Approve Transfer"
@@ -441,7 +441,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                         {tr.status === 'Approved' && (
                           <Button
                             size="xs"
-                            colorPalette="purple"
+                            colorPalette="blue"
                             variant="subtle"
                             onClick={() => updateResourceTransferStatus(tr.id, 'In Transit', 'Resource released and currently mobilizing to destination site.')}
                           >
@@ -451,7 +451,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                         {tr.status === 'In Transit' && (
                           <Button
                             size="xs"
-                            colorPalette="green"
+                            colorPalette="blue"
                             onClick={() => updateResourceTransferStatus(tr.id, 'Completed', 'Received and signed off at destination project site.')}
                           >
                             <CheckCircle2 size={12} /> Complete Handover
@@ -511,7 +511,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                         type="button"
                         size="sm"
                         variant={category === cat ? 'solid' : 'outline'}
-                        bg={category === cat ? '#0284c7' : 'white'}
+                        bg={category === cat ? '#2563eb' : 'white'}
                         color={category === cat ? 'white' : '#334155'}
                         onClick={() => setCategory(cat)}
                       >
@@ -544,7 +544,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                 )}
 
                 {category === 'Consultant' && (
-                  <Stack gap={2.5} p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                  <Stack gap={2.5} p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                     <Box>
                       <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Consultant Name *</Text>
                       <Input
@@ -582,7 +582,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                 )}
 
                 {category === 'Property' && (
-                  <Stack gap={2.5} p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                  <Stack gap={2.5} p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                     <Flex justify="space-between" align="center">
                       <Text fontSize="xs" fontWeight="bold" color="#334155">Property / Asset Source</Text>
                       <Flex gap={1}>
@@ -739,7 +739,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                     placeholder="Explain why this staff member, consultant, or property is being redeployed..."
                     value={justification}
                     onChange={(e) => setJustification(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-sky-500"
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-blue-600"
                     required
                   />
                 </Box>
@@ -748,7 +748,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                   <Button size="sm" variant="outline" onClick={() => setShowCreateModal(false)}>
                     Cancel
                   </Button>
-                  <Button size="sm" bg="#0284c7" color="white" type="submit">
+                  <Button size="sm" bg="#2563eb" color="white" type="submit">
                     Submit Transfer Requisition
                   </Button>
                 </Flex>
@@ -774,7 +774,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
             <Flex justify="space-between" align="flex-start" borderBottom="2px solid #0f172a" pb={4} mb={4}>
               <Box>
                 <Heading size="md" color="#0f172a" textTransform="uppercase">{activeCompany.name}</Heading>
-                <Text fontSize="xs" fontWeight="bold" color="#0284c7">
+                <Text fontSize="xs" fontWeight="bold" color="#2563eb">
                   INTER-SITE RESOURCE TRANSFER VOUCHER ({liveSelected.resourceCategory.toUpperCase()})
                 </Text>
                 <Text fontSize="10px" color="#64748b">Mobilization, Custody Transfer &amp; Site Handover Authorization</Text>
@@ -825,7 +825,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
               </Box>
               <Box>
                 <Text color="#64748b">Receiving Site (To):</Text>
-                <Text fontWeight="bold" color="#0284c7">{liveSelected.toProjectName}</Text>
+                <Text fontWeight="bold" color="#2563eb">{liveSelected.toProjectName}</Text>
                 <Text color="#64748b">{liveSelected.toLocation}</Text>
               </Box>
             </SimpleGrid>
@@ -842,7 +842,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                 <Text fontSize="xs" fontWeight="bold" color="#334155" mb={2}>Approval &amp; Custody Audit Trail</Text>
                 <Stack gap={2}>
                   {liveSelected.approvalHistory.map(step => (
-                    <Flex key={step.id} p={2.5} bg="#f8fafc" borderRadius="8px" border="1px solid #e2e8f0" justify="space-between" align="center" gap={2}>
+                    <Flex key={step.id} p={2.5} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0" justify="space-between" align="center" gap={2}>
                       <Box>
                         <Flex align="center" gap={2}>
                           <Badge size="xs" colorPalette={step.action === 'Rejected' ? 'red' : step.action === 'Completed' ? 'green' : 'blue'}>
@@ -876,7 +876,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                     <>
                       <Button
                         size="xs"
-                        colorPalette="green"
+                        colorPalette="blue"
                         onClick={() => updateResourceTransferStatus(liveSelected.id, 'Approved', actionNotes || 'Authorized for mobilization')}
                       >
                         Approve Transfer
@@ -894,7 +894,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                   {liveSelected.status === 'Approved' && (
                     <Button
                       size="xs"
-                      colorPalette="purple"
+                      colorPalette="blue"
                       onClick={() => updateResourceTransferStatus(liveSelected.id, 'In Transit', actionNotes || 'Dispatched to receiving site')}
                     >
                       Mark In Transit / Mobilizing
@@ -903,7 +903,7 @@ export const ResourceTransferTab: React.FC<ResourceTransferTabProps> = ({ projec
                   {liveSelected.status === 'In Transit' && (
                     <Button
                       size="xs"
-                      colorPalette="green"
+                      colorPalette="blue"
                       onClick={() => updateResourceTransferStatus(liveSelected.id, 'Completed', actionNotes || 'Received on site & custody transferred')}
                     >
                       Confirm Receipt &amp; Complete Handover

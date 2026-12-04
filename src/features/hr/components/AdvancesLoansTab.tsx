@@ -191,9 +191,9 @@ export const AdvancesLoansTab: React.FC = () => {
               <Heading size="xl" color="#0f172a" mt={1}>
                 {activeCompany.currency} {totalAdvancesSum.toLocaleString()}
               </Heading>
-              <Text fontSize="11px" color="#d97706" mt={1}>{pendingAdvancesCount} Requests Pending</Text>
+              <Text fontSize="11px" color="#b45309" mt={1}>{pendingAdvancesCount} Requests Pending</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#fffbeb" color="#d97706">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#b45309">
               <DollarSign size={22} />
             </Box>
           </Flex>
@@ -218,12 +218,12 @@ export const AdvancesLoansTab: React.FC = () => {
           <Flex justify="space-between" align="center">
             <Box>
               <Text fontSize="xs" fontWeight="semibold" color="#64748b">Loan Principal Repaid</Text>
-              <Heading size="xl" color="#059669" mt={1}>
+              <Heading size="xl" color="#0f172a" mt={1}>
                 {activeCompany.currency} {totalRepaidSum.toLocaleString()}
               </Heading>
-              <Text fontSize="11px" color="#059669" mt={1}>Payroll Deductions</Text>
+              <Text fontSize="11px" color="#0f172a" mt={1}>Payroll Deductions</Text>
             </Box>
-            <Box p={3} borderRadius="12px" bg="#ecfdf5" color="#059669">
+            <Box p={3} borderRadius="12px" bg="#f1f5f9" color="#0f172a">
               <CheckCircle2 size={22} />
             </Box>
           </Flex>
@@ -383,7 +383,7 @@ export const AdvancesLoansTab: React.FC = () => {
                             <Flex justify="flex-end" gap={1}>
                               <Button
                                 size="xs"
-                                colorPalette="green"
+                                colorPalette="blue"
                                 onClick={() => decideSalaryAdvance(adv.id, 'Approved')}
                               >
                                 Approve
@@ -461,7 +461,7 @@ export const AdvancesLoansTab: React.FC = () => {
                         <Table.Cell fontSize="xs">
                           {activeCompany.currency} {loan.monthlyDeduction.toLocaleString()}/mo
                         </Table.Cell>
-                        <Table.Cell color="#059669" fontWeight="semibold">
+                        <Table.Cell color="#0f172a" fontWeight="semibold">
                           {activeCompany.currency} {loan.repaidAmount.toLocaleString()}
                         </Table.Cell>
                         <Table.Cell color="#dc2626" fontWeight="bold">
@@ -529,7 +529,7 @@ export const AdvancesLoansTab: React.FC = () => {
           <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} gap={3}>
             <Card.Root bg="white" p={3.5} borderRadius="12px" border="1px solid #e2e8f0" boxShadow="xs">
               <Text fontSize="11px" fontWeight="bold" color="#64748b" textTransform="uppercase">Total Recovered To Date</Text>
-              <Text fontSize="lg" fontWeight="black" color="#059669" mt={1}>
+              <Text fontSize="lg" fontWeight="black" color="#0f172a" mt={1}>
                 {activeCompany.currency} {loanPayments.reduce((s, p) => s + p.amount, 0).toLocaleString()}
               </Text>
               <Text fontSize="10px" color="#64748b" mt={0.5}>{loanPayments.length} logged payment entries</Text>
@@ -545,18 +545,18 @@ export const AdvancesLoansTab: React.FC = () => {
 
             <Card.Root bg="white" p={3.5} borderRadius="12px" border="1px solid #e2e8f0" boxShadow="xs">
               <Text fontSize="11px" fontWeight="bold" color="#64748b" textTransform="uppercase">Direct / Cash Settlements</Text>
-              <Text fontSize="lg" fontWeight="black" color="#7c3aed" mt={1}>
+              <Text fontSize="lg" fontWeight="black" color="#2563eb" mt={1}>
                 {activeCompany.currency} {loanPayments.filter(p => p.paymentMethod !== 'Payroll Deduction').reduce((s, p) => s + p.amount, 0).toLocaleString()}
               </Text>
-              <Text fontSize="10px" color="#7c3aed" mt={0.5}>Outside salary offsets</Text>
+              <Text fontSize="10px" color="#2563eb" mt={0.5}>Outside salary offsets</Text>
             </Card.Root>
 
             <Card.Root bg="white" p={3.5} borderRadius="12px" border="1px solid #e2e8f0" boxShadow="xs">
               <Text fontSize="11px" fontWeight="bold" color="#64748b" textTransform="uppercase">Current Open Loans</Text>
-              <Text fontSize="lg" fontWeight="black" color="#d97706" mt={1}>
+              <Text fontSize="lg" fontWeight="black" color="#0f172a" mt={1}>
                 {employeeLoans.filter(l => l.status === 'Active').length} Active
               </Text>
-              <Text fontSize="10px" color="#d97706" mt={0.5}>{employeeLoans.filter(l => l.status === 'Settled').length} Fully Settled</Text>
+              <Text fontSize="10px" color="#0f172a" mt={0.5}>{employeeLoans.filter(l => l.status === 'Settled').length} Fully Settled</Text>
             </Card.Root>
           </SimpleGrid>
 
@@ -685,7 +685,7 @@ export const AdvancesLoansTab: React.FC = () => {
                               {record.paymentMethod}
                             </Badge>
                           </Table.Cell>
-                          <Table.Cell fontWeight="bold" color="#059669" fontSize="xs">
+                          <Table.Cell fontWeight="bold" color="#0f172a" fontSize="xs">
                             {activeCompany.currency} {record.amount.toLocaleString()}
                           </Table.Cell>
                           <Table.Cell fontSize="xs" fontWeight="semibold" color="#475569">
@@ -991,7 +991,7 @@ export const AdvancesLoansTab: React.FC = () => {
                   <Button size="sm" variant="outline" onClick={() => setPayingLoan(null)}>
                     Cancel
                   </Button>
-                  <Button size="sm" colorPalette="green" type="submit" fontWeight="bold">
+                  <Button size="sm" colorPalette="blue" type="submit" fontWeight="bold">
                     Credit Repayment
                   </Button>
                 </Flex>
@@ -1171,7 +1171,7 @@ export const AdvancesLoansTab: React.FC = () => {
                 </Box>
                 <Box>
                   <Text fontSize="10px" color="#64748b" textTransform="uppercase" fontWeight="bold">Repaid To Date</Text>
-                  <Text fontSize="sm" fontWeight="bold" color="#059669">
+                  <Text fontSize="sm" fontWeight="bold" color="#0f172a">
                     {activeCompany.currency} {selectedLoanForHistory.repaidAmount.toLocaleString()}
                   </Text>
                 </Box>
@@ -1226,7 +1226,7 @@ export const AdvancesLoansTab: React.FC = () => {
                           <Table.Cell fontSize="xs">
                             <Badge size="xs" colorPalette="blue">{p.paymentMethod}</Badge>
                           </Table.Cell>
-                          <Table.Cell fontSize="xs" fontWeight="bold" color="#059669">
+                          <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">
                             {activeCompany.currency} {p.amount.toLocaleString()}
                           </Table.Cell>
                           <Table.Cell fontSize="xs" fontWeight="semibold">
@@ -1322,7 +1322,7 @@ export const AdvancesLoansTab: React.FC = () => {
               <Box bg="white" p={3} borderRadius="8px" border="1px solid #e2e8f0" mb={3}>
                 <Flex justify="space-between" align="center" py={1.5} borderBottom="1px solid #f1f5f9">
                   <Text fontSize="xs" color="#64748b">Amount Repaid Today:</Text>
-                  <Text fontSize="md" fontWeight="black" color="#059669">
+                  <Text fontSize="md" fontWeight="black" color="#0f172a">
                     {activeCompany.currency} {selectedReceipt.amount.toLocaleString()}
                   </Text>
                 </Flex>

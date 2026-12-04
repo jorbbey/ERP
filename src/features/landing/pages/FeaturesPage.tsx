@@ -286,7 +286,7 @@ export const FeaturesPage: React.FC = () => {
                       <Stack gap={2}>
                         {f.highlights.map((h, hIdx) => (
                           <Flex key={hIdx} align="start" gap={2}>
-                            <Box color="#10b981" mt={0.5} flexShrink={0}>
+                            <Box color="#0f172a" mt={0.5} flexShrink={0}>
                               <CheckCircle2 size={13} />
                             </Box>
                             <Text fontSize="xs" color="#475569" lineHeight="short">
@@ -376,9 +376,9 @@ export const FeaturesPage: React.FC = () => {
                 ].map((row, idx) => (
                   <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '14px 20px', fontWeight: '600', color: '#0f172a' }}>{row.title}</td>
-                    <td style={{ padding: '14px 20px', color: '#16a34a', fontWeight: '600', backgroundColor: '#f0fdf4' }}>
+                    <td style={{ padding: '14px 20px', color: '#1d4ed8', fontWeight: '600', backgroundColor: '#eff6ff' }}>
                       <Flex align="center" gap={1.5}>
-                        <CheckCircle2 size={15} color="#16a34a" /> {row.apex}
+                        <CheckCircle2 size={15} color="#0f172a" /> {row.apex}
                       </Flex>
                     </td>
                     <td style={{ padding: '14px 20px', color: '#64748b' }}>{row.generic}</td>
