@@ -19,6 +19,9 @@ import {
   SalaryAdvance,
   EmployeeLoan,
   LoanPaymentRecord,
+  LoanApprovalStage,
+  StaffLoanApplication,
+  PaymentVoucher,
   PayrollRun,
   Payslip,
   PayrollCalculationStructure,
@@ -594,4 +597,50 @@ export const erpStorage = {
 
   getCompanyLeavePolicy: () => getStored<CompanyLeavePolicy>('company_leave_policy', defaultCompanyLeavePolicy),
   saveCompanyLeavePolicy: (p: CompanyLeavePolicy) => setStored('company_leave_policy', p),
+
+  getLoanApprovalStages: () => {
+    const defaults: LoanApprovalStage[] = [
+      {
+        id: 1,
+        companyId: 1,
+        stageOrder: 1,
+        stageName: 'HR Eligibility & Tenure Verification',
+        approverRole: 'HR Manager',
+        minAmount: 0,
+        isActive: true,
+        requiresComment: false,
+        description: 'Verify employment status, tenure, existing loan obligations, and supporting documentation.'
+      },
+      {
+        id: 2,
+        companyId: 1,
+        stageOrder: 2,
+        stageName: 'Finance & Payroll Affordability Review',
+        approverRole: 'Finance Manager',
+        minAmount: 0,
+        isActive: true,
+        requiresComment: true,
+        description: 'Confirm monthly installment falls within payroll deduction policy and cashflow budget.'
+      },
+      {
+        id: 3,
+        companyId: 1,
+        stageOrder: 3,
+        stageName: 'Executive Final Approval',
+        approverRole: 'Managing Director',
+        minAmount: 250000,
+        isActive: true,
+        requiresComment: false,
+        description: 'Final executive sign-off for staff loans of 250,000 and above.'
+      }
+    ];
+    return getStored<LoanApprovalStage[]>('loan_approval_stages', defaults);
+  },
+  saveLoanApprovalStages: (stages: LoanApprovalStage[]) => setStored('loan_approval_stages', stages),
+
+  getStaffLoanApplications: () => getStored<StaffLoanApplication[]>('staff_loan_applications', []),
+  saveStaffLoanApplications: (apps: StaffLoanApplication[]) => setStored('staff_loan_applications', apps),
+
+  getPaymentVouchers: () => getStored<PaymentVoucher[]>('payment_vouchers', []),
+  savePaymentVouchers: (vouchers: PaymentVoucher[]) => setStored('payment_vouchers', vouchers),
 };

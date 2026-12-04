@@ -17,6 +17,8 @@ import {
 import { useERP } from '../../../context/ERPContext';
 import { PurchaseOrder } from '../../../types';
 import { PurchaseOrderVoucherModal } from './PurchaseOrderVoucherModal';
+import { paymentVoucherService } from '../../../services/paymentVoucherService';
+import { CreatePaymentVoucherModal } from '../../accounting/components/PaymentVouchersTab';
 import {
   ShoppingCart,
   Plus,
@@ -42,23 +44,38 @@ import {
   User,
   ClipboardList,
   ShieldCheck,
-  ExternalLink
+  ExternalLink,
+  Receipt
 } from 'lucide-react';
+
+const PO_ACCOUNTS_STATUS_LABEL: Record<string, { label: string; color: string }> = {
+  not_submitted: { label: 'Not Sent to Accounts', color: 'gray' },
+  pending_accounts_review: { label: 'Pending Accounts', color: 'orange' },
+  accounts_verified: { label: 'Accounts Verified', color: 'blue' },
+  accounts_authorized: { label: 'Accounts Authorized', color: 'green' },
+  info_requested: { label: 'Accounts Query', color: 'yellow' },
+  accounts_rejected: { label: 'Accounts Rejected', color: 'red' }
+};
 
 interface PurchaseOrdersTabProps {
   onOpenCreateGRNForPO?: (po: PurchaseOrder) => void;
+  onOpenCreateVoucherForPO?: (po: PurchaseOrder) => void;
   prefillRequisitionId?: number;
 }
 
 export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({ 
   onOpenCreateGRNForPO,
+  onOpenCreateVoucherForPO,
   prefillRequisitionId
 }) => {
   const {
     purchaseOrders,
+    paymentVouchers,
     createPurchaseOrder,
     updatePOStatus,
     addPOMessage,
+    submitPOToAccounts,
+    reviewPOByAccounts,
     suppliers,
     projects,
     warehouses,
@@ -66,6 +83,7 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
     requisitions,
     activeCompany,
     activeRole,
+    effectivePermissions,
     currentUserName
   } = useERP();
 
@@ -78,16 +96,21 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null);
   const [voucherPO, setVoucherPO] = useState<PurchaseOrder | null>(null);
+  const [inlineVoucherPOId, setInlineVoucherPOId] = useState<number | undefined>(undefined);
   const [showApproveModal, setShowApproveModal] = useState<PurchaseOrder | null>(null);
   const [showRejectModal, setShowRejectModal] = useState<PurchaseOrder | null>(null);
   const [approvalNotes, setApprovalNotes] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
+  const [accountsActionNotes, setAccountsActionNotes] = useState('');
+  const [accountsFeedback, setAccountsFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [selectedRequisitionId, setSelectedRequisitionId] = useState<number | ''>('');
-  const [poDetailTab, setPoDetailTab] = useState<'details' | 'history' | 'discussion'>('details');
+  const [poDetailTab, setPoDetailTab] = useState<'details' | 'accounts' | 'history' | 'discussion'>('details');
   const [poChatMessage, setPoChatMessage] = useState('');
 
   // Form State
   const [formData, setFormData] = useState({
+    purchaseType: 'procurement' as 'procurement' | 'vendor_service',
+    serviceCategory: '',
     supplierId: suppliers[0]?.id || 1,
     supplierName: suppliers[0]?.companyName || '',
     supplierAddress: suppliers[0]?.address || '',
@@ -117,6 +140,17 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
 
   const canApprove = ['Managing Director', 'Finance Manager', 'Super Admin'].includes(activeRole);
   const canReceive = ['Procurement Officer', 'Site Engineer', 'Managing Director', 'Super Admin'].includes(activeRole);
+  const canReviewAccounts = paymentVoucherService.canReviewVoucher(activeRole, effectivePermissions);
+  const canAuthorizeAccounts = paymentVoucherService.canApproveVoucher(activeRole, effectivePermissions);
+  const canPrepareVoucher = paymentVoucherService.canPrepareVoucher(activeRole, effectivePermissions);
+
+  const triggerCreateVoucher = (po: PurchaseOrder) => {
+    if (onOpenCreateVoucherForPO) {
+      onOpenCreateVoucherForPO(po);
+    } else {
+      setInlineVoucherPOId(po.id);
+    }
+  };
 
   // Filtered POs
   const filteredPOs = purchaseOrders.filter(po => {
@@ -457,9 +491,9 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
               <Table.ColumnHeader fontSize="11px" color="#64748b">SUPPLIER</Table.ColumnHeader>
               <Table.ColumnHeader fontSize="11px" color="#64748b">DESTINATION / PROJECT</Table.ColumnHeader>
               <Table.ColumnHeader fontSize="11px" color="#64748b">ORDER DATE</Table.ColumnHeader>
-              <Table.ColumnHeader fontSize="11px" color="#64748b">EXPECTED DELIVERY</Table.ColumnHeader>
               <Table.ColumnHeader fontSize="11px" color="#64748b" textAlign="right">TOTAL AMOUNT</Table.ColumnHeader>
-              <Table.ColumnHeader fontSize="11px" color="#64748b" textAlign="center">STATUS</Table.ColumnHeader>
+              <Table.ColumnHeader fontSize="11px" color="#64748b" textAlign="center">PO STATUS</Table.ColumnHeader>
+              <Table.ColumnHeader fontSize="11px" color="#64748b" textAlign="center">ACCOUNTS &amp; PAYMENT</Table.ColumnHeader>
               <Table.ColumnHeader fontSize="11px" color="#64748b" textAlign="center">ACTIONS</Table.ColumnHeader>
             </Table.Row>
           </Table.Header>
@@ -473,10 +507,15 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
             ) : (
               filteredPOs.map((po) => {
                 const isApproved = po.status === 'approved' || po.status === 'partially_received';
+                const paySummary = paymentVoucherService.getPOPaymentSummary(po.id, po.totalAmount, paymentVouchers);
+                const accMeta = PO_ACCOUNTS_STATUS_LABEL[po.accountsStatus || 'not_submitted'] || PO_ACCOUNTS_STATUS_LABEL.not_submitted;
                 return (
                   <Table.Row key={po.id} _hover={{ bg: '#fbfcfd' }}>
-                    <Table.Cell fontWeight="bold" fontFamily="mono" color="#2563eb">
-                      {po.poNumber}
+                    <Table.Cell>
+                      <Text fontWeight="bold" fontFamily="mono" color="#2563eb">{po.poNumber}</Text>
+                      <Badge size="xs" colorPalette={po.purchaseType === 'vendor_service' ? 'purple' : 'blue'} variant="subtle" mt={0.5}>
+                        {po.purchaseType === 'vendor_service' ? 'Vendor Service' : 'Goods'}
+                      </Badge>
                     </Table.Cell>
 
                     <Table.Cell>
@@ -501,15 +540,15 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                     </Table.Cell>
 
                     <Table.Cell fontSize="xs" color="#64748b">
-                      {po.orderDate}
-                    </Table.Cell>
-
-                    <Table.Cell fontSize="xs" color="#334155" fontWeight="medium">
-                      {po.expectedDelivery}
+                      <Text>{po.orderDate}</Text>
+                      <Text fontSize="10px" color="#94a3b8">Due: {po.expectedDelivery}</Text>
                     </Table.Cell>
 
                     <Table.Cell textAlign="right" fontWeight="bold" color="#0f172a">
-                      {activeCompany.currency} {po.totalAmount.toLocaleString()}
+                      <Text>{activeCompany.currency} {po.totalAmount.toLocaleString()}</Text>
+                      {paySummary.paidAmount > 0 && (
+                        <Text fontSize="10px" color="#16a34a">Paid: {activeCompany.currency} {paySummary.paidAmount.toLocaleString()}</Text>
+                      )}
                     </Table.Cell>
 
                     <Table.Cell textAlign="center">
@@ -528,14 +567,37 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                     </Table.Cell>
 
                     <Table.Cell textAlign="center">
-                      <Flex justify="center" gap={1.5}>
+                      <Stack gap={1} align="center">
+                        <Badge size="xs" colorPalette={accMeta.color} variant="subtle">
+                          {accMeta.label}
+                        </Badge>
+                        <Badge
+                          size="xs"
+                          colorPalette={
+                            paySummary.paymentStatus === 'paid' ? 'green' :
+                            paySummary.paymentStatus === 'partially_paid' ? 'blue' : 'gray'
+                          }
+                        >
+                          {paySummary.paymentStatus === 'paid'
+                            ? 'PAID'
+                            : paySummary.paymentStatus === 'partially_paid'
+                            ? 'PARTIAL PAY'
+                            : 'UNPAID'}
+                        </Badge>
+                      </Stack>
+                    </Table.Cell>
+
+                    <Table.Cell textAlign="center">
+                      <Flex justify="center" gap={1.5} wrap="wrap">
                         <Button
                           size="xs"
                           variant="ghost"
                           colorPalette="blue"
-                          title="View PO Details & Workflow"
+                          title="View PO Details, Accounts Review & Payment Vouchers"
                           onClick={() => {
                             setSelectedPO(po);
+                            setAccountsFeedback(null);
+                            setAccountsActionNotes('');
                             setPoDetailTab('details');
                           }}
                         >
@@ -546,11 +608,24 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                           size="xs"
                           variant="ghost"
                           colorPalette="gray"
-                          title="Print Official PO Voucher"
+                          title="Print Official PO Document"
                           onClick={() => setVoucherPO(po)}
                         >
-                          <Printer size={13} /> Voucher
+                          <Printer size={13} /> PO Slip
                         </Button>
+
+                        {po.status !== 'rejected' && po.status !== 'cancelled' && (!po.accountsStatus || po.accountsStatus === 'not_submitted' || po.accountsStatus === 'info_requested') && (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            colorPalette="orange"
+                            onClick={() => {
+                              submitPOToAccounts(po.id, 'Submitted from Procurement for Accounts verification and payment authorization.');
+                            }}
+                          >
+                            <Send size={12} /> Send to Accounts
+                          </Button>
+                        )}
 
                         {po.status === 'pending_approval' && canApprove && (
                           <>
@@ -579,6 +654,18 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                             onClick={() => onOpenCreateGRNForPO(po)}
                           >
                             <PackageCheck size={13} /> Receive GRN
+                          </Button>
+                        )}
+
+                        {canPrepareVoucher && po.status !== 'rejected' && po.status !== 'cancelled' && paySummary.remainingAllocatable > 0.01 && (
+                          <Button
+                            size="xs"
+                            bg="#0f172a"
+                            color="white"
+                            _hover={{ bg: '#1e293b' }}
+                            onClick={() => triggerCreateVoucher(po)}
+                          >
+                            <Receipt size={12} /> Pay Voucher
                           </Button>
                         )}
                       </Flex>
@@ -698,7 +785,15 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                   colorPalette={poDetailTab === 'details' ? 'blue' : 'gray'}
                   onClick={() => setPoDetailTab('details')}
                 >
-                  <FileText size={13} /> Order Items & Terms
+                  <FileText size={13} /> Order Items &amp; Terms
+                </Button>
+                <Button
+                  size="xs"
+                  variant={poDetailTab === 'accounts' ? 'solid' : 'ghost'}
+                  colorPalette={poDetailTab === 'accounts' ? 'blue' : 'gray'}
+                  onClick={() => setPoDetailTab('accounts')}
+                >
+                  <Receipt size={13} /> Accounts Review &amp; Payments ({paymentVouchers.filter(v => v.purchaseOrderId === activePO.id).length})
                 </Button>
                 <Button
                   size="xs"
@@ -819,7 +914,213 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                 </Stack>
               )}
 
-              {/* Tab 2: Approval Trail */}
+              {/* Tab 2: Accounts Review & Linked Payment Vouchers */}
+              {poDetailTab === 'accounts' && (() => {
+                const paySummary = paymentVoucherService.getPOPaymentSummary(activePO.id, activePO.totalAmount, paymentVouchers);
+                const linkedVouchers = paymentVouchers.filter(v => v.purchaseOrderId === activePO.id);
+                const accMeta = PO_ACCOUNTS_STATUS_LABEL[activePO.accountsStatus || 'not_submitted'] || PO_ACCOUNTS_STATUS_LABEL.not_submitted;
+                return (
+                  <Stack gap={4}>
+                    <Flex align="center" gap={2} p={3} bg="#fffbeb" border="1px solid #fde68a" borderRadius="10px" fontSize="xs" color="#92400e">
+                      <AlertTriangle size={16} />
+                      <Text>
+                        <strong>Control Rule:</strong> This Purchase Order is not proof of payment. Payment is recorded strictly via verified, approved, and paid <strong>Payment Vouchers</strong>.
+                      </Text>
+                    </Flex>
+
+                    {accountsFeedback && (
+                      <Box
+                        p={3}
+                        bg={accountsFeedback.type === 'error' ? '#fef2f2' : '#f0fdf4'}
+                        border="1px solid"
+                        borderColor={accountsFeedback.type === 'error' ? '#fecaca' : '#bbf7d0'}
+                        borderRadius="8px"
+                        color={accountsFeedback.type === 'error' ? '#b91c1c' : '#166534'}
+                        fontSize="xs"
+                        fontWeight="semibold"
+                      >
+                        {accountsFeedback.text}
+                      </Box>
+                    )}
+
+                    <SimpleGrid columns={{ base: 2, sm: 4 }} gap={3} p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0" fontSize="xs">
+                      <Box>
+                        <Text fontSize="10px" color="#64748b" textTransform="uppercase">Accounts Stage</Text>
+                        <Badge size="xs" colorPalette={accMeta.color} mt={1}>{accMeta.label}</Badge>
+                      </Box>
+                      <Box>
+                        <Text fontSize="10px" color="#64748b" textTransform="uppercase">Payment Status</Text>
+                        <Badge
+                          size="xs"
+                          mt={1}
+                          colorPalette={
+                            paySummary.paymentStatus === 'paid' ? 'green' :
+                            paySummary.paymentStatus === 'partially_paid' ? 'blue' : 'gray'
+                          }
+                        >
+                          {paySummary.paymentStatus.replace('_', ' ').toUpperCase()}
+                        </Badge>
+                      </Box>
+                      <Box>
+                        <Text fontSize="10px" color="#64748b" textTransform="uppercase">Paid (Vouchers)</Text>
+                        <Text fontWeight="bold" color="#16a34a" fontFamily="mono" mt={1}>
+                          {activeCompany.currency} {paySummary.paidAmount.toLocaleString()}
+                        </Text>
+                      </Box>
+                      <Box>
+                        <Text fontSize="10px" color="#64748b" textTransform="uppercase">Remaining Balance</Text>
+                        <Text fontWeight="bold" color={paySummary.remainingUnpaid > 0 ? '#dc2626' : '#16a34a'} fontFamily="mono" mt={1}>
+                          {activeCompany.currency} {paySummary.remainingUnpaid.toLocaleString()}
+                        </Text>
+                      </Box>
+                    </SimpleGrid>
+
+                    {/* Accounts Routing & Verification Controls */}
+                    {activePO.status !== 'rejected' && activePO.status !== 'cancelled' && (
+                      <Box p={3.5} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                        <Text fontSize="xs" fontWeight="bold" color="#0f172a" mb={2}>Accounts Verification &amp; Authorization Actions</Text>
+                        <Textarea
+                          size="sm"
+                          rows={2}
+                          bg="white"
+                          mb={2.5}
+                          placeholder="Enter Accounts verification notes, invoice reference check, or clarification details..."
+                          value={accountsActionNotes}
+                          onChange={e => setAccountsActionNotes(e.target.value)}
+                        />
+                        <Flex gap={2} wrap="wrap">
+                          {(!activePO.accountsStatus || activePO.accountsStatus === 'not_submitted' || activePO.accountsStatus === 'info_requested') && (
+                            <Button
+                              size="xs"
+                              colorPalette="orange"
+                              onClick={() => {
+                                const res = submitPOToAccounts(activePO.id, accountsActionNotes || 'Routed to Accounts for review & verification.');
+                                setAccountsFeedback(res.success
+                                  ? { type: 'success', text: 'PO submitted to Accounts department for verification.' }
+                                  : { type: 'error', text: res.error || 'Unable to submit to Accounts.' });
+                                if (res.success) setAccountsActionNotes('');
+                              }}
+                            >
+                              <Send size={12} /> Send to Accounts
+                            </Button>
+                          )}
+                          {canReviewAccounts && (
+                            <Button
+                              size="xs"
+                              colorPalette="blue"
+                              onClick={() => {
+                                const res = reviewPOByAccounts(activePO.id, 'verify', accountsActionNotes);
+                                setAccountsFeedback(res.success
+                                  ? { type: 'success', text: 'PO verified by Accounts.' }
+                                  : { type: 'error', text: res.error || 'Verification failed.' });
+                                if (res.success) setAccountsActionNotes('');
+                              }}
+                            >
+                              <CheckCircle2 size={12} /> Verify (Accounts)
+                            </Button>
+                          )}
+                          {canAuthorizeAccounts && (
+                            <Button
+                              size="xs"
+                              colorPalette="green"
+                              onClick={() => {
+                                const res = reviewPOByAccounts(activePO.id, 'authorize', accountsActionNotes);
+                                setAccountsFeedback(res.success
+                                  ? { type: 'success', text: 'PO authorized for payment voucher issuance.' }
+                                  : { type: 'error', text: res.error || 'Authorization failed.' });
+                                if (res.success) setAccountsActionNotes('');
+                              }}
+                            >
+                              <ShieldCheck size={12} /> Authorize Payment
+                            </Button>
+                          )}
+                          {canReviewAccounts && (
+                            <>
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                colorPalette="orange"
+                                onClick={() => {
+                                  const res = reviewPOByAccounts(activePO.id, 'info_requested', accountsActionNotes);
+                                  setAccountsFeedback(res.success
+                                    ? { type: 'success', text: 'Clarification requested from Procurement.' }
+                                    : { type: 'error', text: res.error || 'Failed to request clarification.' });
+                                  if (res.success) setAccountsActionNotes('');
+                                }}
+                              >
+                                Request Info
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                colorPalette="red"
+                                onClick={() => {
+                                  const res = reviewPOByAccounts(activePO.id, 'reject', accountsActionNotes);
+                                  setAccountsFeedback(res.success
+                                    ? { type: 'success', text: 'PO rejected by Accounts.' }
+                                    : { type: 'error', text: res.error || 'Rejection failed.' });
+                                  if (res.success) setAccountsActionNotes('');
+                                }}
+                              >
+                                Reject (Accounts)
+                              </Button>
+                            </>
+                          )}
+                          {canPrepareVoucher && paySummary.remainingAllocatable > 0.01 && (
+                            <Button
+                              size="xs"
+                              bg="#0f172a"
+                              color="white"
+                              _hover={{ bg: '#1e293b' }}
+                              onClick={() => {
+                                setSelectedPO(null);
+                                triggerCreateVoucher(activePO);
+                              }}
+                            >
+                              <Receipt size={12} /> Raise Payment Voucher
+                            </Button>
+                          )}
+                        </Flex>
+                      </Box>
+                    )}
+
+                    {/* Linked Payment Vouchers List */}
+                    <Box>
+                      <Text fontSize="xs" fontWeight="bold" color="#0f172a" mb={2}>
+                        Linked Payment Vouchers ({linkedVouchers.length})
+                      </Text>
+                      {linkedVouchers.length === 0 ? (
+                        <Box p={4} textAlign="center" bg="#f8fafc" borderRadius="8px" border="1px dashed #cbd5e1" fontSize="xs" color="#64748b">
+                          No payment vouchers have been raised for this PO yet.
+                        </Box>
+                      ) : (
+                        <Stack gap={2}>
+                          {linkedVouchers.map(v => (
+                            <Flex key={v.id} justify="space-between" align="center" p={2.5} bg="white" border="1px solid #e2e8f0" borderRadius="8px" fontSize="xs" wrap="wrap" gap={2}>
+                              <Box>
+                                <Flex align="center" gap={2}>
+                                  <Text fontFamily="mono" fontWeight="bold" color="#2563eb">{v.voucherNumber}</Text>
+                                  <Badge size="xs" colorPalette={v.status === 'Paid' ? 'green' : v.status === 'Approved' ? 'blue' : v.status === 'Rejected' ? 'red' : 'orange'}>
+                                    {v.status}
+                                  </Badge>
+                                </Flex>
+                                <Text fontSize="11px" color="#64748b" mt={0.5}>
+                                  {v.voucherDate} • {v.paymentMethod}{v.referenceNumber ? ` • Ref: ${v.referenceNumber}` : ''}
+                                </Text>
+                              </Box>
+                              <Text fontWeight="bold" fontFamily="mono" color="#0f172a">
+                                {activeCompany.currency} {v.amount.toLocaleString()}
+                              </Text>
+                            </Flex>
+                          ))}
+                        </Stack>
+                      )}
+                    </Box>
+                  </Stack>
+                );
+              })()}
+
+              {/* Tab 3: Approval Trail */}
               {poDetailTab === 'history' && (
                 <Stack gap={3}>
                   <Text fontSize="xs" color="#64748b">
@@ -971,6 +1272,34 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
                     </NativeSelect.Field>
                   </NativeSelect.Root>
                 </Box>
+
+                {/* Order Type (Procurement Goods vs Vendor Services / Maintenance) */}
+                <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
+                  <Box>
+                    <Text fontWeight="semibold" color="#334155" mb={1}>Order Type *</Text>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field
+                        aria-label="Order Type"
+                        value={formData.purchaseType}
+                        onChange={(e) => setFormData({ ...formData, purchaseType: e.target.value as 'procurement' | 'vendor_service' })}
+                      >
+                        <option value="procurement">Procurement Goods &amp; Materials</option>
+                        <option value="vendor_service">Vendor Service (Maintenance, Repairs &amp; Subcontract)</option>
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Box>
+                  {formData.purchaseType === 'vendor_service' && (
+                    <Box>
+                      <Text fontWeight="semibold" color="#334155" mb={1}>Service Category</Text>
+                      <Input
+                        size="sm"
+                        placeholder="e.g. Heavy Equipment Maintenance & Repair"
+                        value={formData.serviceCategory}
+                        onChange={(e) => setFormData({ ...formData, serviceCategory: e.target.value })}
+                      />
+                    </Box>
+                  )}
+                </SimpleGrid>
 
                 {/* Header Information */}
                 <SimpleGrid columns={{ base: 1, sm: 3 }} gap={3}>
@@ -1264,6 +1593,14 @@ export const PurchaseOrdersTab: React.FC<PurchaseOrdersTabProps> = ({
           </Box>
         </Box>
       )}
+
+      {/* Inline Create Payment Voucher Modal (fallback when used standalone) */}
+      <CreatePaymentVoucherModal
+        isOpen={Boolean(inlineVoucherPOId)}
+        onClose={() => setInlineVoucherPOId(undefined)}
+        initialType="procurement"
+        prefillPOId={inlineVoucherPOId}
+      />
     </Stack>
   );
 };

@@ -15,6 +15,8 @@ import {
 } from '@chakra-ui/react';
 import { useERP } from '../../context/ERPContext';
 import { Equipment, Vehicle, MaintenanceRecord, FuelConsumption } from '../../types';
+import { paymentVoucherService } from '../../services/paymentVoucherService';
+import { CreatePaymentVoucherModal } from '../accounting/components/PaymentVouchersTab';
 import {
   Truck,
   Wrench,
@@ -30,7 +32,8 @@ import {
   Building2,
   Calendar,
   X,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Receipt
 } from 'lucide-react';
 import { HelpTip } from '../../components/common/InfoTooltip';
 
@@ -40,6 +43,8 @@ export const EquipmentPage: React.FC = () => {
     vehicles,
     maintenanceRecords,
     fuelConsumptions,
+    paymentVouchers,
+    suppliers,
     addEquipment,
     updateEquipment,
     addVehicle,
@@ -47,7 +52,9 @@ export const EquipmentPage: React.FC = () => {
     addMaintenanceRecord,
     addFuelConsumption,
     projects,
-    activeCompany
+    activeCompany,
+    activeRole,
+    effectivePermissions
   } = useERP();
 
   const [activeTab, setActiveTab] = useState<'machinery' | 'fleet' | 'maintenance' | 'fuel'>('machinery');
@@ -59,6 +66,9 @@ export const EquipmentPage: React.FC = () => {
   const [showAddVehicleModal, setShowAddVehicleModal] = useState(false);
   const [showAddMaintenanceModal, setShowAddMaintenanceModal] = useState(false);
   const [showAddFuelModal, setShowAddFuelModal] = useState(false);
+  const [voucherMaintenanceId, setVoucherMaintenanceId] = useState<number | undefined>(undefined);
+
+  const canPrepareVoucher = paymentVoucherService.canPrepareVoucher(activeRole, effectivePermissions);
 
   // Form States
   const [equipmentForm, setEquipmentForm] = useState({
@@ -92,6 +102,8 @@ export const EquipmentPage: React.FC = () => {
     description: '',
     cost: 850,
     performedBy: 'Apex Internal Plant Workshop',
+    supplierId: '' as string,
+    invoiceReference: '',
     partsReplaced: '',
     nextServiceDate: new Date(Date.now() + 90 * 86400000).toISOString().split('T')[0],
     status: 'completed' as MaintenanceRecord['status']
@@ -159,6 +171,10 @@ export const EquipmentPage: React.FC = () => {
       assetCode = v ? v.vehicleCode : 'VH';
     }
 
+    const linkedSupplier = maintenanceForm.supplierId
+      ? suppliers.find(s => s.id === Number(maintenanceForm.supplierId))
+      : undefined;
+
     addMaintenanceRecord({
       assetType: maintenanceForm.assetType,
       assetId: Number(maintenanceForm.assetId),
@@ -168,6 +184,11 @@ export const EquipmentPage: React.FC = () => {
       description: maintenanceForm.description,
       cost: Number(maintenanceForm.cost),
       performedBy: maintenanceForm.performedBy,
+      supplierId: linkedSupplier?.id,
+      vendorName: linkedSupplier?.companyName || maintenanceForm.performedBy,
+      invoiceReference: maintenanceForm.invoiceReference || undefined,
+      paymentStatus: 'unpaid',
+      totalPaidAmount: 0,
       partsReplaced: maintenanceForm.partsReplaced,
       nextServiceDate: maintenanceForm.nextServiceDate,
       status: maintenanceForm.status
@@ -509,33 +530,79 @@ export const EquipmentPage: React.FC = () => {
       {activeTab === 'maintenance' && (
         <Card.Root bg="white" borderRadius="14px" border="1px solid #e2e8f0" overflow="hidden" boxShadow="xs">
           <Box overflowX="auto">
-            <Table.Root size="sm" striped minW="750px">
+            <Table.Root size="sm" striped minW="940px">
               <Table.Header bg="#f8fafc">
                 <Table.Row>
                   <Table.ColumnHeader color="#475569">Asset Details</Table.ColumnHeader>
                   <Table.ColumnHeader color="#475569">Service Date</Table.ColumnHeader>
-                  <Table.ColumnHeader color="#475569">Work Scope & Diagnosis</Table.ColumnHeader>
-                  <Table.ColumnHeader color="#475569">Parts Replaced</Table.ColumnHeader>
+                  <Table.ColumnHeader color="#475569">Work Scope &amp; Diagnosis</Table.ColumnHeader>
                   <Table.ColumnHeader color="#475569">Cost</Table.ColumnHeader>
                   <Table.ColumnHeader color="#475569">Service Technician / Vendor</Table.ColumnHeader>
-                  <Table.ColumnHeader color="#475569">Next Due</Table.ColumnHeader>
+                  <Table.ColumnHeader color="#475569" textAlign="center">Payment Status</Table.ColumnHeader>
+                  <Table.ColumnHeader color="#475569" textAlign="right">Voucher Action</Table.ColumnHeader>
                 </Table.Row>
               </Table.Header>
               <Table.Body>
-                {maintenanceRecords.map(m => (
-                  <Table.Row key={m.id}>
-                    <Table.Cell>
-                      <Text fontSize="xs" fontWeight="bold" color="#0f172a">{m.assetName}</Text>
-                      <Badge size="xs" colorPalette="cyan" mt={0.5}>{m.assetCode} ({m.assetType})</Badge>
-                    </Table.Cell>
-                    <Table.Cell fontSize="xs" color="#64748b">{m.maintenanceDate}</Table.Cell>
-                    <Table.Cell fontSize="xs" color="#334155" maxW="280px">{m.description}</Table.Cell>
-                    <Table.Cell fontSize="xs" color="#64748b" maxW="200px">{m.partsReplaced || 'N/A'}</Table.Cell>
-                    <Table.Cell fontSize="xs" fontWeight="bold" fontFamily="mono">₦{m.cost.toLocaleString()}</Table.Cell>
-                    <Table.Cell fontSize="xs" color="#334155">{m.performedBy}</Table.Cell>
-                    <Table.Cell fontSize="xs" color="#16a34a">{m.nextServiceDate}</Table.Cell>
-                  </Table.Row>
-                ))}
+                {maintenanceRecords.map(m => {
+                  const paySummary = paymentVoucherService.getMaintenancePaymentSummary(m.id, m.cost, paymentVouchers);
+                  return (
+                    <Table.Row key={m.id}>
+                      <Table.Cell>
+                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">{m.assetName}</Text>
+                        <Badge size="xs" colorPalette="cyan" mt={0.5}>{m.assetCode} ({m.assetType})</Badge>
+                      </Table.Cell>
+                      <Table.Cell fontSize="xs" color="#64748b">
+                        <Text>{m.maintenanceDate}</Text>
+                        <Text fontSize="10px" color="#16a34a">Next: {m.nextServiceDate}</Text>
+                      </Table.Cell>
+                      <Table.Cell fontSize="xs" color="#334155" maxW="280px">
+                        <Text>{m.description}</Text>
+                        {m.partsReplaced && <Text fontSize="10px" color="#64748b">Parts: {m.partsReplaced}</Text>}
+                      </Table.Cell>
+                      <Table.Cell fontSize="xs" fontWeight="bold" fontFamily="mono">
+                        <Text>{activeCompany.currency || '₦'}{m.cost.toLocaleString()}</Text>
+                        {paySummary.paidAmount > 0 && (
+                          <Text fontSize="10px" color="#16a34a">Paid: {activeCompany.currency || '₦'}{paySummary.paidAmount.toLocaleString()}</Text>
+                        )}
+                      </Table.Cell>
+                      <Table.Cell fontSize="xs" color="#334155">
+                        <Text fontWeight="medium">{m.vendorName || m.performedBy}</Text>
+                        {m.invoiceReference && <Text fontSize="10px" color="#64748b">Inv: {m.invoiceReference}</Text>}
+                      </Table.Cell>
+                      <Table.Cell textAlign="center">
+                        <Badge
+                          size="xs"
+                          colorPalette={
+                            paySummary.paymentStatus === 'paid' ? 'green' :
+                            paySummary.paymentStatus === 'partially_paid' ? 'blue' : 'gray'
+                          }
+                        >
+                          {paySummary.paymentStatus === 'paid'
+                            ? 'PAID'
+                            : paySummary.paymentStatus === 'partially_paid'
+                            ? 'PARTIALLY PAID'
+                            : 'UNPAID'}
+                        </Badge>
+                      </Table.Cell>
+                      <Table.Cell textAlign="right">
+                        {canPrepareVoucher && paySummary.remainingAllocatable > 0.01 ? (
+                          <Button
+                            size="xs"
+                            colorPalette="purple"
+                            variant="outline"
+                            onClick={() => setVoucherMaintenanceId(m.id)}
+                          >
+                            <Receipt size={12} /> Raise Service Voucher
+                          </Button>
+                        ) : (
+                          <Text fontSize="10px" color="#94a3b8">
+                            {paySummary.paymentStatus === 'paid' ? 'Settled' : 'Voucher Open'}
+                          </Text>
+                        )}
+                      </Table.Cell>
+                    </Table.Row>
+                  );
+                })}
               </Table.Body>
             </Table.Root>
           </Box>
@@ -762,12 +829,45 @@ export const EquipmentPage: React.FC = () => {
 
                 <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
                   <Box>
-                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Service Cost (₦)</Text>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Service Cost ({activeCompany.currency || '₦'})</Text>
                     <Input size="sm" type="number" value={maintenanceForm.cost} onChange={(e) => setMaintenanceForm({ ...maintenanceForm, cost: Number(e.target.value) })} />
                   </Box>
                   <Box>
                     <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Workshop / Technician</Text>
                     <Input size="sm" value={maintenanceForm.performedBy} onChange={(e) => setMaintenanceForm({ ...maintenanceForm, performedBy: e.target.value })} />
+                  </Box>
+                </SimpleGrid>
+
+                <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>External Service Vendor (Optional)</Text>
+                    <NativeSelect.Root size="sm">
+                      <NativeSelect.Field
+                        value={maintenanceForm.supplierId}
+                        onChange={(e) => {
+                          const sup = suppliers.find(s => s.id === Number(e.target.value));
+                          setMaintenanceForm({
+                            ...maintenanceForm,
+                            supplierId: e.target.value,
+                            performedBy: sup ? sup.companyName : maintenanceForm.performedBy
+                          });
+                        }}
+                      >
+                        <option value="">Internal Workshop / Unlisted Vendor</option>
+                        {suppliers.map(s => (
+                          <option key={s.id} value={s.id}>{s.companyName}</option>
+                        ))}
+                      </NativeSelect.Field>
+                    </NativeSelect.Root>
+                  </Box>
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Vendor Invoice / Job Card #</Text>
+                    <Input
+                      size="sm"
+                      placeholder="e.g. INV-SVC-2026-041"
+                      value={maintenanceForm.invoiceReference}
+                      onChange={(e) => setMaintenanceForm({ ...maintenanceForm, invoiceReference: e.target.value })}
+                    />
                   </Box>
                 </SimpleGrid>
 
@@ -837,6 +937,14 @@ export const EquipmentPage: React.FC = () => {
           </Box>
         </Box>
       )}
+
+      {/* Create Service Payment Voucher Modal */}
+      <CreatePaymentVoucherModal
+        isOpen={Boolean(voucherMaintenanceId)}
+        onClose={() => setVoucherMaintenanceId(undefined)}
+        initialType="vendor_service"
+        prefillMaintenanceId={voucherMaintenanceId}
+      />
     </Box>
   );
 };

@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Box, Flex, Text, Heading, Button, Input, Stack } from '@chakra-ui/react';
 import {
   X,
   Bell,
   BellOff,
-  Pin,
-  Archive,
   Download,
   Trash2,
   Star,
@@ -13,11 +11,11 @@ import {
   Image as ImageIcon,
   Link2,
   Users,
-  UserPlus,
-  LogOut,
   CheckCheck,
   Pencil,
-  Check
+  Check,
+  Search,
+  AtSign
 } from 'lucide-react';
 import type { ChatGroup, ChatMessage, Employee } from '../../../types';
 import {
@@ -33,28 +31,24 @@ export type DrawerMode = 'info' | 'message_info' | 'starred' | null;
 interface ChatInfoDrawerProps {
   mode: DrawerMode;
   onClose: () => void;
-  activeTitle: string;
-  activeSubtitle: string;
-  activeAvatarColor: string;
+  groupName: string;
+  groupDescription: string;
+  groupAvatarColor: string;
+  companyLogo?: string;
   activeGroup: ChatGroup | null;
-  activeDirectEmployee: Employee | null;
+  canEditGroup: boolean;
   channelMessages: ChatMessage[];
-  allStarredMessages: ChatMessage[];
+  starredMessages: ChatMessage[];
   inspectingMessage: ChatMessage | null;
   employees: Employee[];
   currentUserName: string;
   onlineNames: Set<string>;
   isMuted: boolean;
-  isPinned: boolean;
-  isArchived: boolean;
   onToggleMute: () => void;
-  onTogglePin: () => void;
-  onToggleArchive: () => void;
   onExportChat: () => void;
   onClearChat: () => void;
-  onUpdateGroup: (updates: Partial<Pick<ChatGroup, 'name' | 'description' | 'members'>>) => void;
-  onLeaveGroup: () => void;
-  onStartDirectChat: (empName: string) => void;
+  onUpdateGroup: (updates: Partial<Pick<ChatGroup, 'name' | 'description'>>) => void;
+  onMentionMember: (empName: string) => void;
   onJumpToMessage: (msg: ChatMessage) => void;
   onOpenImage: (msg: ChatMessage) => void;
   onDownloadAttachment: (name: string, data?: string) => void;
@@ -63,59 +57,111 @@ interface ChatInfoDrawerProps {
 export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
   mode,
   onClose,
-  activeTitle,
-  activeSubtitle,
-  activeAvatarColor,
+  groupName,
+  groupDescription,
+  groupAvatarColor,
+  companyLogo,
   activeGroup,
-  activeDirectEmployee,
+  canEditGroup,
   channelMessages,
-  allStarredMessages,
+  starredMessages,
   inspectingMessage,
   employees,
   currentUserName,
   onlineNames,
   isMuted,
-  isPinned,
-  isArchived,
   onToggleMute,
-  onTogglePin,
-  onToggleArchive,
   onExportChat,
   onClearChat,
   onUpdateGroup,
-  onLeaveGroup,
-  onStartDirectChat,
+  onMentionMember,
   onJumpToMessage,
   onOpenImage,
   onDownloadAttachment
 }) => {
   const [mediaTab, setMediaTab] = useState<'media' | 'docs' | 'links'>('media');
-  const [addingMember, setAddingMember] = useState(false);
   const [editingGroup, setEditingGroup] = useState(false);
-  const [editGroupName, setEditGroupName] = useState(activeGroup?.name || '');
-  const [editGroupDesc, setEditGroupDesc] = useState(activeGroup?.description || '');
+  const [editGroupName, setEditGroupName] = useState(groupName);
+  const [editGroupDesc, setEditGroupDesc] = useState(groupDescription);
+  const [memberSearch, setMemberSearch] = useState('');
+
+  const visibleMessages = useMemo(
+    () => channelMessages.filter((m) => !m.deletedForEveryone),
+    [channelMessages]
+  );
+  const mediaMessages = useMemo(
+    () => visibleMessages.filter((m) => isImageAttachment(m) && m.attachmentData),
+    [visibleMessages]
+  );
+  const docMessages = useMemo(
+    () => visibleMessages.filter((m) => m.attachmentName && !isImageAttachment(m) && m.messageType !== 'voice'),
+    [visibleMessages]
+  );
+  const linkItems = useMemo(
+    () => visibleMessages.flatMap((m) => extractLinksFromText(m.message).map((url) => ({ url, message: m }))),
+    [visibleMessages]
+  );
+
+  // Build deduplicated participant roster (current user + all employees)
+  const allParticipants = useMemo(() => {
+    const names = new Set<string>();
+    const list: Array<{ name: string; role: string; department?: string; isOnline: boolean; isSelf: boolean; isAdmin: boolean }> = [];
+
+    const adminRoles = new Set(['Super Admin', 'Managing Director', ...(activeGroup?.admins || [])]);
+
+    employees.forEach((emp) => {
+      if (!emp.name || names.has(emp.name)) return;
+      names.add(emp.name);
+      const roleLabel = emp.role || emp.position || emp.department || 'Team Member';
+      list.push({
+        name: emp.name,
+        role: roleLabel,
+        department: emp.department,
+        isOnline: onlineNames.has(emp.name.toLowerCase()),
+        isSelf: emp.name === currentUserName,
+        isAdmin: adminRoles.has(emp.role || '') || adminRoles.has(emp.name)
+      });
+    });
+
+    if (currentUserName && !names.has(currentUserName)) {
+      list.unshift({
+        name: currentUserName,
+        role: 'Team Member',
+        isOnline: true,
+        isSelf: true,
+        isAdmin: canEditGroup
+      });
+    }
+
+    return list.sort((a, b) => {
+      if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1;
+      if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+      if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [employees, currentUserName, onlineNames, activeGroup?.admins, canEditGroup]);
+
+  const filteredParticipants = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return allParticipants;
+    return allParticipants.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.role.toLowerCase().includes(q) ||
+        (p.department || '').toLowerCase().includes(q)
+    );
+  }, [allParticipants, memberSearch]);
 
   if (!mode) return null;
 
-  const visibleMessages = channelMessages.filter((m) => !m.deletedForEveryone);
-  const mediaMessages = visibleMessages.filter((m) => isImageAttachment(m) && m.attachmentData);
-  const docMessages = visibleMessages.filter((m) => m.attachmentName && !isImageAttachment(m) && m.messageType !== 'voice');
-  const linkItems = visibleMessages.flatMap((m) =>
-    extractLinksFromText(m.message).map((url) => ({ url, message: m }))
-  );
-  const channelStarred = visibleMessages.filter((m) => (m.starredBy || []).includes(currentUserName));
-
-  const groupMembersList = activeGroup
-    ? activeGroup.isSystem || activeGroup.members.length === 0
-      ? employees.map((e) => e.name)
-      : activeGroup.members
-    : [];
-
-  const nonMembers = employees.filter((e) => !groupMembersList.includes(e.name));
+  const onlineCount = allParticipants.filter((p) => p.isOnline).length;
 
   return (
     <Box
-      w={{ base: '100%', lg: '330px' }}
+      w={{ base: '100%', md: '340px', xl: '360px' }}
+      position={{ base: 'absolute', md: 'relative' }}
+      inset={{ base: 0, md: 'auto' }}
+      zIndex={{ base: 40, md: 1 }}
       bg="white"
       borderLeft="1px solid #e2e8f0"
       display="flex"
@@ -124,17 +170,23 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
       h="100%"
     >
       {/* Drawer Header */}
-      <Flex align="center" justify="space-between" px={4} py={3.5} borderBottom="1px solid #e2e8f0" bg="#f8fafc">
+      <Flex align="center" justify="space-between" px={4} py={3.5} borderBottom="1px solid #e2e8f0" bg="#f0f2f5">
         <Heading size="xs" color="#0f172a">
           {mode === 'message_info'
             ? 'Message Info'
             : mode === 'starred'
-            ? `Starred Messages (${allStarredMessages.length})`
-            : activeGroup
-            ? 'Group Info'
-            : 'Contact Info'}
+            ? `Starred Messages (${starredMessages.length})`
+            : 'Group Info'}
         </Heading>
-        <Box as="button" onClick={onClose} p={1} borderRadius="md" _hover={{ bg: '#e2e8f0' }} cursor="pointer">
+        <Box
+          as="button"
+          onClick={onClose}
+          p={1.5}
+          borderRadius="md"
+          _hover={{ bg: '#e2e8f0' }}
+          cursor="pointer"
+          aria-label="Close panel"
+        >
           <X size={16} color="#475569" />
         </Box>
       </Flex>
@@ -149,7 +201,9 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                   {getMessagePreviewText(inspectingMessage)}
                 </Text>
                 <Flex justify="flex-end" align="center" gap={1} mt={1}>
-                  <Text fontSize="10px" color="#64748b" fontFamily="mono">{inspectingMessage.timestamp}</Text>
+                  <Text fontSize="10px" color="#64748b" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {inspectingMessage.timestamp}
+                  </Text>
                   <CheckCheck
                     size={13}
                     color={(inspectingMessage.readBy?.length || 0) > 0 ? '#53bdeb' : '#64748b'}
@@ -172,7 +226,9 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                   {inspectingMessage.readBy!.map((r, idx) => (
                     <Flex key={idx} justify="space-between" align="center" py={1.5} borderBottom="1px solid #f1f5f9">
                       <Text fontSize="xs" fontWeight="medium" color="#0f172a">{r.name}</Text>
-                      <Text fontSize="11px" color="#64748b" fontFamily="mono">{r.readAt}</Text>
+                      <Text fontSize="11px" color="#64748b" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {r.readAt}
+                      </Text>
                     </Flex>
                   ))}
                 </Stack>
@@ -187,7 +243,7 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                 </Text>
               </Flex>
               {(inspectingMessage.deliveredTo || []).length === 0 ? (
-                <Text fontSize="xs" color="#94a3b8">Sent to server &amp; channel stream.</Text>
+                <Text fontSize="xs" color="#94a3b8">Delivered to the team group stream.</Text>
               ) : (
                 <Stack gap={1}>
                   {inspectingMessage.deliveredTo!.map((name, idx) => (
@@ -201,14 +257,16 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
 
         {mode === 'starred' && (
           <Stack gap={2.5}>
-            {allStarredMessages.length === 0 ? (
+            {starredMessages.length === 0 ? (
               <Box textAlign="center" py={10} color="#94a3b8">
                 <Star size={28} style={{ margin: '0 auto 8px', opacity: 0.4 }} />
                 <Text fontSize="xs" fontWeight="medium">No starred messages yet</Text>
-                <Text fontSize="11px" mt={1}>Star important approvals, delivery notices, or drawings to find them here quickly.</Text>
+                <Text fontSize="11px" mt={1}>
+                  Star important approvals, site updates, or drawings to find them quickly here.
+                </Text>
               </Box>
             ) : (
-              allStarredMessages.map((msg) => (
+              starredMessages.map((msg) => (
                 <Box
                   key={msg.id}
                   p={3}
@@ -220,13 +278,17 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                   onClick={() => onJumpToMessage(msg)}
                 >
                   <Flex justify="space-between" align="center" mb={1}>
-                    <Text fontSize="11px" fontWeight="bold" color="#0f172a">{msg.sender}</Text>
-                    <Text fontSize="10px" color="#64748b" fontFamily="mono">{msg.timestamp}</Text>
+                    <Text fontSize="11px" fontWeight="bold" color={getSenderColor(msg.sender)}>
+                      {msg.sender}
+                    </Text>
+                    <Text fontSize="10px" color="#64748b" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      {msg.timestamp}
+                    </Text>
                   </Flex>
                   <Text fontSize="xs" color="#334155" lineClamp={3}>
                     {getMessagePreviewText(msg)}
                   </Text>
-                  <Text fontSize="10px" color="#00a884" mt={1.5} fontWeight="medium">
+                  <Text fontSize="10px" color="#008069" mt={1.5} fontWeight="medium">
                     Jump to message →
                   </Text>
                 </Box>
@@ -237,30 +299,47 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
 
         {mode === 'info' && (
           <Stack gap={5}>
-            {/* Profile / Group Avatar Block */}
+            {/* Group Identity Block */}
             <Flex direction="column" align="center" textAlign="center" pb={4} borderBottom="1px solid #f1f5f9">
-              <Flex
-                w="72px"
-                h="72px"
-                borderRadius="full"
-                bg={activeAvatarColor}
-                color="white"
-                fontSize="xl"
-                fontWeight="bold"
-                align="center"
-                justify="center"
-                mb={3}
-              >
-                {getInitials(activeTitle)}
-              </Flex>
+              {companyLogo ? (
+                <Box
+                  w="74px"
+                  h="74px"
+                  borderRadius="full"
+                  overflow="hidden"
+                  border="2px solid #e2e8f0"
+                  mb={3}
+                  bg="white"
+                >
+                  <img
+                    src={companyLogo}
+                    alt={groupName}
+                    referrerPolicy="no-referrer"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                </Box>
+              ) : (
+                <Flex
+                  w="74px"
+                  h="74px"
+                  borderRadius="full"
+                  bg={groupAvatarColor}
+                  color="white"
+                  align="center"
+                  justify="center"
+                  mb={3}
+                >
+                  <Users size={30} />
+                </Flex>
+              )}
 
-              {editingGroup && activeGroup ? (
+              {editingGroup ? (
                 <Stack gap={2} w="100%">
                   <Input
                     size="xs"
                     value={editGroupName}
                     onChange={(e) => setEditGroupName(e.target.value)}
-                    placeholder="Group name"
+                    placeholder="Group subject"
                   />
                   <Input
                     size="xs"
@@ -269,11 +348,14 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                     placeholder="Group description"
                   />
                   <Flex justify="center" gap={2}>
-                    <Button size="xs" variant="outline" onClick={() => setEditingGroup(false)}>Cancel</Button>
+                    <Button size="xs" variant="outline" onClick={() => setEditingGroup(false)}>
+                      Cancel
+                    </Button>
                     <Button
                       size="xs"
                       bg="#00a884"
                       color="white"
+                      _hover={{ bg: '#008f72' }}
                       onClick={() => {
                         if (editGroupName.trim()) {
                           onUpdateGroup({ name: editGroupName.trim(), description: editGroupDesc.trim() });
@@ -287,37 +369,40 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                 </Stack>
               ) : (
                 <>
-                  <Flex align="center" gap={1.5}>
-                    <Heading size="sm" color="#0f172a">{activeTitle}</Heading>
-                    {activeGroup && !activeGroup.isSystem && (
+                  <Flex align="center" gap={1.5} justify="center">
+                    <Heading size="sm" color="#0f172a">{groupName}</Heading>
+                    {canEditGroup && (
                       <Box
                         as="button"
                         onClick={() => {
-                          setEditGroupName(activeGroup.name);
-                          setEditGroupDesc(activeGroup.description);
+                          setEditGroupName(groupName);
+                          setEditGroupDesc(groupDescription);
                           setEditingGroup(true);
                         }}
                         cursor="pointer"
                         color="#64748b"
                         _hover={{ color: '#0f172a' }}
-                        title="Edit group info"
+                        title="Edit group subject & description"
+                        aria-label="Edit group info"
                       >
                         <Pencil size={13} />
                       </Box>
                     )}
                   </Flex>
-                  <Text fontSize="xs" color="#64748b" mt={1}>{activeSubtitle}</Text>
-                  {activeDirectEmployee && (
-                    <Text fontSize="11px" color="#475569" mt={1}>
-                      {activeDirectEmployee.email} {activeDirectEmployee.phone ? `· ${activeDirectEmployee.phone}` : ''}
+                  <Text fontSize="11px" color="#64748b" mt={1}>
+                    Group · {allParticipants.length} participants{onlineCount > 0 ? ` · ${onlineCount} online` : ''}
+                  </Text>
+                  {groupDescription && (
+                    <Text fontSize="xs" color="#475569" mt={2} lineHeight="1.45">
+                      {groupDescription}
                     </Text>
                   )}
                 </>
               )}
             </Flex>
 
-            {/* Quick Preferences */}
-            <Stack gap={1.5}>
+            {/* Group Notification Control */}
+            <Box>
               <Flex
                 as="button"
                 w="100%"
@@ -332,49 +417,13 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
               >
                 <Flex align="center" gap={2.5} color="#334155">
                   {isMuted ? <BellOff size={15} /> : <Bell size={15} />}
-                  <Text fontSize="xs" fontWeight="medium">{isMuted ? 'Unmute notifications' : 'Mute notifications'}</Text>
+                  <Text fontSize="xs" fontWeight="medium">
+                    {isMuted ? 'Unmute group notifications' : 'Mute group notifications'}
+                  </Text>
                 </Flex>
                 <Text fontSize="11px" color="#64748b">{isMuted ? 'Muted' : 'On'}</Text>
               </Flex>
-
-              <Flex
-                as="button"
-                w="100%"
-                justify="space-between"
-                align="center"
-                px={3}
-                py={2}
-                borderRadius="8px"
-                _hover={{ bg: '#f8fafc' }}
-                cursor="pointer"
-                onClick={onTogglePin}
-              >
-                <Flex align="center" gap={2.5} color="#334155">
-                  <Pin size={15} />
-                  <Text fontSize="xs" fontWeight="medium">{isPinned ? 'Unpin conversation' : 'Pin conversation'}</Text>
-                </Flex>
-                <Text fontSize="11px" color="#64748b">{isPinned ? 'Pinned' : 'No'}</Text>
-              </Flex>
-
-              <Flex
-                as="button"
-                w="100%"
-                justify="space-between"
-                align="center"
-                px={3}
-                py={2}
-                borderRadius="8px"
-                _hover={{ bg: '#f8fafc' }}
-                cursor="pointer"
-                onClick={onToggleArchive}
-              >
-                <Flex align="center" gap={2.5} color="#334155">
-                  <Archive size={15} />
-                  <Text fontSize="xs" fontWeight="medium">{isArchived ? 'Unarchive chat' : 'Archive chat'}</Text>
-                </Flex>
-                <Text fontSize="11px" color="#64748b">{isArchived ? 'Archived' : 'Active'}</Text>
-              </Flex>
-            </Stack>
+            </Box>
 
             {/* Shared Media, Docs & Links */}
             <Box pt={3} borderTop="1px solid #f1f5f9">
@@ -402,9 +451,11 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                 ))}
               </Flex>
 
-              {mediaTab === 'media' && (
-                mediaMessages.length === 0 ? (
-                  <Text fontSize="11px" color="#94a3b8" textAlign="center" py={3}>No shared photos yet.</Text>
+              {mediaTab === 'media' &&
+                (mediaMessages.length === 0 ? (
+                  <Text fontSize="11px" color="#94a3b8" textAlign="center" py={3}>
+                    No shared photos yet.
+                  </Text>
                 ) : (
                   <Flex flexWrap="wrap" gap={2}>
                     {mediaMessages.map((m) => (
@@ -427,12 +478,13 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                       </Box>
                     ))}
                   </Flex>
-                )
-              )}
+                ))}
 
-              {mediaTab === 'docs' && (
-                docMessages.length === 0 ? (
-                  <Text fontSize="11px" color="#94a3b8" textAlign="center" py={3}>No shared documents yet.</Text>
+              {mediaTab === 'docs' &&
+                (docMessages.length === 0 ? (
+                  <Text fontSize="11px" color="#94a3b8" textAlign="center" py={3}>
+                    No shared documents yet.
+                  </Text>
                 ) : (
                   <Stack gap={1.5}>
                     {docMessages.map((m) => (
@@ -446,21 +498,31 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                         border="1px solid #e2e8f0"
                       >
                         <Box minW="0" flex="1" mr={2}>
-                          <Text fontSize="11px" fontWeight="semibold" color="#0f172a" truncate>{m.attachmentName}</Text>
-                          <Text fontSize="10px" color="#64748b">{m.attachmentSize || 'File'} · {m.sender}</Text>
+                          <Text fontSize="11px" fontWeight="semibold" color="#0f172a" truncate>
+                            {m.attachmentName}
+                          </Text>
+                          <Text fontSize="10px" color="#64748b">
+                            {m.attachmentSize || 'File'} · {m.sender}
+                          </Text>
                         </Box>
-                        <Button size="xs" variant="ghost" onClick={() => onDownloadAttachment(m.attachmentName!, m.attachmentData)}>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => onDownloadAttachment(m.attachmentName!, m.attachmentData)}
+                          aria-label={`Download ${m.attachmentName}`}
+                        >
                           <Download size={13} />
                         </Button>
                       </Flex>
                     ))}
                   </Stack>
-                )
-              )}
+                ))}
 
-              {mediaTab === 'links' && (
-                linkItems.length === 0 ? (
-                  <Text fontSize="11px" color="#94a3b8" textAlign="center" py={3}>No shared links yet.</Text>
+              {mediaTab === 'links' &&
+                (linkItems.length === 0 ? (
+                  <Text fontSize="11px" color="#94a3b8" textAlign="center" py={3}>
+                    No shared links yet.
+                  </Text>
                 ) : (
                   <Stack gap={1.5}>
                     {linkItems.map((item, idx) => (
@@ -473,22 +535,23 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
                         >
                           {item.url}
                         </a>
-                        <Text fontSize="10px" color="#64748b" mt={0.5}>{item.message.sender} · {item.message.timestamp}</Text>
+                        <Text fontSize="10px" color="#64748b" mt={0.5}>
+                          {item.message.sender} · {item.message.timestamp}
+                        </Text>
                       </Box>
                     ))}
                   </Stack>
-                )
-              )}
+                ))}
             </Box>
 
-            {/* Starred in This Chat */}
-            {channelStarred.length > 0 && (
+            {/* Starred in This Group */}
+            {starredMessages.length > 0 && (
               <Box pt={3} borderTop="1px solid #f1f5f9">
                 <Text fontSize="xs" fontWeight="bold" color="#0f172a" mb={2}>
-                  Starred in this chat ({channelStarred.length})
+                  Starred Messages ({starredMessages.length})
                 </Text>
                 <Stack gap={1.5}>
-                  {channelStarred.slice(0, 4).map((m) => (
+                  {starredMessages.slice(0, 4).map((m) => (
                     <Box
                       key={m.id}
                       p={2}
@@ -507,148 +570,122 @@ export const ChatInfoDrawer: React.FC<ChatInfoDrawerProps> = ({
             )}
 
             {/* Group Participants */}
-            {activeGroup && (
-              <Box pt={3} borderTop="1px solid #f1f5f9">
-                <Flex justify="space-between" align="center" mb={2}>
-                  <Flex align="center" gap={1.5}>
-                    <Users size={14} color="#475569" />
-                    <Text fontSize="xs" fontWeight="bold" color="#0f172a">
-                      Participants ({groupMembersList.length})
-                    </Text>
-                  </Flex>
-                  {!activeGroup.isSystem && nonMembers.length > 0 && (
-                    <Button size="xs" variant="ghost" color="#00a884" onClick={() => setAddingMember((v) => !v)}>
-                      <UserPlus size={13} /> Add
-                    </Button>
-                  )}
+            <Box pt={3} borderTop="1px solid #f1f5f9">
+              <Flex justify="space-between" align="center" mb={2}>
+                <Flex align="center" gap={1.5}>
+                  <Users size={14} color="#475569" />
+                  <Text fontSize="xs" fontWeight="bold" color="#0f172a">
+                    {allParticipants.length} Participants
+                  </Text>
                 </Flex>
+                {onlineCount > 0 && (
+                  <Text fontSize="11px" color="#008069" fontWeight="medium">
+                    {onlineCount} online
+                  </Text>
+                )}
+              </Flex>
 
-                {addingMember && !activeGroup.isSystem && (
-                  <Box mb={2.5} p={2} bg="#f0fdf4" borderRadius="8px" border="1px solid #bbf7d0">
-                    <Text fontSize="10px" fontWeight="bold" color="#166534" mb={1.5}>Click colleague to add</Text>
-                    <Stack gap={1} maxH="120px" overflowY="auto">
-                      {nonMembers.map((emp) => (
-                        <Flex
-                          key={emp.id}
-                          justify="space-between"
-                          align="center"
-                          px={2}
-                          py={1}
-                          borderRadius="6px"
-                          bg="white"
-                          cursor="pointer"
-                          _hover={{ bg: '#dcfce7' }}
-                          onClick={() => {
-                            onUpdateGroup({ members: Array.from(new Set([...groupMembersList, emp.name])) });
-                          }}
-                        >
-                          <Text fontSize="11px" fontWeight="medium" color="#0f172a">{emp.name}</Text>
-                          <Text fontSize="10px" color="#00a884" fontWeight="bold">+ Add</Text>
-                        </Flex>
-                      ))}
-                    </Stack>
+              <Flex align="center" gap={2} px={2.5} py={1.5} bg="#f1f5f9" borderRadius="8px" mb={2.5}>
+                <Search size={13} color="#64748b" />
+                <Input
+                  size="xs"
+                  variant="flushed"
+                  border="none"
+                  placeholder="Search participants..."
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  fontSize="xs"
+                />
+                {memberSearch && (
+                  <Box as="button" onClick={() => setMemberSearch('')} cursor="pointer" color="#64748b">
+                    <X size={12} />
                   </Box>
                 )}
+              </Flex>
 
-                <Stack gap={1}>
-                  {groupMembersList.map((memberName) => {
-                    const emp = employees.find((e) => e.name === memberName);
-                    const isOnline = onlineNames.has(memberName.toLowerCase());
-                    const isSelf = memberName === currentUserName;
-                    return (
-                      <Flex
-                        key={memberName}
-                        align="center"
-                        justify="space-between"
-                        px={2}
-                        py={1.5}
-                        borderRadius="8px"
-                        _hover={{ bg: '#f8fafc' }}
-                      >
-                        <Flex align="center" gap={2} minW="0">
-                          <Box position="relative" flexShrink={0}>
-                            <Flex
-                              w="28px"
-                              h="28px"
-                              borderRadius="full"
-                              bg={getSenderColor(memberName)}
-                              color="white"
-                              fontSize="10px"
-                              fontWeight="bold"
-                              align="center"
-                              justify="center"
-                            >
-                              {getInitials(memberName)}
-                            </Flex>
-                            {isOnline && (
-                              <Box
-                                position="absolute"
-                                bottom="0"
-                                right="0"
-                                w="8px"
-                                h="8px"
-                                borderRadius="full"
-                                bg="#22c55e"
-                                border="1.5px solid white"
-                              />
-                            )}
-                          </Box>
-                          <Box minW="0">
-                            <Text fontSize="xs" fontWeight="medium" color="#0f172a" truncate>
-                              {isSelf ? `${memberName} (You)` : memberName}
-                            </Text>
-                            <Text fontSize="10px" color="#64748b" truncate>
-                              {emp?.role || emp?.department || 'Team Member'}
-                            </Text>
-                          </Box>
-                        </Flex>
-
-                        {!isSelf && (
-                          <Flex gap={1}>
-                            <Button
-                              size="xs"
-                              variant="ghost"
-                              color="#0284c7"
-                              onClick={() => onStartDirectChat(memberName)}
-                            >
-                              Message
-                            </Button>
-                            {!activeGroup.isSystem && (
-                              <Button
-                                size="xs"
-                                variant="ghost"
-                                colorPalette="red"
-                                onClick={() =>
-                                  onUpdateGroup({
-                                    members: groupMembersList.filter((m) => m !== memberName)
-                                  })
-                                }
-                              >
-                                <X size={12} />
-                              </Button>
-                            )}
+              <Stack gap={1}>
+                {filteredParticipants.length === 0 ? (
+                  <Text fontSize="xs" color="#94a3b8" textAlign="center" py={3}>
+                    No matching participants.
+                  </Text>
+                ) : (
+                  filteredParticipants.map((member) => (
+                    <Flex
+                      key={member.name}
+                      align="center"
+                      justify="space-between"
+                      px={2}
+                      py={1.5}
+                      borderRadius="8px"
+                      _hover={{ bg: '#f8fafc' }}
+                    >
+                      <Flex align="center" gap={2.5} minW="0" flex="1">
+                        <Box position="relative" flexShrink={0}>
+                          <Flex
+                            w="32px"
+                            h="32px"
+                            borderRadius="full"
+                            bg={getSenderColor(member.name)}
+                            color="white"
+                            fontSize="10px"
+                            fontWeight="bold"
+                            align="center"
+                            justify="center"
+                          >
+                            {getInitials(member.name)}
                           </Flex>
-                        )}
+                          {member.isOnline && (
+                            <Box
+                              position="absolute"
+                              bottom="0"
+                              right="0"
+                              w="9px"
+                              h="9px"
+                              borderRadius="full"
+                              bg="#22c55e"
+                              border="1.5px solid white"
+                              title="Online"
+                            />
+                          )}
+                        </Box>
+                        <Box minW="0">
+                          <Text fontSize="xs" fontWeight="semibold" color="#0f172a" truncate>
+                            {member.isSelf ? `${member.name} (You)` : member.name}
+                          </Text>
+                          <Text fontSize="10px" color="#64748b" truncate>
+                            {member.role}
+                            {member.isAdmin ? ' · Group Admin' : ''}
+                          </Text>
+                        </Box>
                       </Flex>
-                    );
-                  })}
-                </Stack>
-              </Box>
-            )}
 
-            {/* Danger / Export Actions */}
+                      {!member.isSelf && (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          color="#008069"
+                          px={2}
+                          flexShrink={0}
+                          onClick={() => onMentionMember(member.name)}
+                          title={`Mention @${member.name} in group`}
+                        >
+                          <AtSign size={12} /> Tag
+                        </Button>
+                      )}
+                    </Flex>
+                  ))
+                )}
+              </Stack>
+            </Box>
+
+            {/* Export / Clear Actions */}
             <Stack gap={1.5} pt={3} borderTop="1px solid #f1f5f9">
               <Button size="xs" variant="outline" justifyContent="flex-start" onClick={onExportChat}>
-                <Download size={14} /> Export Chat Transcript (.txt)
+                <Download size={14} /> Export Group Chat (.txt)
               </Button>
               <Button size="xs" variant="outline" colorPalette="red" justifyContent="flex-start" onClick={onClearChat}>
                 <Trash2 size={14} /> Clear Chat Messages (For Me)
               </Button>
-              {activeGroup && !activeGroup.isSystem && (
-                <Button size="xs" variant="ghost" colorPalette="red" justifyContent="flex-start" onClick={onLeaveGroup}>
-                  <LogOut size={14} /> Exit Group
-                </Button>
-              )}
             </Stack>
           </Stack>
         )}

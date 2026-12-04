@@ -849,6 +849,22 @@ export interface PurchaseOrder {
     createdAt: string;
   }>;
   items: PurchaseOrderItem[];
+  // Purchase category (procurement goods vs vendor services / maintenance & repairs)
+  purchaseType?: 'procurement' | 'vendor_service';
+  serviceCategory?: string;
+  // Accounts Department review, verification & payment authorization workflow
+  // Note: PO approval or receipt is NEVER treated as proof of payment.
+  accountsStatus?: 'not_submitted' | 'pending_accounts_review' | 'accounts_verified' | 'accounts_authorized' | 'accounts_rejected' | 'info_requested';
+  accountsSubmittedBy?: string;
+  accountsSubmittedAt?: string;
+  accountsReviewedBy?: string;
+  accountsReviewedAt?: string;
+  accountsReviewNotes?: string;
+  accountsAuthorizedBy?: string;
+  accountsAuthorizedAt?: string;
+  // Derived exclusively from recorded Paid Payment Vouchers
+  paymentStatus?: 'unpaid' | 'partially_paid' | 'paid';
+  totalPaidAmount?: number;
   createdAt?: string;
 }
 
@@ -922,6 +938,7 @@ export interface LoanPaymentRecord {
 
 export interface EmployeeLoan {
   id: number;
+  companyId?: number;
   employeeId: number;
   employeeName: string;
   totalAmount: number;
@@ -929,7 +946,93 @@ export interface EmployeeLoan {
   repaidAmount: number;
   status: 'Active' | 'Settled';
   startDate: string;
+  loanApplicationId?: number;
+  applicationNo?: string;
+  purpose?: string;
+  repaymentMonths?: number;
+  approvedBy?: string;
+  approvedAt?: string;
   paymentHistory?: LoanPaymentRecord[];
+}
+
+export interface LoanApprovalStage {
+  id: number;
+  companyId?: number;
+  stageOrder: number;
+  stageName: string;
+  approverRole: UserRole | string;
+  approverUserId?: number;
+  approverName?: string;
+  minAmount?: number;
+  maxAmount?: number;
+  isActive: boolean;
+  requiresComment?: boolean;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface LoanSupportingDocument {
+  id: string;
+  name: string;
+  size: string;
+  type: string;
+  data?: string;
+  documentVaultId?: number;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
+export interface LoanApprovalHistoryEntry {
+  id: number;
+  stageOrder: number;
+  stageName: string;
+  action: 'Submitted' | 'Approved' | 'Rejected' | 'Info Requested' | 'Info Provided' | 'Final Approved' | 'Cancelled';
+  actorUserId?: number;
+  actorName: string;
+  actorRole: string;
+  comments?: string;
+  timestamp: string;
+}
+
+export type StaffLoanApplicationStatus =
+  | 'Submitted'
+  | 'In Review'
+  | 'Info Requested'
+  | 'Approved'
+  | 'Rejected'
+  | 'Cancelled';
+
+export interface StaffLoanApplication {
+  id: number;
+  companyId?: number;
+  applicationNo: string;
+  employeeId: number;
+  employeeCode?: string;
+  employeeName: string;
+  department?: string;
+  applicantUserId?: number;
+  requestedAmount: number;
+  purpose: string;
+  repaymentMonths: number;
+  monthlyInstallment: number;
+  proposedStartDate: string;
+  status: StaffLoanApplicationStatus;
+  currentStageOrder?: number;
+  currentStageName?: string;
+  currentApproverRole?: string;
+  currentApproverUserId?: number;
+  totalStages: number;
+  attachments: LoanSupportingDocument[];
+  approvalHistory: LoanApprovalHistoryEntry[];
+  infoRequestNote?: string;
+  infoResponseNote?: string;
+  linkedLoanId?: number;
+  finalApprovedBy?: string;
+  finalApprovedAt?: string;
+  rejectionReason?: string;
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface PayrollCalculationItem {
@@ -1339,6 +1442,7 @@ export interface Vehicle {
 
 export interface MaintenanceRecord {
   id: number;
+  companyId?: number;
   assetType: 'Equipment' | 'Vehicle';
   assetId: number;
   assetName: string;
@@ -1350,6 +1454,11 @@ export interface MaintenanceRecord {
   partsReplaced?: string;
   nextServiceDate?: string;
   status: 'completed' | 'scheduled' | 'in_progress';
+  supplierId?: number;
+  vendorName?: string;
+  invoiceReference?: string;
+  paymentStatus?: 'unpaid' | 'partially_paid' | 'paid';
+  totalPaidAmount?: number;
   createdAt?: string;
 }
 
@@ -1460,3 +1569,93 @@ export interface AuthSessionLog {
   status: 'Success' | 'Failed' | 'Terminated' | 'Expired';
   notes?: string;
 }
+
+export type PaymentVoucherType = 'procurement' | 'vendor_service';
+
+export type PaymentVoucherStatus =
+  | 'Prepared'
+  | 'Under Review'
+  | 'Approved'
+  | 'Paid'
+  | 'Rejected'
+  | 'Cancelled';
+
+export type PaymentVoucherMethod =
+  | 'Bank Transfer'
+  | 'Cheque'
+  | 'Cash'
+  | 'Online Banking / NIP'
+  | 'Corporate Card'
+  | 'Letter of Credit';
+
+export interface PaymentVoucherAttachment {
+  id: string;
+  name: string;
+  size: string;
+  type: string;
+  category?: 'Invoice' | 'Receipt' | 'Delivery Note' | 'Service Report' | 'Payment Proof' | 'Supporting Document';
+  data?: string;
+  documentVaultId?: number;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
+export interface PaymentVoucherAuditStep {
+  id: number;
+  action: 'Prepared' | 'Submitted for Review' | 'Reviewed & Verified' | 'Approved' | 'Payment Recorded' | 'Rejected' | 'Cancelled' | 'Document Attached';
+  actorName: string;
+  actorRole: string;
+  comments?: string;
+  timestamp: string;
+}
+
+export interface PaymentVoucher {
+  id: number;
+  companyId?: number;
+  voucherNumber: string;
+  voucherType: PaymentVoucherType;
+  supplierId?: number;
+  vendorName: string;
+  vendorContact?: string;
+  vendorBankDetails?: string;
+  purchaseOrderId?: number;
+  poNumber?: string;
+  goodsReceivedNoteId?: number;
+  grnNumber?: string;
+  supplierInvoiceId?: number;
+  invoiceNumber?: string;
+  maintenanceRecordId?: number;
+  serviceReference?: string;
+  serviceCategory?: string;
+  projectId?: number;
+  projectName?: string;
+  paymentPurpose: string;
+  amount: number;
+  currency: string;
+  voucherDate: string;
+  paymentDate?: string;
+  paymentMethod: PaymentVoucherMethod | string;
+  referenceNumber?: string;
+  status: PaymentVoucherStatus;
+  preparedBy: string;
+  preparedByRole?: string;
+  preparedAt: string;
+  reviewedBy?: string;
+  reviewedByRole?: string;
+  reviewedAt?: string;
+  reviewNotes?: string;
+  approvedBy?: string;
+  approvedByRole?: string;
+  approvedAt?: string;
+  approvalNotes?: string;
+  paidBy?: string;
+  paidByRole?: string;
+  paidAt?: string;
+  paymentNotes?: string;
+  rejectionReason?: string;
+  attachments: PaymentVoucherAttachment[];
+  auditTrail: PaymentVoucherAuditStep[];
+  createdAt: string;
+  updatedAt?: string;
+}
+

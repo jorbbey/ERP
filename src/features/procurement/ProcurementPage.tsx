@@ -6,7 +6,6 @@ import {
   Text,
   Heading,
   Button,
-  Badge,
   Card,
   Stack
 } from '@chakra-ui/react';
@@ -16,6 +15,7 @@ import { PurchaseOrdersTab } from './components/PurchaseOrdersTab';
 import { GoodsReceivedNotesTab } from './components/GoodsReceivedNotesTab';
 import { SuppliersTab } from './components/SuppliersTab';
 import { ProcurementAnalyticsTab } from './components/ProcurementAnalyticsTab';
+import { PaymentVouchersTab } from '../accounting/components/PaymentVouchersTab';
 import { PageActionGuide } from '../../components/common/PageActionGuide';
 import { HelpTip } from '../../components/common/InfoTooltip';
 import {
@@ -24,21 +24,29 @@ import {
   Building2,
   BarChart3,
   Download,
-  Plus
+  Receipt
 } from 'lucide-react';
 
 export const ProcurementPage: React.FC = () => {
   const location = useLocation();
   const prefillRequisitionId = (location.state as any)?.prefillRequisitionId;
-  const { purchaseOrders, goodsReceivedNotes, suppliers } = useERP();
+  const { purchaseOrders, goodsReceivedNotes, suppliers, paymentVouchers } = useERP();
 
-  const [activeTab, setActiveTab] = useState<'pos' | 'grn' | 'suppliers' | 'analytics'>('pos');
+  const [activeTab, setActiveTab] = useState<'pos' | 'grn' | 'vouchers' | 'suppliers' | 'analytics'>('pos');
   const [grnTargetPO, setGrnTargetPO] = useState<PurchaseOrder | null>(null);
+  const [voucherTargetPOId, setVoucherTargetPOId] = useState<number | undefined>(undefined);
 
   const handleOpenCreateGRNForPO = (po: PurchaseOrder) => {
     setGrnTargetPO(po);
     setActiveTab('grn');
   };
+
+  const handleOpenCreateVoucherForPO = (po: PurchaseOrder) => {
+    setVoucherTargetPOId(po.id);
+    setActiveTab('vouchers');
+  };
+
+  const procurementVouchersCount = paymentVouchers.filter(v => v.voucherType === 'procurement').length;
 
   return (
     <Stack gap={6}>
@@ -53,12 +61,12 @@ export const ProcurementPage: React.FC = () => {
               <Box>
                 <Flex align="center" gap={2}>
                   <Heading size="lg" color="#0f172a" fontWeight="bold">
-                    Procurement & Materials Supply Chain
+                    Procurement &amp; Materials Supply Chain
                   </Heading>
-                  <HelpTip label="End-to-end vendor purchasing lifecycle linked directly to approved Site Requisitions, Warehouse Stock GRNs, and Accounting Payables." />
+                  <HelpTip label="End-to-end vendor purchasing lifecycle linked directly to approved Site Requisitions, Warehouse Stock GRNs, Accounts PO review, and Payment Vouchers." />
                 </Flex>
                 <Text fontSize="xs" color="#64748b" mt={0.5}>
-                  Vendor purchase orders, site Goods Received Notes (GRN), supplier registries, and material spend tracking.
+                  Vendor purchase orders, Accounts verification, Goods Received Notes (GRN), linked payment vouchers, and supplier registries.
                 </Text>
               </Box>
             </Flex>
@@ -95,7 +103,7 @@ export const ProcurementPage: React.FC = () => {
             onClick={() => setActiveTab('pos')}
           >
             <ShoppingCart size={15} /> Purchase Orders ({purchaseOrders.length})
-            <HelpTip label="Create, review, approve, flag, reject, or print supplier Purchase Orders linked to site projects or requisitions." />
+            <HelpTip label="Create, review, route to Accounts, approve, or print supplier Purchase Orders linked to site projects or requisitions." />
           </Button>
 
           <Button
@@ -106,6 +114,16 @@ export const ProcurementPage: React.FC = () => {
           >
             <PackageCheck size={15} /> Goods Received Notes ({goodsReceivedNotes.length})
             <HelpTip label="Inspect and log physical vendor deliveries against open POs, automatically updating Warehouse inventory." />
+          </Button>
+
+          <Button
+            size="sm"
+            variant={activeTab === 'vouchers' ? 'solid' : 'ghost'}
+            colorPalette={activeTab === 'vouchers' ? 'blue' : 'gray'}
+            onClick={() => setActiveTab('vouchers')}
+          >
+            <Receipt size={15} /> Payment Vouchers ({procurementVouchersCount})
+            <HelpTip label="Unified Payment Vouchers shared directly with Accounting. A PO is never proof of payment—only a Paid Payment Voucher confirms settlement." />
           </Button>
 
           <Button
@@ -124,7 +142,7 @@ export const ProcurementPage: React.FC = () => {
             colorPalette={activeTab === 'analytics' ? 'blue' : 'gray'}
             onClick={() => setActiveTab('analytics')}
           >
-            <BarChart3 size={15} /> Spend & Compliance Analytics
+            <BarChart3 size={15} /> Spend &amp; Compliance Analytics
             <HelpTip label="Vendor spend concentration, PO approval turnaround, and fulfillment rate metrics." />
           </Button>
         </Flex>
@@ -133,37 +151,38 @@ export const ProcurementPage: React.FC = () => {
       {/* Plain-English Guided Workflow */}
       <PageActionGuide
         storageKey="procurement_page_guide"
-        title="How Purchasing & Supplier Orders Work"
-        goalDescription="Procurement is how your company orders bulk construction materials from external suppliers. It connects formal Purchase Orders (what you ordered) to Goods Received Notes (what actually arrived at your warehouse or site)."
+        title="How Purchasing, Accounts Verification & Payments Work"
+        goalDescription="Procurement manages material orders and vendor services. Purchase Orders pass through Accounts verification and authorization, and actual settlement is documented exclusively via Payment Vouchers."
         steps={[
           {
             stepNumber: 1,
             title: "Create Purchase Order (PO)",
-            description: "Issue a Purchase Order specifying vendor, items, agreed pricing, and expected delivery date."
+            description: "Issue a Purchase Order for materials or vendor maintenance/repair services with agreed pricing and terms."
           },
           {
             stepNumber: 2,
-            title: "Vendor Delivers Goods",
-            description: "The supplier delivers materials to your site or warehouse along with their delivery note."
+            title: "Accounts Review & Authorization",
+            description: "Route the PO to the Accounts department to verify pricing, budget allocation, and payment authorization."
           },
           {
             stepNumber: 3,
-            title: "Record Goods Received Note (GRN)",
-            description: "Inspect items, check condition, and log received quantities to automatically update warehouse stock."
+            title: "Record Delivery (GRN) or Service Completion",
+            description: "Inspect delivered goods via GRN (or verify vendor service completion) to confirm receipt."
           },
           {
             stepNumber: 4,
-            title: "3-Way Match & Pay",
-            description: "Finance matches the PO, GRN, and vendor invoice before releasing payment to prevent overbilling."
+            title: "Generate & Disburse Payment Voucher",
+            description: "Accounts prepares, reviews, approves, and marks the Payment Voucher as Paid with supporting invoice and receipt."
           }
         ]}
-        tip="Want to receive goods against an active order? In the Purchase Orders tab, click 'Receive Delivery (GRN)' on any approved PO."
+        tip="A Purchase Order is an order commitment only—never proof of payment. Track verified disbursements in the Payment Vouchers tab."
       />
 
       {/* Tab Panels */}
       {activeTab === 'pos' && (
         <PurchaseOrdersTab
           onOpenCreateGRNForPO={handleOpenCreateGRNForPO}
+          onOpenCreateVoucherForPO={handleOpenCreateVoucherForPO}
           prefillRequisitionId={prefillRequisitionId}
         />
       )}
@@ -172,6 +191,14 @@ export const ProcurementPage: React.FC = () => {
         <GoodsReceivedNotesTab
           preSelectedPO={grnTargetPO}
           onClearPreSelectedPO={() => setGrnTargetPO(null)}
+        />
+      )}
+
+      {activeTab === 'vouchers' && (
+        <PaymentVouchersTab
+          defaultTypeFilter="procurement"
+          initialCreatePOId={voucherTargetPOId}
+          onClearPrefill={() => setVoucherTargetPOId(undefined)}
         />
       )}
 

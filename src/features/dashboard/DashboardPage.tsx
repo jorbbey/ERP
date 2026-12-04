@@ -41,6 +41,8 @@ import {
 import { HelpTip } from '../../components/common/InfoTooltip';
 import { normalizeRoleName } from '../../services/rbacService';
 import { ensurePayslipBreakdown } from '../../services/payrollService';
+import { loanWorkflowService } from '../../services/loanWorkflowService';
+import { LoanApplicationDetailModal, LoanApplicationModal } from '../hr/components/LoanApplicationsSubTab';
 import type { Payslip } from '../../types';
 
 export const DashboardPage: React.FC = () => {
@@ -68,12 +70,17 @@ export const DashboardPage: React.FC = () => {
     leaves,
     salaryAdvances,
     leaveBalances,
+    staffLoanApplications,
+    employeeLoans,
+    effectivePermissions,
     auditLogs,
     projectActivities,
     authLogs
   } = useERP();
 
   const [viewingPersonalSlip, setViewingPersonalSlip] = useState<Payslip | null>(null);
+  const [showLoanApplyModal, setShowLoanApplyModal] = useState(false);
+  const [viewingLoanAppId, setViewingLoanAppId] = useState<number | null>(null);
 
   const normalizedRole = normalizeRoleName(activeRole);
   const isSuperAdmin = normalizeRoleName(currentUser?.role) === 'Super Admin';
@@ -143,6 +150,35 @@ export const DashboardPage: React.FC = () => {
     if (!linkedEmployee) return undefined;
     return leaveBalances.find(lb => lb.employeeId === linkedEmployee.id);
   }, [leaveBalances, linkedEmployee]);
+
+  const myLoanApplications = useMemo(() => {
+    if (!linkedEmployee && !currentUser) return [];
+    return staffLoanApplications.filter(
+      a =>
+        (linkedEmployee && Number(a.employeeId) === Number(linkedEmployee.id)) ||
+        (currentUser?.id && a.applicantUserId && Number(a.applicantUserId) === Number(currentUser.id))
+    );
+  }, [staffLoanApplications, linkedEmployee, currentUser]);
+
+  const myLoanApprovalsQueue = useMemo(() => {
+    return staffLoanApplications.filter(a =>
+      loanWorkflowService.canUserActOnApplication(a, {
+        userId: currentUser?.id,
+        role: activeRole,
+        effectivePermissions
+      })
+    );
+  }, [staffLoanApplications, currentUser?.id, activeRole, effectivePermissions]);
+
+  const myActiveLoans = useMemo(() => {
+    if (!linkedEmployee) return [];
+    return employeeLoans.filter(l => Number(l.employeeId) === Number(linkedEmployee.id) && l.status === 'Active');
+  }, [employeeLoans, linkedEmployee]);
+
+  const viewingLoanApp = useMemo(
+    () => staffLoanApplications.find(a => a.id === viewingLoanAppId) || null,
+    [staffLoanApplications, viewingLoanAppId]
+  );
 
   // Role-filtered real live activity feed (no hardcoded mock entries)
   const visibleActivityFeed = useMemo(() => {
@@ -940,6 +976,94 @@ export const DashboardPage: React.FC = () => {
           </Card.Root>
         )}
 
+        {/* Employee Self-Service: Staff Loans & Applications */}
+        <Card.Root bg="#ffffff" borderRadius="16px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
+          <Flex justify="space-between" align="center" pb={3} borderBottom="1px solid #e2e8f0">
+            <Flex align="center" gap={2}>
+              <Wallet size={17} color="#2563eb" />
+              <Heading size="sm" color="#0f172a" fontWeight="bold">Staff Loans &amp; Self-Service</Heading>
+            </Flex>
+            <Button size="xs" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => setShowLoanApplyModal(true)}>
+              + Apply for Loan
+            </Button>
+          </Flex>
+          <Stack gap={2.5} mt={3}>
+            {myLoanApprovalsQueue.length > 0 && (
+              <Box p={2.5} bg="#eff6ff" borderRadius="10px" border="1px solid #bfdbfe">
+                <Flex justify="space-between" align="center" mb={1}>
+                  <Text fontSize="11px" fontWeight="bold" color="#1d4ed8">
+                    {myLoanApprovalsQueue.length} Loan Application{myLoanApprovalsQueue.length > 1 ? 's' : ''} Awaiting Your Approval
+                  </Text>
+                  <Button size="xs" variant="ghost" color="#1d4ed8" onClick={() => setViewingLoanAppId(myLoanApprovalsQueue[0].id)}>
+                    Review →
+                  </Button>
+                </Flex>
+                <Text fontSize="11px" color="#334155" lineClamp={1}>
+                  Next: {myLoanApprovalsQueue[0].employeeName} — {currency}{myLoanApprovalsQueue[0].requestedAmount.toLocaleString()} ({myLoanApprovalsQueue[0].currentStageName})
+                </Text>
+              </Box>
+            )}
+
+            {myActiveLoans.length > 0 && (
+              <Box p={2.5} bg="#f0fdf4" borderRadius="10px" border="1px solid #bbf7d0">
+                <Text fontSize="10px" fontWeight="bold" color="#166534" mb={1}>MY ACTIVE PAYROLL LOANS ({myActiveLoans.length})</Text>
+                {myActiveLoans.slice(0, 2).map(loan => (
+                  <Flex key={loan.id} justify="space-between" align="center" fontSize="xs" py={0.5}>
+                    <Text color="#0f172a" fontWeight="semibold">{loan.applicationNo || `Loan #${loan.id}`}</Text>
+                    <Text color="#047857" fontFamily="mono" fontWeight="bold">
+                      Bal: {currency}{Math.max(0, loan.totalAmount - loan.repaidAmount).toLocaleString()}
+                    </Text>
+                  </Flex>
+                ))}
+              </Box>
+            )}
+
+            {myLoanApplications.length === 0 ? (
+              <Text fontSize="xs" color="#64748b" py={3} textAlign="center">
+                Submit a staff loan request directly from your account and track approval progress in real time.
+              </Text>
+            ) : (
+              myLoanApplications.slice(0, 3).map(app => (
+                <Flex
+                  key={app.id}
+                  p={2.5}
+                  bg={app.status === 'Info Requested' ? '#faf5ff' : '#f8fafc'}
+                  borderRadius="10px"
+                  border="1px solid"
+                  borderColor={app.status === 'Info Requested' ? '#d8b4fe' : '#e2e8f0'}
+                  justify="space-between"
+                  align="center"
+                  cursor="pointer"
+                  onClick={() => setViewingLoanAppId(app.id)}
+                  _hover={{ borderColor: '#93c5fd' }}
+                >
+                  <Box>
+                    <HStack gap={1.5}>
+                      <Text fontSize="xs" fontWeight="bold" fontFamily="mono" color="#2563eb">{app.applicationNo}</Text>
+                      <Badge
+                        size="xs"
+                        colorPalette={
+                          app.status === 'Approved' ? 'green'
+                            : app.status === 'Rejected' ? 'red'
+                            : app.status === 'Info Requested' ? 'purple'
+                            : 'orange'
+                        }
+                      >
+                        {app.status}
+                      </Badge>
+                    </HStack>
+                    <Text fontSize="11px" color="#334155" fontFamily="mono">
+                      {currency}{app.requestedAmount.toLocaleString()} ({app.repaymentMonths}m)
+                      {app.status === 'Info Requested' ? ' • Action Needed' : ''}
+                    </Text>
+                  </Box>
+                  <Button size="xs" variant="ghost" color="#2563eb">View</Button>
+                </Flex>
+              ))
+            )}
+          </Stack>
+        </Card.Root>
+
         {/* Live Role-Filtered Activity Feed */}
         <Card.Root bg="#ffffff" borderRadius="16px" p={5} border="1px solid #e2e8f0" boxShadow="xs">
           <Flex justify="space-between" align="center" pb={3} borderBottom="1px solid #e2e8f0">
@@ -1040,6 +1164,18 @@ export const DashboardPage: React.FC = () => {
           </Flex>
         );
       })()}
+
+      {/* Self-Service Staff Loan Application & Tracking Modals */}
+      <LoanApplicationModal
+        isOpen={showLoanApplyModal}
+        onClose={() => setShowLoanApplyModal(false)}
+        allowSelectEmployee={false}
+        onSubmitted={app => setViewingLoanAppId(app.id)}
+      />
+      <LoanApplicationDetailModal
+        application={viewingLoanApp}
+        onClose={() => setViewingLoanAppId(null)}
+      />
     </Stack>
   );
 };

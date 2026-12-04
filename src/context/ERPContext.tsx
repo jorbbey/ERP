@@ -21,6 +21,13 @@ import {
   SalaryAdvance,
   EmployeeLoan,
   LoanPaymentRecord,
+  LoanApprovalStage,
+  StaffLoanApplication,
+  LoanSupportingDocument,
+  PaymentVoucher,
+  PaymentVoucherAttachment,
+  PaymentVoucherMethod,
+  PaymentVoucherType,
   PayrollRun,
   Payslip,
   PayslipItemBreakdown,
@@ -90,6 +97,8 @@ import { waybillService } from '../services/waybillService';
 import { supplierService } from '../services/supplierService';
 import { purchaseOrderService } from '../services/purchaseOrderService';
 import { grnService } from '../services/grnService';
+import { loanWorkflowService } from '../services/loanWorkflowService';
+import { paymentVoucherService } from '../services/paymentVoucherService';
 import { employeeService } from '../services/employeeService';
 import { departmentService } from '../services/departmentService';
 import { attendanceService } from '../services/attendanceService';
@@ -373,6 +382,12 @@ interface ERPContextType {
   createPurchaseOrder: (p: Omit<PurchaseOrder, 'id' | 'poNumber' | 'status' | 'orderDate'>) => void;
   updatePOStatus: (id: number, status: PurchaseOrder['status'], rejectionReason?: string) => void;
   addPOMessage: (id: number, message: string) => void;
+  submitPOToAccounts: (id: number, notes?: string) => { success: boolean; po?: PurchaseOrder; error?: string };
+  reviewPOByAccounts: (
+    id: number,
+    decision: 'verify' | 'authorize' | 'info_requested' | 'reject',
+    notes?: string
+  ) => { success: boolean; po?: PurchaseOrder; error?: string };
   goodsReceivedNotes: GoodsReceivedNote[];
   createGRN: (data: Parameters<typeof grnService.createGRN>[0]) => { success: boolean; error?: string };
 
@@ -425,6 +440,46 @@ interface ERPContextType {
   markLoanInstallmentPaid: (loanId: number, amount: number, options?: { paymentMethod?: string; referenceNumber?: string; notes?: string }) => void;
   loanPayments: LoanPaymentRecord[];
   recordLoanPayment: (payment: Omit<LoanPaymentRecord, 'id' | 'createdAt'>) => LoanPaymentRecord;
+
+  // Staff Loan Application & Configurable Approval Workflow
+  loanApprovalStages: LoanApprovalStage[];
+  staffLoanApplications: StaffLoanApplication[];
+  saveLoanApprovalStages: (stages: LoanApprovalStage[]) => { success: boolean; stages?: LoanApprovalStage[]; error?: string };
+  submitStaffLoanApplication: (params: {
+    employeeId?: number;
+    requestedAmount: number;
+    purpose: string;
+    repaymentMonths: number;
+    proposedStartDate: string;
+    attachments?: LoanSupportingDocument[];
+  }) => { success: boolean; application?: StaffLoanApplication; error?: string };
+  approveStaffLoanStage: (applicationId: number, comments?: string) => {
+    success: boolean;
+    application?: StaffLoanApplication;
+    createdLoan?: EmployeeLoan;
+    isFinalApproval?: boolean;
+    error?: string;
+  };
+  requestStaffLoanInfo: (applicationId: number, requestNote: string) => {
+    success: boolean;
+    application?: StaffLoanApplication;
+    error?: string;
+  };
+  submitStaffLoanInfoResponse: (
+    applicationId: number,
+    responseNote: string,
+    newAttachments?: LoanSupportingDocument[]
+  ) => { success: boolean; application?: StaffLoanApplication; error?: string };
+  rejectStaffLoanApplication: (applicationId: number, reason: string) => {
+    success: boolean;
+    application?: StaffLoanApplication;
+    error?: string;
+  };
+  cancelStaffLoanApplication: (applicationId: number, reason?: string) => {
+    success: boolean;
+    application?: StaffLoanApplication;
+    error?: string;
+  };
 
   // Payroll
   payrollRuns: PayrollRun[];
@@ -500,8 +555,49 @@ interface ERPContextType {
   broadcastTyping: (channelId: string, isTyping: boolean) => void;
   setChatPresenceChannel: (channelId: string) => void;
 
-  // Accounting
+  // Accounting & Payment Vouchers
   accountsLedger: AccountLedgerEntry[];
+  paymentVouchers: PaymentVoucher[];
+  createPaymentVoucher: (params: {
+    voucherType: PaymentVoucherType;
+    supplierId?: number;
+    vendorName: string;
+    vendorContact?: string;
+    vendorBankDetails?: string;
+    purchaseOrderId?: number;
+    poNumber?: string;
+    goodsReceivedNoteId?: number;
+    grnNumber?: string;
+    supplierInvoiceId?: number;
+    invoiceNumber?: string;
+    maintenanceRecordId?: number;
+    serviceReference?: string;
+    serviceCategory?: string;
+    projectId?: number;
+    projectName?: string;
+    paymentPurpose: string;
+    amount: number;
+    voucherDate?: string;
+    paymentMethod: PaymentVoucherMethod | string;
+    referenceNumber?: string;
+    attachments?: PaymentVoucherAttachment[];
+  }) => { success: boolean; voucher?: PaymentVoucher; error?: string };
+  reviewPaymentVoucher: (voucherId: number, reviewNotes?: string) => { success: boolean; voucher?: PaymentVoucher; error?: string };
+  approvePaymentVoucher: (voucherId: number, approvalNotes?: string) => { success: boolean; voucher?: PaymentVoucher; error?: string };
+  recordPaymentVoucherDisbursement: (params: {
+    voucherId: number;
+    paymentDate: string;
+    paymentMethod: PaymentVoucherMethod | string;
+    referenceNumber: string;
+    paymentNotes?: string;
+    receiptAttachment?: PaymentVoucherAttachment;
+  }) => { success: boolean; voucher?: PaymentVoucher; error?: string };
+  rejectPaymentVoucher: (voucherId: number, reason: string) => { success: boolean; voucher?: PaymentVoucher; error?: string };
+  cancelPaymentVoucher: (voucherId: number, reason?: string) => { success: boolean; voucher?: PaymentVoucher; error?: string };
+  attachPaymentVoucherDocument: (
+    voucherId: number,
+    attachment: PaymentVoucherAttachment
+  ) => { success: boolean; voucher?: PaymentVoucher; error?: string };
 
   // Fleet & Equipment (Plant & Machinery)
   equipment: Equipment[];
@@ -652,6 +748,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [salaryAdvances, setSalaryAdvances] = useState<SalaryAdvance[]>(() => erpStorage.getSalaryAdvances());
   const [employeeLoans, setEmployeeLoans] = useState<EmployeeLoan[]>(() => erpStorage.getEmployeeLoans());
   const [loanPayments, setLoanPayments] = useState<LoanPaymentRecord[]>(() => erpStorage.getLoanPayments());
+  const [loanApprovalStages, setLoanApprovalStages] = useState<LoanApprovalStage[]>(() => erpStorage.getLoanApprovalStages());
+  const [staffLoanApplications, setStaffLoanApplications] = useState<StaffLoanApplication[]>(() => erpStorage.getStaffLoanApplications());
+  const [paymentVouchers, setPaymentVouchers] = useState<PaymentVoucher[]>(() => erpStorage.getPaymentVouchers());
   const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>(() => erpStorage.getPayrollRuns());
   const [payslips, setPayslips] = useState<Payslip[]>(() => erpStorage.getPayslips());
   const [payrollStructure, setPayrollStructureState] = useState<PayrollCalculationStructure>(() => erpStorage.getPayrollStructure());
@@ -2389,6 +2488,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           remoteSalaryAdvances,
           remoteEmployeeLoans,
           remoteLoanPayments,
+          remoteLoanApprovalStages,
+          remoteStaffLoanApplications,
+          remotePaymentVouchers,
           remotePayrollRuns,
           remotePayslips,
           remoteChatMessages,
@@ -2456,6 +2558,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           supabaseService.fetchTable<SalaryAdvance>('salary_advances'),
           supabaseService.fetchTable<EmployeeLoan>('employee_loans'),
           supabaseService.fetchTable<LoanPaymentRecord>('loan_payments'),
+          supabaseService.fetchTable<LoanApprovalStage>('loan_approval_stages'),
+          supabaseService.fetchTable<StaffLoanApplication>('staff_loan_applications'),
+          supabaseService.fetchTable<PaymentVoucher>('payment_vouchers'),
           supabaseService.fetchTable<PayrollRun>('payroll_runs'),
           supabaseService.fetchTable<Payslip>('payslips'),
           supabaseService.fetchTable<ChatMessage>('chat_messages'),
@@ -2747,6 +2852,28 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (remoteLoanPayments && remoteLoanPayments.length > 0) {
             setLoanPayments(remoteLoanPayments);
             erpStorage.saveLoanPayments(remoteLoanPayments);
+          }
+          if (remoteLoanApprovalStages && remoteLoanApprovalStages.length > 0) {
+            setLoanApprovalStages(remoteLoanApprovalStages);
+            erpStorage.saveLoanApprovalStages(remoteLoanApprovalStages);
+          }
+          if (remoteStaffLoanApplications && remoteStaffLoanApplications.length > 0) {
+            const normalizedApps = remoteStaffLoanApplications.map(a => ({
+              ...a,
+              attachments: Array.isArray(a.attachments) ? a.attachments : [],
+              approvalHistory: Array.isArray(a.approvalHistory) ? a.approvalHistory : []
+            }));
+            setStaffLoanApplications(normalizedApps);
+            erpStorage.saveStaffLoanApplications(normalizedApps);
+          }
+          if (remotePaymentVouchers && remotePaymentVouchers.length > 0) {
+            const normalizedVouchers = remotePaymentVouchers.map(v => ({
+              ...v,
+              attachments: Array.isArray(v.attachments) ? v.attachments : [],
+              auditTrail: Array.isArray(v.auditTrail) ? v.auditTrail : []
+            }));
+            setPaymentVouchers(normalizedVouchers);
+            erpStorage.savePaymentVouchers(normalizedVouchers);
           }
           if (remotePayrollRuns && remotePayrollRuns.length > 0) {
             setPayrollRuns(remotePayrollRuns);
@@ -4010,9 +4137,64 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addPOMessage = (id: number, message: string) => {
-    if (!canPerform('procurement', 'view')) return;
+    if (!canPerform('procurement', 'view') && !canPerform('accounting', 'view')) return;
     purchaseOrderService.addPOMessage(id, currentUserName, activeRole, message);
     setPurchaseOrders(erpStorage.getPurchaseOrders());
+  };
+
+  const submitPOToAccounts = (id: number, notes?: string) => {
+    if (!canPerform('procurement', 'edit') && !canPerform('procurement', 'create') && !canPerform('accounting', 'edit')) {
+      return { success: false, error: 'Permission Denied: You do not have permission to submit Purchase Orders to Accounts.' };
+    }
+    const res = purchaseOrderService.submitPOToAccounts(id, currentUserName, activeRole, notes);
+    if (res.success && res.po) {
+      setPurchaseOrders(erpStorage.getPurchaseOrders());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Procurement & Accounts',
+        action: 'PO Submitted to Accounts',
+        details: `Submitted ${res.po.poNumber} (${res.po.supplierName} — ${activeCompany.currency}${res.po.totalAmount.toLocaleString()}) to Accounts for review and authorization.`
+      });
+    }
+    return res;
+  };
+
+  const reviewPOByAccounts = (
+    id: number,
+    decision: 'verify' | 'authorize' | 'info_requested' | 'reject',
+    notes?: string
+  ) => {
+    const needsApprovalRight = decision === 'authorize';
+    const allowed = needsApprovalRight
+      ? (canPerform('accounting', 'approve') || activeRole === 'Finance Manager' || activeRole === 'Managing Director' || activeRole === 'Super Admin')
+      : (canPerform('accounting', 'edit') || canPerform('accounting', 'approve') || activeRole === 'Accountant' || activeRole === 'Finance Manager' || activeRole === 'Managing Director' || activeRole === 'Super Admin');
+
+    if (!allowed) {
+      return {
+        success: false,
+        error: needsApprovalRight
+          ? 'Permission Denied: Only Finance Manager, Managing Director, or authorized Accounts approvers can authorize Purchase Orders for payment.'
+          : 'Permission Denied: Only Accounts/Finance personnel can verify or query Purchase Orders.'
+      };
+    }
+
+    const res = purchaseOrderService.reviewPOByAccounts(id, decision, currentUserName, activeRole, notes);
+    if (res.success && res.po) {
+      setPurchaseOrders(erpStorage.getPurchaseOrders());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Accounting',
+        action: `PO Accounts ${decision === 'authorize' ? 'Authorized' : decision === 'verify' ? 'Verified' : decision === 'reject' ? 'Rejected' : 'Info Requested'}`,
+        details: `${res.po.poNumber} (${res.po.supplierName}) marked ${res.po.accountsStatus} by ${currentUserName}.${notes ? ` Notes: ${notes}` : ''}`
+      });
+    }
+    return res;
   };
 
   const createGRN = (data: Parameters<typeof grnService.createGRN>[0]) => {
@@ -4322,6 +4504,498 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       recordedBy: currentUserName,
       notes: options?.notes || 'Installment payment credited against staff loan'
     });
+  };
+
+  // Staff Loan Application & Configurable Approval Workflow Handlers
+  const saveLoanApprovalStages = (stages: LoanApprovalStage[]) => {
+    const res = loanWorkflowService.saveStages(stages, tenantCompanyId, activeRole, effectivePermissions);
+    if (res.success) {
+      setLoanApprovalStages(erpStorage.getLoanApprovalStages());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Loan Approval Chain Updated',
+        details: `Updated staff loan approval workflow (${res.stages?.length || 0} stages configured).`
+      });
+    }
+    return res;
+  };
+
+  const submitStaffLoanApplication = (params: {
+    employeeId?: number;
+    requestedAmount: number;
+    purpose: string;
+    repaymentMonths: number;
+    proposedStartDate: string;
+    attachments?: LoanSupportingDocument[];
+  }) => {
+    const targetEmpId = params.employeeId || currentUser?.employeeId;
+    const targetEmp =
+      employees.find(e => Number(e.id) === Number(targetEmpId)) ||
+      employees.find(e => e.email?.toLowerCase() === currentUser?.email?.toLowerCase()) ||
+      employees.find(e => e.name?.toLowerCase() === currentUserName.toLowerCase());
+
+    if (!targetEmp) {
+      return { success: false, error: 'Unable to resolve an active employee record for this loan application.' };
+    }
+
+    // Enforce self-service boundary: non-HR/Admin users can only submit for themselves
+    const isSelf =
+      (currentUser?.employeeId && Number(currentUser.employeeId) === Number(targetEmp.id)) ||
+      (currentUser?.email && targetEmp.email?.toLowerCase() === currentUser.email.toLowerCase());
+    if (!isSelf && !canPerform('hr', 'create') && activeRole !== 'Super Admin') {
+      return { success: false, error: 'Permission Denied: Employees may only submit loan applications for their own account.' };
+    }
+
+    const res = loanWorkflowService.submitLoanApplication({
+      companyId: tenantCompanyId,
+      employee: targetEmp,
+      applicantUser: currentUser,
+      requestedAmount: params.requestedAmount,
+      purpose: params.purpose,
+      repaymentMonths: params.repaymentMonths,
+      proposedStartDate: params.proposedStartDate,
+      attachments: params.attachments,
+      actorName: currentUserName,
+      actorRole: activeRole
+    });
+
+    if (res.success && res.application) {
+      setStaffLoanApplications(erpStorage.getStaffLoanApplications());
+
+      // Mirror supporting attachments to Documents Vault
+      if (params.attachments && params.attachments.length > 0) {
+        const docsToAdd: ProjectDocument[] = params.attachments.map((att, idx) => ({
+          id: Date.now() + idx + 10,
+          companyId: tenantCompanyId,
+          title: `Staff Loan Support — ${res.application!.applicationNo} (${targetEmp.name})`,
+          fileName: att.name,
+          category: 'HR & Personnel',
+          uploadDate: new Date().toISOString().split('T')[0],
+          size: att.size,
+          fileType: att.type,
+          fileData: att.data,
+          uploadedBy: currentUserName,
+          sourceModule: 'HR & Staff Loans',
+          relatedType: 'Employee',
+          relatedId: targetEmp.id,
+          relatedName: `${targetEmp.name} (${res.application!.applicationNo})`,
+          referenceNumber: res.application!.applicationNo,
+          confidentiality: 'Confidential',
+          description: `Supporting document for staff loan application ${res.application!.applicationNo}.`
+        }));
+        setDocuments(prev => {
+          const updated = [...docsToAdd, ...prev];
+          erpStorage.saveDocuments(updated);
+          return updated;
+        });
+      }
+
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Loan Application Submitted',
+        details: `${res.application.applicationNo}: ${targetEmp.name} applied for ${activeCompany.currency}${res.application.requestedAmount.toLocaleString()} (${res.application.repaymentMonths} months). Routed to ${res.application.currentStageName}.`
+      });
+    }
+    return res;
+  };
+
+  const approveStaffLoanStage = (applicationId: number, comments?: string) => {
+    const res = loanWorkflowService.approveStage({
+      applicationId,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      effectivePermissions,
+      comments
+    });
+
+    if (res.success && res.application) {
+      setStaffLoanApplications(erpStorage.getStaffLoanApplications());
+      if (res.isFinalApproval) {
+        setEmployeeLoans(erpStorage.getEmployeeLoans());
+      }
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: res.isFinalApproval ? 'Loan Application Final Approved' : 'Loan Stage Approved',
+        details: res.isFinalApproval
+          ? `${res.application.applicationNo} (${res.application.employeeName}) received final approval and created Active Staff Loan #${res.createdLoan?.id} for payroll deduction.`
+          : `${res.application.applicationNo} approved by ${currentUserName} and routed to ${res.application.currentStageName} (${res.application.currentApproverRole}).`
+      });
+    }
+    return res;
+  };
+
+  const requestStaffLoanInfo = (applicationId: number, requestNote: string) => {
+    const res = loanWorkflowService.requestMoreInfo({
+      applicationId,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      effectivePermissions,
+      requestNote
+    });
+
+    if (res.success && res.application) {
+      setStaffLoanApplications(erpStorage.getStaffLoanApplications());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Loan Info Requested',
+        details: `Requested additional information on ${res.application.applicationNo} (${res.application.employeeName}): ${requestNote}`
+      });
+    }
+    return res;
+  };
+
+  const submitStaffLoanInfoResponse = (
+    applicationId: number,
+    responseNote: string,
+    newAttachments?: LoanSupportingDocument[]
+  ) => {
+    const res = loanWorkflowService.submitInfoResponse({
+      applicationId,
+      actorEmployeeId: currentUser?.employeeId,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      responseNote,
+      newAttachments
+    });
+
+    if (res.success && res.application) {
+      setStaffLoanApplications(erpStorage.getStaffLoanApplications());
+      if (newAttachments && newAttachments.length > 0) {
+        const docsToAdd: ProjectDocument[] = newAttachments.map((att, idx) => ({
+          id: Date.now() + idx + 20,
+          companyId: tenantCompanyId,
+          title: `Loan Clarification Doc — ${res.application!.applicationNo}`,
+          fileName: att.name,
+          category: 'HR & Personnel',
+          uploadDate: new Date().toISOString().split('T')[0],
+          size: att.size,
+          fileType: att.type,
+          fileData: att.data,
+          uploadedBy: currentUserName,
+          sourceModule: 'HR & Staff Loans',
+          relatedType: 'Employee',
+          relatedId: res.application!.employeeId,
+          relatedName: `${res.application!.employeeName} (${res.application!.applicationNo})`,
+          referenceNumber: res.application!.applicationNo,
+          confidentiality: 'Confidential',
+          description: `Additional supporting document submitted in response to reviewer request on ${res.application!.applicationNo}.`
+        }));
+        setDocuments(prev => {
+          const updated = [...docsToAdd, ...prev];
+          erpStorage.saveDocuments(updated);
+          return updated;
+        });
+      }
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Loan Clarification Submitted',
+        details: `${res.application.applicationNo}: Applicant submitted requested clarification and returned application to ${res.application.currentStageName}.`
+      });
+    }
+    return res;
+  };
+
+  const rejectStaffLoanApplication = (applicationId: number, reason: string) => {
+    const res = loanWorkflowService.rejectApplication({
+      applicationId,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      effectivePermissions,
+      reason
+    });
+
+    if (res.success && res.application) {
+      setStaffLoanApplications(erpStorage.getStaffLoanApplications());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Loan Application Rejected',
+        details: `${res.application.applicationNo} (${res.application.employeeName}) rejected by ${currentUserName}. Reason: ${reason}`
+      });
+    }
+    return res;
+  };
+
+  const cancelStaffLoanApplication = (applicationId: number, reason?: string) => {
+    const res = loanWorkflowService.cancelApplication({
+      applicationId,
+      actorEmployeeId: currentUser?.employeeId,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      reason
+    });
+    if (res.success && res.application) {
+      setStaffLoanApplications(erpStorage.getStaffLoanApplications());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Loan Application Cancelled',
+        details: `${res.application.applicationNo} withdrawn by ${currentUserName}.`
+      });
+    }
+    return res;
+  };
+
+  // Payment Voucher Handlers
+  const mirrorVoucherDocsToVault = (voucher: PaymentVoucher, attachments: PaymentVoucherAttachment[]) => {
+    if (!attachments || attachments.length === 0) return;
+    const newDocs: ProjectDocument[] = attachments.map((att, idx) => ({
+      id: Date.now() + idx + 50,
+      companyId: tenantCompanyId,
+      title: `${att.category || 'Payment Supporting Doc'} — ${voucher.voucherNumber} (${voucher.vendorName})`,
+      fileName: att.name,
+      category: 'Financial / Invoicing',
+      uploadDate: new Date().toISOString().split('T')[0],
+      size: att.size,
+      fileType: att.type,
+      fileData: att.data,
+      uploadedBy: currentUserName,
+      sourceModule: 'Accounting',
+      relatedType: voucher.purchaseOrderId ? 'PurchaseOrder' : 'General',
+      relatedId: voucher.purchaseOrderId || voucher.maintenanceRecordId,
+      relatedName: voucher.poNumber || voucher.serviceReference || voucher.vendorName,
+      referenceNumber: voucher.voucherNumber,
+      confidentiality: 'Confidential',
+      description: `Supporting documentation linked to Payment Voucher ${voucher.voucherNumber} (${voucher.currency}${voucher.amount.toLocaleString()}) for ${voucher.vendorName}.`
+    }));
+    setDocuments(prev => {
+      const updated = [...newDocs, ...prev];
+      erpStorage.saveDocuments(updated);
+      return updated;
+    });
+  };
+
+  const createPaymentVoucher = (params: {
+    voucherType: PaymentVoucherType;
+    supplierId?: number;
+    vendorName: string;
+    vendorContact?: string;
+    vendorBankDetails?: string;
+    purchaseOrderId?: number;
+    poNumber?: string;
+    goodsReceivedNoteId?: number;
+    grnNumber?: string;
+    supplierInvoiceId?: number;
+    invoiceNumber?: string;
+    maintenanceRecordId?: number;
+    serviceReference?: string;
+    serviceCategory?: string;
+    projectId?: number;
+    projectName?: string;
+    paymentPurpose: string;
+    amount: number;
+    voucherDate?: string;
+    paymentMethod: PaymentVoucherMethod | string;
+    referenceNumber?: string;
+    attachments?: PaymentVoucherAttachment[];
+  }) => {
+    const res = paymentVoucherService.createVoucher({
+      ...params,
+      companyId: tenantCompanyId,
+      currency: activeCompany.currency || '₦',
+      actorName: currentUserName,
+      actorRole: activeRole,
+      effectivePermissions
+    });
+
+    if (res.success && res.voucher) {
+      setPaymentVouchers(erpStorage.getPaymentVouchers());
+      if (params.attachments && params.attachments.length > 0) {
+        mirrorVoucherDocsToVault(res.voucher, params.attachments);
+      }
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Accounting',
+        action: 'Payment Voucher Prepared',
+        details: `Prepared ${res.voucher.voucherNumber} (${res.voucher.voucherType}) for ${res.voucher.vendorName} — ${res.voucher.currency}${res.voucher.amount.toLocaleString()}${res.voucher.poNumber ? ` [${res.voucher.poNumber}]` : ''}.`
+      });
+    }
+    return res;
+  };
+
+  const reviewPaymentVoucher = (voucherId: number, reviewNotes?: string) => {
+    const res = paymentVoucherService.reviewVoucher({
+      voucherId,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      effectivePermissions,
+      reviewNotes
+    });
+    if (res.success && res.voucher) {
+      setPaymentVouchers(erpStorage.getPaymentVouchers());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Accounting',
+        action: 'Payment Voucher Reviewed',
+        details: `${res.voucher.voucherNumber} verified by ${currentUserName} (${activeRole}).`
+      });
+    }
+    return res;
+  };
+
+  const approvePaymentVoucher = (voucherId: number, approvalNotes?: string) => {
+    const res = paymentVoucherService.approveVoucher({
+      voucherId,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      effectivePermissions,
+      approvalNotes
+    });
+    if (res.success && res.voucher) {
+      setPaymentVouchers(erpStorage.getPaymentVouchers());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Accounting',
+        action: 'Payment Voucher Approved',
+        details: `${res.voucher.voucherNumber} (${res.voucher.currency}${res.voucher.amount.toLocaleString()} to ${res.voucher.vendorName}) approved for disbursement by ${currentUserName}.`
+      });
+    }
+    return res;
+  };
+
+  const recordPaymentVoucherDisbursement = (params: {
+    voucherId: number;
+    paymentDate: string;
+    paymentMethod: PaymentVoucherMethod | string;
+    referenceNumber: string;
+    paymentNotes?: string;
+    receiptAttachment?: PaymentVoucherAttachment;
+  }) => {
+    const res = paymentVoucherService.recordPayment({
+      ...params,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      effectivePermissions
+    });
+    if (res.success && res.voucher) {
+      setPaymentVouchers(erpStorage.getPaymentVouchers());
+      setPurchaseOrders(erpStorage.getPurchaseOrders());
+      setSupplierInvoices(erpStorage.getSupplierInvoices());
+      setMaintenanceRecords(erpStorage.getMaintenanceRecords());
+      setAccountsLedger(erpStorage.getAccountsLedger());
+      if (params.receiptAttachment) {
+        mirrorVoucherDocsToVault(res.voucher, [params.receiptAttachment]);
+      }
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Accounting',
+        action: 'Payment Voucher Paid',
+        details: `Disbursed ${res.voucher.voucherNumber} (${res.voucher.currency}${res.voucher.amount.toLocaleString()}) to ${res.voucher.vendorName} via ${res.voucher.paymentMethod} (Ref: ${res.voucher.referenceNumber}).`
+      });
+    }
+    return res;
+  };
+
+  const rejectPaymentVoucher = (voucherId: number, reason: string) => {
+    const res = paymentVoucherService.rejectVoucher({
+      voucherId,
+      reason,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      effectivePermissions
+    });
+    if (res.success && res.voucher) {
+      setPaymentVouchers(erpStorage.getPaymentVouchers());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Accounting',
+        action: 'Payment Voucher Rejected',
+        details: `${res.voucher.voucherNumber} rejected by ${currentUserName}. Reason: ${reason}`
+      });
+    }
+    return res;
+  };
+
+  const cancelPaymentVoucher = (voucherId: number, reason?: string) => {
+    const res = paymentVoucherService.cancelVoucher({
+      voucherId,
+      reason,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      effectivePermissions
+    });
+    if (res.success && res.voucher) {
+      setPaymentVouchers(erpStorage.getPaymentVouchers());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Accounting',
+        action: 'Payment Voucher Cancelled',
+        details: `${res.voucher.voucherNumber} cancelled by ${currentUserName}.`
+      });
+    }
+    return res;
+  };
+
+  const attachPaymentVoucherDocument = (voucherId: number, attachment: PaymentVoucherAttachment) => {
+    const res = paymentVoucherService.attachDocument({
+      voucherId,
+      attachment,
+      actorName: currentUserName,
+      actorRole: activeRole
+    });
+    if (res.success && res.voucher) {
+      setPaymentVouchers(erpStorage.getPaymentVouchers());
+      mirrorVoucherDocsToVault(res.voucher, [attachment]);
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Accounting',
+        action: 'Voucher Document Attached',
+        details: `Attached "${attachment.name}" (${attachment.category || 'Supporting Document'}) to ${res.voucher.voucherNumber}.`
+      });
+    }
+    return res;
   };
 
   // Requisition Mandatory Offices Policy
@@ -5402,6 +6076,8 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createPurchaseOrder,
         updatePOStatus,
         addPOMessage,
+        submitPOToAccounts,
+        reviewPOByAccounts,
         goodsReceivedNotes,
         createGRN,
         employees: scopedEmployees,
@@ -5417,6 +6093,15 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         salaryAdvances,
         employeeLoans,
         loanPayments,
+        loanApprovalStages: loanApprovalStages.filter(s => !s.companyId || Number(s.companyId) === Number(tenantCompanyId)),
+        staffLoanApplications: staffLoanApplications.filter(a => !a.companyId || Number(a.companyId) === Number(tenantCompanyId)),
+        saveLoanApprovalStages,
+        submitStaffLoanApplication,
+        approveStaffLoanStage,
+        requestStaffLoanInfo,
+        submitStaffLoanInfoResponse,
+        rejectStaffLoanApplication,
+        cancelStaffLoanApplication,
         addEmployee,
         updateEmployee,
         archiveEmployee,
@@ -5486,6 +6171,14 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         broadcastTyping,
         setChatPresenceChannel,
         accountsLedger,
+        paymentVouchers: paymentVouchers.filter(v => !v.companyId || Number(v.companyId) === Number(tenantCompanyId)),
+        createPaymentVoucher,
+        reviewPaymentVoucher,
+        approvePaymentVoucher,
+        recordPaymentVoucherDisbursement,
+        rejectPaymentVoucher,
+        cancelPaymentVoucher,
+        attachPaymentVoucherDocument,
         updateDocument,
         deleteDocument,
         equipment,

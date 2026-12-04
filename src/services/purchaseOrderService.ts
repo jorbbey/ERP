@@ -56,6 +56,9 @@ export const purchaseOrderService = {
     notes?: string;
     requisitionId?: number;
     requisitionNo?: string;
+    purchaseType?: 'procurement' | 'vendor_service';
+    serviceCategory?: string;
+    companyId?: number;
     actorName?: string;
     actorRole?: string;
     items: Array<{
@@ -152,6 +155,12 @@ export const purchaseOrderService = {
         }
       ],
       items: formattedItems,
+      companyId: data.companyId,
+      purchaseType: data.purchaseType || 'procurement',
+      serviceCategory: data.serviceCategory,
+      accountsStatus: 'not_submitted',
+      paymentStatus: 'unpaid',
+      totalPaidAmount: 0,
       createdAt: new Date().toISOString()
     };
 
@@ -244,5 +253,119 @@ export const purchaseOrderService = {
 
     erpStorage.savePurchaseOrders(list);
     return po;
+  },
+
+  submitPOToAccounts: (
+    id: number,
+    actorName: string,
+    actorRole: string,
+    notes?: string
+  ): { success: boolean; po?: PurchaseOrder; error?: string } => {
+    const list = erpStorage.getPurchaseOrders();
+    const po = list.find(p => p.id === id);
+    if (!po) return { success: false, error: 'Purchase Order not found.' };
+    if (po.status === 'cancelled' || po.status === 'rejected') {
+      return { success: false, error: `Cannot submit a ${po.status} Purchase Order to Accounts.` };
+    }
+    const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    po.accountsStatus = 'pending_accounts_review';
+    po.accountsSubmittedBy = actorName;
+    po.accountsSubmittedAt = nowStr;
+    if (!po.paymentStatus) po.paymentStatus = 'unpaid';
+    if (!po.approvalHistory) po.approvalHistory = [];
+    po.approvalHistory.push({
+      id: Date.now(),
+      action: 'Submitted to Accounts Department',
+      actorName,
+      actorRole,
+      comments: (notes || '').trim() || 'Forwarded to Accounts for budget verification, 3-way check, and payment authorization.',
+      timestamp: nowStr
+    });
+    erpStorage.savePurchaseOrders(list);
+    return { success: true, po };
+  },
+
+  reviewPOByAccounts: (
+    id: number,
+    decision: 'verify' | 'authorize' | 'info_requested' | 'reject',
+    actorName: string,
+    actorRole: string,
+    notes?: string
+  ): { success: boolean; po?: PurchaseOrder; error?: string } => {
+    const list = erpStorage.getPurchaseOrders();
+    const po = list.find(p => p.id === id);
+    if (!po) return { success: false, error: 'Purchase Order not found.' };
+    if (po.status === 'cancelled' || po.status === 'rejected') {
+      return { success: false, error: `Cannot process Accounts review on a ${po.status} Purchase Order.` };
+    }
+
+    const cleanNotes = (notes || '').trim();
+    if ((decision === 'reject' || decision === 'info_requested') && cleanNotes.length < 4) {
+      return { success: false, error: 'Please provide clear review notes explaining the query or rejection.' };
+    }
+
+    const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    if (!po.approvalHistory) po.approvalHistory = [];
+    if (!po.paymentStatus) po.paymentStatus = 'unpaid';
+
+    if (decision === 'verify') {
+      po.accountsStatus = 'accounts_verified';
+      po.accountsReviewedBy = actorName;
+      po.accountsReviewedAt = nowStr;
+      po.accountsReviewNotes = cleanNotes || 'Verified pricing, vendor details, and budget compliance.';
+      po.approvalHistory.push({
+        id: Date.now(),
+        action: 'Accounts Verified',
+        actorName,
+        actorRole,
+        comments: po.accountsReviewNotes,
+        timestamp: nowStr
+      });
+    } else if (decision === 'authorize') {
+      po.accountsStatus = 'accounts_authorized';
+      po.accountsReviewedBy = po.accountsReviewedBy || actorName;
+      po.accountsReviewedAt = po.accountsReviewedAt || nowStr;
+      po.accountsAuthorizedBy = actorName;
+      po.accountsAuthorizedAt = nowStr;
+      po.accountsReviewNotes = cleanNotes || po.accountsReviewNotes || 'Authorized by Accounts for Payment Voucher preparation.';
+      // Note: Authorizing a PO in Accounts NEVER marks it Paid — payment requires a Paid Payment Voucher.
+      po.approvalHistory.push({
+        id: Date.now(),
+        action: 'Accounts Authorized for Payment',
+        actorName,
+        actorRole,
+        comments: po.accountsReviewNotes,
+        timestamp: nowStr
+      });
+    } else if (decision === 'info_requested') {
+      po.accountsStatus = 'info_requested';
+      po.accountsReviewedBy = actorName;
+      po.accountsReviewedAt = nowStr;
+      po.accountsReviewNotes = cleanNotes;
+      po.approvalHistory.push({
+        id: Date.now(),
+        action: 'Accounts Clarification Requested',
+        actorName,
+        actorRole,
+        comments: cleanNotes,
+        timestamp: nowStr
+      });
+    } else if (decision === 'reject') {
+      po.accountsStatus = 'accounts_rejected';
+      po.accountsReviewedBy = actorName;
+      po.accountsReviewedAt = nowStr;
+      po.accountsReviewNotes = cleanNotes;
+      po.approvalHistory.push({
+        id: Date.now(),
+        action: 'Accounts Review Rejected',
+        actorName,
+        actorRole,
+        comments: cleanNotes,
+        timestamp: nowStr
+      });
+    }
+
+    erpStorage.savePurchaseOrders(list);
+    return { success: true, po };
   }
 };

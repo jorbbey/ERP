@@ -36,6 +36,10 @@ import {
   Building2,
   ExternalLink
 } from 'lucide-react';
+import {
+  LoanApplicationsSubTab,
+  LoanApprovalStagesConfigPanel
+} from './LoanApplicationsSubTab';
 
 export const AdvancesLoansTab: React.FC = () => {
   const {
@@ -50,10 +54,12 @@ export const AdvancesLoansTab: React.FC = () => {
     employees,
     activeCompany,
     currentUserName,
-    activeRole
+    activeRole,
+    staffLoanApplications,
+    loanApprovalStages
   } = useERP();
 
-  const [activeSubTab, setActiveSubTab] = useState<'advances' | 'loans' | 'history'>('advances');
+  const [activeSubTab, setActiveSubTab] = useState<'applications' | 'config' | 'advances' | 'loans' | 'history'>('applications');
 
   // Advances Form
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
@@ -240,12 +246,41 @@ export const AdvancesLoansTab: React.FC = () => {
       </SimpleGrid>
 
       {/* Navigation Sub-Tabs */}
-      <Flex borderBottom="2px solid #e2e8f0" gap={6}>
+      <Flex borderBottom="2px solid #e2e8f0" gap={6} overflowX="auto">
         <Box
           as="button"
           pb={3}
           fontSize="sm"
           fontWeight="bold"
+          whiteSpace="nowrap"
+          color={activeSubTab === 'applications' ? '#2563eb' : '#64748b'}
+          borderBottom={activeSubTab === 'applications' ? '2px solid #2563eb' : 'none'}
+          mb="-2px"
+          cursor="pointer"
+          onClick={() => setActiveSubTab('applications')}
+        >
+          Loan Applications &amp; Approvals ({staffLoanApplications.length})
+        </Box>
+        <Box
+          as="button"
+          pb={3}
+          fontSize="sm"
+          fontWeight="bold"
+          whiteSpace="nowrap"
+          color={activeSubTab === 'loans' ? '#2563eb' : '#64748b'}
+          borderBottom={activeSubTab === 'loans' ? '2px solid #2563eb' : 'none'}
+          mb="-2px"
+          cursor="pointer"
+          onClick={() => setActiveSubTab('loans')}
+        >
+          Staff Loan Portfolios &amp; Repayments ({employeeLoans.length})
+        </Box>
+        <Box
+          as="button"
+          pb={3}
+          fontSize="sm"
+          fontWeight="bold"
+          whiteSpace="nowrap"
           color={activeSubTab === 'advances' ? '#2563eb' : '#64748b'}
           borderBottom={activeSubTab === 'advances' ? '2px solid #2563eb' : 'none'}
           mb="-2px"
@@ -259,28 +294,36 @@ export const AdvancesLoansTab: React.FC = () => {
           pb={3}
           fontSize="sm"
           fontWeight="bold"
-          color={activeSubTab === 'loans' ? '#2563eb' : '#64748b'}
-          borderBottom={activeSubTab === 'loans' ? '2px solid #2563eb' : 'none'}
-          mb="-2px"
-          cursor="pointer"
-          onClick={() => setActiveSubTab('loans')}
-        >
-          Staff Loan Portfolios & Repayments ({employeeLoans.length})
-        </Box>
-        <Box
-          as="button"
-          pb={3}
-          fontSize="sm"
-          fontWeight="bold"
+          whiteSpace="nowrap"
           color={activeSubTab === 'history' ? '#2563eb' : '#64748b'}
           borderBottom={activeSubTab === 'history' ? '2px solid #2563eb' : 'none'}
           mb="-2px"
           cursor="pointer"
           onClick={() => setActiveSubTab('history')}
         >
-          Payment & Repayment History ({loanPayments.length})
+          Payment &amp; Repayment History ({loanPayments.length})
+        </Box>
+        <Box
+          as="button"
+          pb={3}
+          fontSize="sm"
+          fontWeight="bold"
+          whiteSpace="nowrap"
+          color={activeSubTab === 'config' ? '#2563eb' : '#64748b'}
+          borderBottom={activeSubTab === 'config' ? '2px solid #2563eb' : 'none'}
+          mb="-2px"
+          cursor="pointer"
+          onClick={() => setActiveSubTab('config')}
+        >
+          Approval Chain Setup ({loanApprovalStages.filter(s => s.isActive).length})
         </Box>
       </Flex>
+
+      {/* Sub-Tab 0: Staff Loan Applications & Multi-Stage Approval Queue */}
+      {activeSubTab === 'applications' && <LoanApplicationsSubTab />}
+
+      {/* Sub-Tab 0B: Configurable Loan Approval Stages */}
+      {activeSubTab === 'config' && <LoanApprovalStagesConfigPanel />}
 
       {/* Sub-Tab 1: Salary Advances */}
       {activeSubTab === 'advances' && (

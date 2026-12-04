@@ -299,20 +299,58 @@ export const payrollService = {
         }))
       ];
 
-      // Active loan deduction
+      // Active loan deduction across all active loans for this employee (including approved staff loan applications)
       let loanDeduction = 0;
-      const activeLoan = loans.find(l => l.employeeId === emp.id && l.status === 'Active');
-      if (activeLoan) {
+      const existingPayments = erpStorage.getLoanPayments();
+      const payrollLoanPaymentsToAppend: any[] = [];
+      const activeLoans = loans.filter(l => l.employeeId === emp.id && l.status === 'Active');
+      for (const activeLoan of activeLoans) {
+        const payRef = `PAYROLL-${monthYear.replace(/\s+/g, '-').toUpperCase()}-L${activeLoan.id}`;
+        const existingLog =
+          existingPayments.find(p => p.loanId === activeLoan.id && p.referenceNumber === payRef) ||
+          (activeLoan.paymentHistory || []).find(p => p.referenceNumber === payRef);
+
+        if (existingLog) {
+          // Already deducted from loan balance for this payroll month; include on payslip without double-deducting the loan
+          loanDeduction = round2(loanDeduction + (existingLog.amount || 0));
+          continue;
+        }
+
         const remainingLoan = Math.max(0, activeLoan.totalAmount - (activeLoan.repaidAmount || 0));
         if (remainingLoan > 0) {
-          loanDeduction = Math.min(activeLoan.monthlyDeduction, remainingLoan);
-          activeLoan.repaidAmount = round2((activeLoan.repaidAmount || 0) + loanDeduction);
-          if (activeLoan.repaidAmount >= activeLoan.totalAmount) {
+          const deductAmt = round2(Math.min(activeLoan.monthlyDeduction, remainingLoan));
+          loanDeduction = round2(loanDeduction + deductAmt);
+          activeLoan.repaidAmount = round2((activeLoan.repaidAmount || 0) + deductAmt);
+          const remainingAfter = round2(Math.max(0, activeLoan.totalAmount - activeLoan.repaidAmount));
+          if (remainingAfter <= 0.01) {
+            activeLoan.repaidAmount = activeLoan.totalAmount;
             activeLoan.status = 'Settled';
+          }
+          if (deductAmt > 0) {
+            const payRec = {
+              id: `LP-${Date.now()}-${activeLoan.id}`,
+              loanId: activeLoan.id,
+              type: 'loan_repayment' as const,
+              employeeId: emp.id,
+              employeeName: emp.name,
+              paymentDate: new Date().toISOString().split('T')[0],
+              amount: deductAmt,
+              paymentMethod: 'Payroll Deduction' as const,
+              referenceNumber: payRef,
+              remainingBalanceAfter: remainingAfter,
+              recordedBy: 'Payroll Engine',
+              notes: `Automated payroll deduction for ${monthYear}${activeLoan.applicationNo ? ` (${activeLoan.applicationNo})` : ''}`,
+              createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19)
+            };
+            payrollLoanPaymentsToAppend.push(payRec);
+            activeLoan.paymentHistory = [payRec, ...(activeLoan.paymentHistory || [])];
           }
         } else {
           activeLoan.status = 'Settled';
         }
+      }
+      if (payrollLoanPaymentsToAppend.length > 0) {
+        erpStorage.saveLoanPayments([...payrollLoanPaymentsToAppend, ...existingPayments]);
       }
 
       // Approved salary advance deduction for this month
@@ -712,10 +750,12 @@ export const payrollService = {
     });
 
     let loanDeduction = 0;
-    const activeLoan = loans.find(l => l.employeeId === emp.id && l.status === 'Active');
-    if (activeLoan) {
+    const activeLoans = loans.filter(l => l.employeeId === emp.id && l.status === 'Active');
+    for (const activeLoan of activeLoans) {
       const remainingLoan = Math.max(0, activeLoan.totalAmount - (activeLoan.repaidAmount || 0));
-      loanDeduction = remainingLoan > 0 ? Math.min(activeLoan.monthlyDeduction, remainingLoan) : 0;
+      if (remainingLoan > 0) {
+        loanDeduction = round2(loanDeduction + Math.min(activeLoan.monthlyDeduction, remainingLoan));
+      }
     }
 
     const activeAdvance = advances.find(

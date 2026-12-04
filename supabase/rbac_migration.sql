@@ -1048,29 +1048,29 @@ DECLARE
         ARRAY['customers', 'projects', 'OR public.has_module_permission(''accounting'',''view'') OR public.has_module_permission(''contracts'',''view'')', ''],
         ARRAY['projects', 'projects', 'OR public.has_module_permission(''requisitions'',''view'') OR public.has_module_permission(''procurement'',''view'') OR public.has_module_permission(''accounting'',''view'') OR public.has_module_permission(''fleet'',''view'') OR public.has_module_permission(''reports'',''view'')', ''],
         ARRAY['project_resource_transfers', 'projects', '', ''],
-        ARRAY['project_documents', 'documents', 'OR public.has_module_permission(''projects'',''view'') OR public.has_module_permission(''contracts'',''view'') OR public.has_module_permission(''procurement'',''view'')', 'OR public.has_module_permission(''projects'',''create'') OR public.has_module_permission(''contracts'',''create'') OR public.has_module_permission(''procurement'',''create'')'],
+        ARRAY['project_documents', 'documents', 'OR public.has_module_permission(''projects'',''view'') OR public.has_module_permission(''contracts'',''view'') OR public.has_module_permission(''procurement'',''view'') OR public.has_module_permission(''accounting'',''view'') OR public.has_module_permission(''hr'',''view'')', 'OR public.has_module_permission(''projects'',''create'') OR public.has_module_permission(''contracts'',''create'') OR public.has_module_permission(''procurement'',''create'') OR public.has_module_permission(''accounting'',''create'') OR public.has_module_permission(''hr'',''create'')'],
         ARRAY['inventory_categories', 'inventory', 'OR public.has_module_permission(''requisitions'',''view'') OR public.has_module_permission(''procurement'',''view'')', ''],
         ARRAY['warehouses', 'inventory', 'OR public.has_module_permission(''requisitions'',''view'') OR public.has_module_permission(''procurement'',''view'')', ''],
-        ARRAY['suppliers', 'procurement', 'OR public.has_module_permission(''inventory'',''view'') OR public.has_module_permission(''accounting'',''view'')', 'OR public.has_module_permission(''inventory'',''edit'')'],
+        ARRAY['suppliers', 'procurement', 'OR public.has_module_permission(''inventory'',''view'') OR public.has_module_permission(''accounting'',''view'') OR public.has_module_permission(''fleet'',''view'')', 'OR public.has_module_permission(''inventory'',''edit'')'],
         ARRAY['inventory_items', 'inventory', 'OR public.has_module_permission(''requisitions'',''view'') OR public.has_module_permission(''procurement'',''view'') OR public.has_module_permission(''projects'',''view'')', 'OR public.has_module_permission(''procurement'',''edit'')'],
         ARRAY['inventory_item_changes', 'inventory', '', ''],
         ARRAY['stock_movements', 'inventory', 'OR public.has_module_permission(''requisitions'',''view'') OR public.has_module_permission(''procurement'',''view'')', 'OR public.has_module_permission(''procurement'',''edit'')'],
         ARRAY['requisitions', 'requisitions', 'OR public.has_module_permission(''procurement'',''view'') OR public.has_module_permission(''inventory'',''view'') OR public.has_module_permission(''projects'',''view'')', 'OR public.has_module_permission(''inventory'',''edit'') OR public.has_module_permission(''procurement'',''edit'')'],
         ARRAY['requisition_dispatch_requests', 'inventory', 'OR public.has_module_permission(''requisitions'',''view'')', 'OR public.has_module_permission(''requisitions'',''create'') OR public.has_module_permission(''requisitions'',''approve'')'],
         ARRAY['waybills', 'inventory', 'OR public.has_module_permission(''requisitions'',''view'') OR public.has_module_permission(''projects'',''view'')', 'OR public.has_module_permission(''requisitions'',''edit'')'],
-        ARRAY['purchase_orders', 'procurement', 'OR public.has_module_permission(''requisitions'',''view'') OR public.has_module_permission(''inventory'',''view'') OR public.has_module_permission(''accounting'',''view'')', 'OR public.has_module_permission(''inventory'',''edit'')'],
-        ARRAY['goods_received_notes', 'procurement', 'OR public.has_module_permission(''inventory'',''view'')', 'OR public.has_module_permission(''inventory'',''create'') OR public.has_module_permission(''inventory'',''edit'')'],
-        ARRAY['supplier_invoices', 'procurement', 'OR public.has_module_permission(''accounting'',''view'')', 'OR public.has_module_permission(''accounting'',''edit'')'],
-        ARRAY['equipment', 'fleet', 'OR public.has_module_permission(''projects'',''view'')', 'OR public.has_module_permission(''projects'',''edit'')'],
-        ARRAY['vehicles', 'fleet', 'OR public.has_module_permission(''projects'',''view'')', ''],
-        ARRAY['maintenance_records', 'fleet', '', ''],
+        ARRAY['purchase_orders', 'procurement', 'OR public.has_module_permission(''requisitions'',''view'') OR public.has_module_permission(''inventory'',''view'') OR public.has_module_permission(''accounting'',''view'')', 'OR public.has_module_permission(''inventory'',''edit'') OR public.has_module_permission(''accounting'',''edit'') OR public.has_module_permission(''accounting'',''approve'')'],
+        ARRAY['goods_received_notes', 'procurement', 'OR public.has_module_permission(''inventory'',''view'') OR public.has_module_permission(''accounting'',''view'')', 'OR public.has_module_permission(''inventory'',''create'') OR public.has_module_permission(''inventory'',''edit'')'],
+        ARRAY['supplier_invoices', 'procurement', 'OR public.has_module_permission(''accounting'',''view'')', 'OR public.has_module_permission(''accounting'',''edit'') OR public.has_module_permission(''accounting'',''approve'')'],
+        ARRAY['equipment', 'fleet', 'OR public.has_module_permission(''projects'',''view'') OR public.has_module_permission(''accounting'',''view'')', 'OR public.has_module_permission(''projects'',''edit'')'],
+        ARRAY['vehicles', 'fleet', 'OR public.has_module_permission(''projects'',''view'') OR public.has_module_permission(''accounting'',''view'')', ''],
+        ARRAY['maintenance_records', 'fleet', 'OR public.has_module_permission(''accounting'',''view'') OR public.has_module_permission(''procurement'',''view'')', 'OR public.has_module_permission(''accounting'',''edit'') OR public.has_module_permission(''accounting'',''approve'')'],
         ARRAY['fuel_consumptions', 'fleet', '', ''],
         ARRAY['rmc_mix_designs', 'rmc', '', ''],
         ARRAY['rmc_batch_records', 'rmc', '', ''],
         ARRAY['rmc_quality_inspections', 'rmc', '', ''],
         ARRAY['contracts', 'contracts', 'OR public.has_module_permission(''projects'',''view'') OR public.has_module_permission(''accounting'',''view'')', ''],
         ARRAY['contract_events', 'contracts', 'OR public.has_module_permission(''projects'',''view'')', ''],
-        ARRAY['accounts_ledger', 'accounting', 'OR public.has_module_permission(''reports'',''view'')', 'OR public.has_module_permission(''payroll'',''approve'')'],
+        ARRAY['accounts_ledger', 'accounting', 'OR public.has_module_permission(''reports'',''view'')', 'OR public.has_module_permission(''payroll'',''approve'') OR public.has_module_permission(''accounting'',''approve'')'],
         ARRAY['job_vacancies', 'hr', '', ''],
         ARRAY['recruitment_applications', 'hr', '', ''],
         ARRAY['payroll_runs', 'payroll', 'OR public.has_module_permission(''accounting'',''view'')', ''],
@@ -1079,7 +1079,7 @@ DECLARE
         ARRAY['leaves', 'hr', 'OR employee_id = public.current_user_employee_id()', 'OR employee_id = public.current_user_employee_id()'],
         ARRAY['leave_balances', 'hr', 'OR employee_id = public.current_user_employee_id()', ''],
         ARRAY['salary_advances', 'hr', 'OR public.has_module_permission(''payroll'',''view'') OR employee_id = public.current_user_employee_id()', 'OR employee_id = public.current_user_employee_id()'],
-        ARRAY['employee_loans', 'hr', 'OR public.has_module_permission(''payroll'',''view'') OR employee_id = public.current_user_employee_id()', 'OR public.has_module_permission(''payroll'',''edit'')'],
+        ARRAY['employee_loans', 'hr', 'OR public.has_module_permission(''payroll'',''view'') OR public.has_module_permission(''accounting'',''view'') OR employee_id = public.current_user_employee_id()', 'OR public.has_module_permission(''payroll'',''edit'') OR public.has_module_permission(''hr'',''approve'') OR public.has_module_permission(''accounting'',''approve'') OR public.has_module_permission(''workflow'',''approve'')'],
         ARRAY['loan_payments', 'hr', 'OR public.has_module_permission(''payroll'',''view'') OR employee_id = public.current_user_employee_id()', 'OR public.has_module_permission(''payroll'',''edit'')'],
         ARRAY['chat_messages', 'chat', 'OR public.has_module_permission(''requisitions'',''view'')', 'OR public.has_module_permission(''requisitions'',''create'')']
     ];
@@ -1108,6 +1108,117 @@ BEGIN
             tbl, tbl, mod_name
         );
     END LOOP;
+END $$;
+
+-- 5B-2. Loan Approval Workflow & Payment Vouchers Strict RLS Policies
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'loan_approval_stages') THEN
+        ALTER TABLE public.loan_approval_stages ENABLE ROW LEVEL SECURITY;
+        DROP POLICY IF EXISTS "loan_approval_stages_select" ON public.loan_approval_stages;
+        DROP POLICY IF EXISTS "loan_approval_stages_insert" ON public.loan_approval_stages;
+        DROP POLICY IF EXISTS "loan_approval_stages_update" ON public.loan_approval_stages;
+        DROP POLICY IF EXISTS "loan_approval_stages_delete" ON public.loan_approval_stages;
+
+        CREATE POLICY "loan_approval_stages_select" ON public.loan_approval_stages FOR SELECT USING (
+            public.is_super_admin() OR (public.is_active_erp_user() AND company_id = public.current_user_company_id())
+        );
+        CREATE POLICY "loan_approval_stages_insert" ON public.loan_approval_stages FOR INSERT WITH CHECK (
+            public.is_super_admin() OR (public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (public.has_module_permission('settings', 'edit') OR public.has_module_permission('settings', 'manage') OR public.has_module_permission('hr', 'manage') OR public.has_module_permission('workflow', 'manage')))
+        );
+        CREATE POLICY "loan_approval_stages_update" ON public.loan_approval_stages FOR UPDATE USING (
+            public.is_super_admin() OR (public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (public.has_module_permission('settings', 'edit') OR public.has_module_permission('settings', 'manage') OR public.has_module_permission('hr', 'manage') OR public.has_module_permission('workflow', 'manage')))
+        );
+        CREATE POLICY "loan_approval_stages_delete" ON public.loan_approval_stages FOR DELETE USING (
+            public.is_super_admin() OR (public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (public.has_module_permission('settings', 'manage') OR public.has_module_permission('hr', 'manage') OR public.has_module_permission('workflow', 'manage')))
+        );
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'staff_loan_applications') THEN
+        ALTER TABLE public.staff_loan_applications ENABLE ROW LEVEL SECURITY;
+        DROP POLICY IF EXISTS "staff_loan_applications_select" ON public.staff_loan_applications;
+        DROP POLICY IF EXISTS "staff_loan_applications_insert" ON public.staff_loan_applications;
+        DROP POLICY IF EXISTS "staff_loan_applications_update" ON public.staff_loan_applications;
+        DROP POLICY IF EXISTS "staff_loan_applications_delete" ON public.staff_loan_applications;
+
+        CREATE POLICY "staff_loan_applications_select" ON public.staff_loan_applications FOR SELECT USING (
+            public.is_super_admin() OR (
+                public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (
+                    employee_id = public.current_user_employee_id()
+                    OR applicant_user_id = public.current_user_id()
+                    OR current_approver_user_id = public.current_user_id()
+                    OR (current_approver_role IS NOT NULL AND lower(current_approver_role) = lower(COALESCE(public.current_user_role(), '')))
+                    OR public.has_module_permission('hr', 'view')
+                    OR public.has_module_permission('payroll', 'view')
+                    OR public.has_module_permission('accounting', 'view')
+                    OR public.has_module_permission('workflow', 'view')
+                )
+            )
+        );
+        CREATE POLICY "staff_loan_applications_insert" ON public.staff_loan_applications FOR INSERT WITH CHECK (
+            public.is_super_admin() OR (
+                public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (
+                    employee_id = public.current_user_employee_id()
+                    OR public.has_module_permission('hr', 'create')
+                )
+            )
+        );
+        CREATE POLICY "staff_loan_applications_update" ON public.staff_loan_applications FOR UPDATE USING (
+            public.is_super_admin() OR (
+                public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (
+                    (employee_id = public.current_user_employee_id() AND status IN ('Submitted', 'Info Requested'))
+                    OR current_approver_user_id = public.current_user_id()
+                    OR (current_approver_user_id IS NULL AND current_approver_role IS NOT NULL AND lower(current_approver_role) = lower(COALESCE(public.current_user_role(), '')))
+                    OR public.has_module_permission('hr', 'approve')
+                    OR public.has_module_permission('accounting', 'approve')
+                    OR public.has_module_permission('workflow', 'approve')
+                )
+            )
+        );
+        CREATE POLICY "staff_loan_applications_delete" ON public.staff_loan_applications FOR DELETE USING (
+            public.is_super_admin() OR (public.is_active_erp_user() AND company_id = public.current_user_company_id() AND public.has_module_permission('hr', 'delete'))
+        );
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'payment_vouchers') THEN
+        ALTER TABLE public.payment_vouchers ENABLE ROW LEVEL SECURITY;
+        DROP POLICY IF EXISTS "payment_vouchers_select" ON public.payment_vouchers;
+        DROP POLICY IF EXISTS "payment_vouchers_insert" ON public.payment_vouchers;
+        DROP POLICY IF EXISTS "payment_vouchers_update" ON public.payment_vouchers;
+        DROP POLICY IF EXISTS "payment_vouchers_delete" ON public.payment_vouchers;
+
+        CREATE POLICY "payment_vouchers_select" ON public.payment_vouchers FOR SELECT USING (
+            public.is_super_admin() OR (
+                public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (
+                    public.has_module_permission('accounting', 'view')
+                    OR public.has_module_permission('procurement', 'view')
+                    OR public.has_module_permission('fleet', 'view')
+                    OR public.has_module_permission('workflow', 'view')
+                )
+            )
+        );
+        CREATE POLICY "payment_vouchers_insert" ON public.payment_vouchers FOR INSERT WITH CHECK (
+            public.is_super_admin() OR (
+                public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (
+                    public.has_module_permission('accounting', 'create')
+                    OR public.has_module_permission('procurement', 'create')
+                )
+            )
+        );
+        CREATE POLICY "payment_vouchers_update" ON public.payment_vouchers FOR UPDATE USING (
+            public.is_super_admin() OR (
+                public.is_active_erp_user() AND company_id = public.current_user_company_id() AND (
+                    public.has_module_permission('accounting', 'edit')
+                    OR public.has_module_permission('accounting', 'approve')
+                    OR public.has_module_permission('procurement', 'approve')
+                    OR public.has_module_permission('workflow', 'approve')
+                )
+            )
+        );
+        CREATE POLICY "payment_vouchers_delete" ON public.payment_vouchers FOR DELETE USING (
+            public.is_super_admin() OR (public.is_active_erp_user() AND company_id = public.current_user_company_id() AND public.has_module_permission('accounting', 'delete'))
+        );
+    END IF;
 END $$;
 
 -- 5C. Project Child Tables (Enforce Isolation via Parent Project)

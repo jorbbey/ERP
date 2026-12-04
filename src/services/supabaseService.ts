@@ -136,6 +136,9 @@ const STORAGE_KEY_TO_MODULE: Record<string, ModuleKey> = {
   salary_advances: 'hr',
   employee_loans: 'hr',
   loan_payments: 'hr',
+  loan_approval_stages: 'settings',
+  staff_loan_applications: 'hr',
+  payment_vouchers: 'accounting',
   payroll_runs: 'payroll',
   payslips: 'payroll',
   chat_messages: 'chat',
@@ -855,7 +858,19 @@ const TABLE_MAPPERS: Record<string, TableMapper> = {
       requisition_no: cleanOptStr(po.requisitionNo),
       approval_history: Array.isArray(po.approvalHistory) ? po.approvalHistory : [],
       messages: Array.isArray(po.messages) ? po.messages : [],
-      items: Array.isArray(po.items) ? po.items : []
+      items: Array.isArray(po.items) ? po.items : [],
+      purchase_type: cleanStr(po.purchaseType, 'procurement'),
+      service_category: cleanOptStr(po.serviceCategory),
+      accounts_status: cleanStr(po.accountsStatus, 'not_submitted'),
+      accounts_submitted_by: cleanOptStr(po.accountsSubmittedBy),
+      accounts_submitted_at: cleanTimestamp(po.accountsSubmittedAt),
+      accounts_reviewed_by: cleanOptStr(po.accountsReviewedBy),
+      accounts_reviewed_at: cleanTimestamp(po.accountsReviewedAt),
+      accounts_review_notes: cleanOptStr(po.accountsReviewNotes),
+      accounts_authorized_by: cleanOptStr(po.accountsAuthorizedBy),
+      accounts_authorized_at: cleanTimestamp(po.accountsAuthorizedAt),
+      payment_status: cleanStr(po.paymentStatus, 'unpaid'),
+      total_paid_amount: cleanNum(po.totalPaidAmount, 0)
     }))
   },
   goods_received_notes: {
@@ -960,7 +975,12 @@ const TABLE_MAPPERS: Record<string, TableMapper> = {
       performed_by: cleanStr(m.performedBy, 'Workshop Technician'),
       parts_replaced: cleanOptStr(m.partsReplaced),
       next_service_date: cleanDate(m.nextServiceDate),
-      status: cleanStr(m.status, 'completed')
+      status: cleanStr(m.status, 'completed'),
+      supplier_id: cleanFk(m.supplierId),
+      vendor_name: cleanOptStr(m.vendorName),
+      invoice_reference: cleanOptStr(m.invoiceReference),
+      payment_status: cleanStr(m.paymentStatus, 'unpaid'),
+      total_paid_amount: cleanNum(m.totalPaidAmount, 0)
     }))
   },
   fuel_consumptions: {
@@ -1229,7 +1249,115 @@ const TABLE_MAPPERS: Record<string, TableMapper> = {
       monthly_deduction: cleanNum(l.monthlyDeduction, 0),
       repaid_amount: cleanNum(l.repaidAmount, 0),
       status: cleanStr(l.status, 'Active'),
-      start_date: cleanDate(l.startDate) || TODAY()
+      start_date: cleanDate(l.startDate) || TODAY(),
+      loan_application_id: cleanFk(l.loanApplicationId),
+      application_no: cleanOptStr(l.applicationNo),
+      purpose: cleanOptStr(l.purpose),
+      repayment_months: l.repaymentMonths !== undefined ? Math.round(cleanNum(l.repaymentMonths, 0)) : null,
+      approved_by: cleanOptStr(l.approvedBy),
+      approved_at: cleanTimestamp(l.approvedAt)
+    }))
+  },
+  loan_approval_stages: {
+    tableName: 'loan_approval_stages',
+    hasCompanyId: true,
+    mapRows: (rows) => rows.map((s) => ({
+      id: s.id,
+      company_id: cleanFk(s.companyId ?? activeAuthContext?.companyId),
+      stage_order: Math.max(1, Math.round(cleanNum(s.stageOrder, 1))),
+      stage_name: cleanStr(s.stageName, 'Approval Stage'),
+      approver_role: cleanStr(s.approverRole, 'HR Manager'),
+      approver_user_id: cleanFk(s.approverUserId),
+      approver_name: cleanOptStr(s.approverName),
+      min_amount: cleanNum(s.minAmount, 0),
+      max_amount: s.maxAmount !== undefined && s.maxAmount !== null ? cleanNum(s.maxAmount, 0) : null,
+      is_active: s.isActive !== false,
+      requires_comment: Boolean(s.requiresComment),
+      description: cleanOptStr(s.description)
+    }))
+  },
+  staff_loan_applications: {
+    tableName: 'staff_loan_applications',
+    hasCompanyId: true,
+    mapRows: (rows) => rows.map((a) => ({
+      id: a.id,
+      company_id: cleanFk(a.companyId ?? activeAuthContext?.companyId),
+      application_no: cleanStr(a.applicationNo, `LN-${a.id}`),
+      employee_id: a.employeeId,
+      employee_code: cleanOptStr(a.employeeCode),
+      employee_name: cleanStr(a.employeeName, 'Staff'),
+      department: cleanOptStr(a.department),
+      applicant_user_id: cleanFk(a.applicantUserId),
+      requested_amount: cleanNum(a.requestedAmount, 0),
+      purpose: cleanStr(a.purpose, 'Staff Loan'),
+      repayment_months: Math.max(1, Math.round(cleanNum(a.repaymentMonths, 1))),
+      monthly_installment: cleanNum(a.monthlyInstallment, 0),
+      proposed_start_date: cleanDate(a.proposedStartDate) || TODAY(),
+      status: cleanStr(a.status, 'Submitted'),
+      current_stage_order: a.currentStageOrder !== undefined && a.currentStageOrder !== null ? Math.round(cleanNum(a.currentStageOrder, 1)) : null,
+      current_stage_name: cleanOptStr(a.currentStageName),
+      current_approver_role: cleanOptStr(a.currentApproverRole),
+      current_approver_user_id: cleanFk(a.currentApproverUserId),
+      total_stages: Math.max(1, Math.round(cleanNum(a.totalStages, 1))),
+      attachments: Array.isArray(a.attachments) ? a.attachments : [],
+      approval_history: Array.isArray(a.approvalHistory) ? a.approvalHistory : [],
+      info_request_note: cleanOptStr(a.infoRequestNote),
+      info_response_note: cleanOptStr(a.infoResponseNote),
+      linked_loan_id: cleanFk(a.linkedLoanId),
+      final_approved_by: cleanOptStr(a.finalApprovedBy),
+      final_approved_at: cleanTimestamp(a.finalApprovedAt),
+      rejection_reason: cleanOptStr(a.rejectionReason)
+    }))
+  },
+  payment_vouchers: {
+    tableName: 'payment_vouchers',
+    hasCompanyId: true,
+    mapRows: (rows) => rows.map((v) => ({
+      id: v.id,
+      company_id: cleanFk(v.companyId ?? activeAuthContext?.companyId),
+      voucher_number: cleanStr(v.voucherNumber, `PV-${v.id}`),
+      voucher_type: cleanStr(v.voucherType, 'procurement'),
+      supplier_id: cleanFk(v.supplierId),
+      vendor_name: cleanStr(v.vendorName, 'Vendor'),
+      vendor_contact: cleanOptStr(v.vendorContact),
+      vendor_bank_details: cleanOptStr(v.vendorBankDetails),
+      purchase_order_id: cleanFk(v.purchaseOrderId),
+      po_number: cleanOptStr(v.poNumber),
+      goods_received_note_id: cleanFk(v.goodsReceivedNoteId),
+      grn_number: cleanOptStr(v.grnNumber),
+      supplier_invoice_id: cleanFk(v.supplierInvoiceId),
+      invoice_number: cleanOptStr(v.invoiceNumber),
+      maintenance_record_id: cleanFk(v.maintenanceRecordId),
+      service_reference: cleanOptStr(v.serviceReference),
+      service_category: cleanOptStr(v.serviceCategory),
+      project_id: cleanFk(v.projectId),
+      project_name: cleanOptStr(v.projectName),
+      payment_purpose: cleanStr(v.paymentPurpose, 'Vendor Payment'),
+      amount: cleanNum(v.amount, 0),
+      currency: cleanStr(v.currency, '₦'),
+      voucher_date: cleanDate(v.voucherDate) || TODAY(),
+      payment_date: cleanDate(v.paymentDate),
+      payment_method: cleanStr(v.paymentMethod, 'Bank Transfer'),
+      reference_number: cleanOptStr(v.referenceNumber),
+      status: cleanStr(v.status, 'Prepared'),
+      prepared_by: cleanStr(v.preparedBy, 'Accounts'),
+      prepared_by_role: cleanOptStr(v.preparedByRole),
+      prepared_at: cleanTimestamp(v.preparedAt),
+      reviewed_by: cleanOptStr(v.reviewedBy),
+      reviewed_by_role: cleanOptStr(v.reviewedByRole),
+      reviewed_at: cleanTimestamp(v.reviewedAt),
+      review_notes: cleanOptStr(v.reviewNotes),
+      approved_by: cleanOptStr(v.approvedBy),
+      approved_by_role: cleanOptStr(v.approvedByRole),
+      approved_at: cleanTimestamp(v.approvedAt),
+      approval_notes: cleanOptStr(v.approvalNotes),
+      paid_by: cleanOptStr(v.paidBy),
+      paid_by_role: cleanOptStr(v.paidByRole),
+      paid_at: cleanTimestamp(v.paidAt),
+      payment_notes: cleanOptStr(v.paymentNotes),
+      rejection_reason: cleanOptStr(v.rejectionReason),
+      attachments: Array.isArray(v.attachments) ? v.attachments : [],
+      audit_trail: Array.isArray(v.auditTrail) ? v.auditTrail : []
     }))
   },
   loan_payments: {
@@ -1601,12 +1729,44 @@ function isWritePermittedForStorageKey(storageKey: string): boolean {
   if (!activeAuthContext?.hasRealSession || !activeAuthContext?.userId) return false;
   const normRole = normalizeRoleName(activeAuthContext.role);
   if (normRole === 'Super Admin') return true;
-  if (storageKey === 'audit_logs' || storageKey === 'system_logs' || storageKey === 'auth_audit_logs') {
+  if (
+    storageKey === 'audit_logs' ||
+    storageKey === 'system_logs' ||
+    storageKey === 'auth_audit_logs' ||
+    storageKey === 'staff_loan_applications'
+  ) {
     return true;
+  }
+  const perms = activeAuthContext.permissions || {};
+  if (storageKey === 'purchase_orders' || storageKey === 'maintenance_records') {
+    if (
+      canPerformAction(normRole, perms, 'accounting', 'edit') ||
+      canPerformAction(normRole, perms, 'accounting', 'approve')
+    ) {
+      return true;
+    }
+  }
+  if (storageKey === 'payment_vouchers') {
+    return (
+      canPerformAction(normRole, perms, 'accounting', 'create') ||
+      canPerformAction(normRole, perms, 'accounting', 'edit') ||
+      canPerformAction(normRole, perms, 'accounting', 'approve') ||
+      canPerformAction(normRole, perms, 'procurement', 'create') ||
+      canPerformAction(normRole, perms, 'procurement', 'approve')
+    );
+  }
+  if (storageKey === 'employee_loans') {
+    if (
+      canPerformAction(normRole, perms, 'hr', 'approve') ||
+      canPerformAction(normRole, perms, 'accounting', 'approve') ||
+      canPerformAction(normRole, perms, 'workflow', 'approve') ||
+      canPerformAction(normRole, perms, 'payroll', 'edit')
+    ) {
+      return true;
+    }
   }
   const mod = STORAGE_KEY_TO_MODULE[storageKey];
   if (!mod) return true;
-  const perms = activeAuthContext.permissions || {};
   return (
     canPerformAction(normRole, perms, mod, 'create') ||
     canPerformAction(normRole, perms, mod, 'edit') ||
@@ -2062,8 +2222,11 @@ export const supabaseService = {
         ['job_vacancies', () => erpStorage.getJobVacancies()],
         ['recruitment_applications', () => erpStorage.getRecruitmentApplications()],
         ['salary_advances', () => erpStorage.getSalaryAdvances()],
+        ['loan_approval_stages', () => erpStorage.getLoanApprovalStages()],
+        ['staff_loan_applications', () => erpStorage.getStaffLoanApplications()],
         ['employee_loans', () => erpStorage.getEmployeeLoans()],
         ['loan_payments', () => erpStorage.getLoanPayments()],
+        ['payment_vouchers', () => erpStorage.getPaymentVouchers()],
         ['payroll_runs', () => erpStorage.getPayrollRuns()],
         ['payslips', () => erpStorage.getPayslips()],
         ['chat_messages', () => erpStorage.getChatMessages()],

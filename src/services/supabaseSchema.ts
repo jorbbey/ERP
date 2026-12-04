@@ -1190,13 +1190,145 @@ ALTER TABLE IF EXISTS public.purchase_orders
     ADD COLUMN IF NOT EXISTS discount_total NUMERIC(15, 2) DEFAULT 0,
     ADD COLUMN IF NOT EXISTS approval_history JSONB DEFAULT '[]'::jsonb,
     ADD COLUMN IF NOT EXISTS messages JSONB DEFAULT '[]'::jsonb,
-    ADD COLUMN IF NOT EXISTS items JSONB DEFAULT '[]'::jsonb;
+    ADD COLUMN IF NOT EXISTS items JSONB DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS purchase_type VARCHAR(50) DEFAULT 'procurement',
+    ADD COLUMN IF NOT EXISTS service_category VARCHAR(100),
+    ADD COLUMN IF NOT EXISTS accounts_status VARCHAR(50) DEFAULT 'not_submitted',
+    ADD COLUMN IF NOT EXISTS accounts_submitted_by VARCHAR(150),
+    ADD COLUMN IF NOT EXISTS accounts_submitted_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS accounts_reviewed_by VARCHAR(150),
+    ADD COLUMN IF NOT EXISTS accounts_reviewed_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS accounts_review_notes TEXT,
+    ADD COLUMN IF NOT EXISTS accounts_authorized_by VARCHAR(150),
+    ADD COLUMN IF NOT EXISTS accounts_authorized_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS payment_status VARCHAR(50) DEFAULT 'unpaid',
+    ADD COLUMN IF NOT EXISTS total_paid_amount NUMERIC(15, 2) DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS public.loan_approval_stages (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT REFERENCES public.companies(id) ON DELETE CASCADE,
+    stage_order INTEGER NOT NULL CHECK (stage_order > 0),
+    stage_name VARCHAR(150) NOT NULL,
+    approver_role VARCHAR(100) NOT NULL,
+    approver_user_id BIGINT REFERENCES public.users(id) ON DELETE SET NULL,
+    approver_name VARCHAR(150),
+    min_amount NUMERIC(15, 2) DEFAULT 0,
+    max_amount NUMERIC(15, 2),
+    is_active BOOLEAN DEFAULT TRUE,
+    requires_comment BOOLEAN DEFAULT FALSE,
+    description TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.staff_loan_applications (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT REFERENCES public.companies(id) ON DELETE CASCADE,
+    application_no VARCHAR(50) NOT NULL,
+    employee_id BIGINT NOT NULL REFERENCES public.employees(id) ON DELETE CASCADE,
+    employee_code VARCHAR(50),
+    employee_name VARCHAR(150) NOT NULL,
+    department VARCHAR(150),
+    applicant_user_id BIGINT REFERENCES public.users(id) ON DELETE SET NULL,
+    requested_amount NUMERIC(15, 2) NOT NULL CHECK (requested_amount > 0),
+    purpose TEXT NOT NULL,
+    repayment_months INTEGER NOT NULL CHECK (repayment_months > 0 AND repayment_months <= 120),
+    monthly_installment NUMERIC(15, 2) NOT NULL CHECK (monthly_installment > 0),
+    proposed_start_date DATE NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'Submitted',
+    current_stage_order INTEGER,
+    current_stage_name VARCHAR(150),
+    current_approver_role VARCHAR(100),
+    current_approver_user_id BIGINT REFERENCES public.users(id) ON DELETE SET NULL,
+    total_stages INTEGER DEFAULT 1,
+    attachments JSONB DEFAULT '[]'::jsonb,
+    approval_history JSONB DEFAULT '[]'::jsonb,
+    info_request_note TEXT,
+    info_response_note TEXT,
+    linked_loan_id BIGINT REFERENCES public.employee_loans(id) ON DELETE SET NULL,
+    final_approved_by VARCHAR(150),
+    final_approved_at TIMESTAMPTZ,
+    rejection_reason TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE IF EXISTS public.employee_loans
+    ADD COLUMN IF NOT EXISTS loan_application_id BIGINT REFERENCES public.staff_loan_applications(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS application_no VARCHAR(50),
+    ADD COLUMN IF NOT EXISTS purpose TEXT,
+    ADD COLUMN IF NOT EXISTS repayment_months INTEGER,
+    ADD COLUMN IF NOT EXISTS approved_by VARCHAR(150),
+    ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
+
+ALTER TABLE IF EXISTS public.maintenance_records
+    ADD COLUMN IF NOT EXISTS supplier_id BIGINT REFERENCES public.suppliers(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS vendor_name VARCHAR(200),
+    ADD COLUMN IF NOT EXISTS invoice_reference VARCHAR(100),
+    ADD COLUMN IF NOT EXISTS payment_status VARCHAR(50) DEFAULT 'unpaid',
+    ADD COLUMN IF NOT EXISTS total_paid_amount NUMERIC(15, 2) DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS public.payment_vouchers (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT REFERENCES public.companies(id) ON DELETE CASCADE,
+    voucher_number VARCHAR(50) NOT NULL,
+    voucher_type VARCHAR(50) NOT NULL DEFAULT 'procurement',
+    supplier_id BIGINT REFERENCES public.suppliers(id) ON DELETE SET NULL,
+    vendor_name VARCHAR(200) NOT NULL,
+    vendor_contact VARCHAR(150),
+    vendor_bank_details TEXT,
+    purchase_order_id BIGINT REFERENCES public.purchase_orders(id) ON DELETE SET NULL,
+    po_number VARCHAR(50),
+    goods_received_note_id BIGINT REFERENCES public.goods_received_notes(id) ON DELETE SET NULL,
+    grn_number VARCHAR(50),
+    supplier_invoice_id BIGINT REFERENCES public.supplier_invoices(id) ON DELETE SET NULL,
+    invoice_number VARCHAR(100),
+    maintenance_record_id BIGINT REFERENCES public.maintenance_records(id) ON DELETE SET NULL,
+    service_reference VARCHAR(100),
+    service_category VARCHAR(100),
+    project_id BIGINT REFERENCES public.projects(id) ON DELETE SET NULL,
+    project_name VARCHAR(200),
+    payment_purpose TEXT NOT NULL,
+    amount NUMERIC(15, 2) NOT NULL CHECK (amount > 0),
+    currency VARCHAR(10) DEFAULT '₦',
+    voucher_date DATE NOT NULL,
+    payment_date DATE,
+    payment_method VARCHAR(60) NOT NULL DEFAULT 'Bank Transfer',
+    reference_number VARCHAR(120),
+    status VARCHAR(50) NOT NULL DEFAULT 'Prepared',
+    prepared_by VARCHAR(150) NOT NULL,
+    prepared_by_role VARCHAR(100),
+    prepared_at TIMESTAMPTZ DEFAULT NOW(),
+    reviewed_by VARCHAR(150),
+    reviewed_by_role VARCHAR(100),
+    reviewed_at TIMESTAMPTZ,
+    review_notes TEXT,
+    approved_by VARCHAR(150),
+    approved_by_role VARCHAR(100),
+    approved_at TIMESTAMPTZ,
+    approval_notes TEXT,
+    paid_by VARCHAR(150),
+    paid_by_role VARCHAR(100),
+    paid_at TIMESTAMPTZ,
+    payment_notes TEXT,
+    rejection_reason TEXT,
+    attachments JSONB DEFAULT '[]'::jsonb,
+    audit_trail JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_staff_loan_applications_company_no ON public.staff_loan_applications (COALESCE(company_id, 0), application_no);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_staff_loan_applications_linked_loan ON public.staff_loan_applications (linked_loan_id) WHERE linked_loan_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_employee_loans_application_id ON public.employee_loans (loan_application_id) WHERE loan_application_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_vouchers_company_no ON public.payment_vouchers (COALESCE(company_id, 0), voucher_number);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_vouchers_active_ref ON public.payment_vouchers (COALESCE(company_id, 0), lower(trim(reference_number))) WHERE reference_number IS NOT NULL AND trim(reference_number) <> '' AND status NOT IN ('Rejected', 'Cancelled');
 
 -- ==============================================================================
 -- 9. ROW LEVEL SECURITY (RLS) NOTICE
 -- ==============================================================================
--- Run supabase/rbac_migration.sql after creating tables to configure strict
--- tenant-isolated & role-based RLS policies, auth RPCs, and canonical role seeds.
+-- Run supabase/rbac_migration.sql and supabase/loan_and_payment_voucher_migration.sql
+-- after creating tables to configure strict tenant-isolated & role-based RLS policies.
 
 DO $$
 DECLARE
@@ -1216,7 +1348,8 @@ DECLARE
         'rmc_mix_designs', 'rmc_batch_records', 'rmc_quality_inspections',
         'contracts', 'contract_events', 'accounts_ledger', 'attendance_records', 'leaves',
         'leave_balances', 'job_vacancies', 'recruitment_applications', 'salary_advances',
-        'employee_loans', 'loan_payments', 'payroll_runs', 'payslips',
+        'employee_loans', 'loan_payments', 'loan_approval_stages', 'staff_loan_applications',
+        'payment_vouchers', 'payroll_runs', 'payslips',
         'chat_messages', 'audit_logs', 'system_logs', 'auth_session_logs'
     ];
 BEGIN
