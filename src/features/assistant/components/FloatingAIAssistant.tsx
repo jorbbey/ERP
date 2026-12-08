@@ -52,10 +52,28 @@ const QUICK_ACTIONS = [
   { label: 'Finance', moduleKey: 'accounting', query: 'Accounting & ledger summary', icon: Scale, path: '/accounting' }
 ];
 
-export const FloatingAIAssistant: React.FC = () => {
+export interface FloatingAIAssistantProps {
+  isOpen?: boolean;
+  onClose?: () => void;
+  hideFloatingTrigger?: boolean;
+}
+
+export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
+  isOpen: controlledIsOpen,
+  onClose,
+  hideFloatingTrigger = false
+}) => {
   const navigate = useNavigate();
   const erp = useERP();
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalOpen;
+  const setIsOpen = (next: boolean) => {
+    if (controlledIsOpen !== undefined) {
+      if (!next) onClose?.();
+    } else {
+      setInternalOpen(next);
+    }
+  };
   const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -149,8 +167,8 @@ export const FloatingAIAssistant: React.FC = () => {
 
   return (
     <>
-      {/* Floating Trigger Button (When Closed) */}
-      {!isOpen && (
+      {/* Floating Trigger Button (Only shown when not moved to Topbar) */}
+      {!hideFloatingTrigger && !isOpen && (
         <Box
           position="fixed"
           bottom={{ base: "18px", md: "24px" }}
@@ -205,13 +223,13 @@ export const FloatingAIAssistant: React.FC = () => {
         </Box>
       )}
 
-      {/* Floating Chat Panel (When Open) */}
+      {/* Assistant Drawer Panel (When Open) */}
       {isOpen && (
         <Box
           position="fixed"
-          bottom={{ base: "0", md: "24px" }}
-          right={{ base: "0", md: "24px" }}
-          top={{ base: "0", md: "auto" }}
+          top={{ base: "0", md: "64px" }}
+          right={{ base: "0", md: "20px" }}
+          bottom={{ base: "0", md: "auto" }}
           left={{ base: "0", md: "auto" }}
           w={{
             base: "100vw",
@@ -219,14 +237,14 @@ export const FloatingAIAssistant: React.FC = () => {
           }}
           h={{
             base: "100vh",
-            md: isExpanded ? "740px" : "600px"
+            md: isExpanded ? "calc(100vh - 84px)" : "600px"
           }}
-          maxH={{ md: "calc(100vh - 48px)" }}
+          maxH={{ md: "calc(100vh - 84px)" }}
           bg="#ffffff"
-          borderRadius={{ base: "0", md: "16px" }}
+          borderRadius={{ base: "0", md: "14px" }}
           boxShadow={{
             base: "none",
-            md: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05)"
+            md: "0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.06)"
           }}
           border={{ base: "none", md: "1px solid #cbd5e1" }}
           display="flex"

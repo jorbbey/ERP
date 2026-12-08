@@ -20,7 +20,6 @@ import {
   Sliders,
   Building2,
   Shield,
-  Database,
   CheckCircle2,
   Lock,
   Plus,
@@ -36,7 +35,6 @@ import {
   Power,
   Ban
 } from 'lucide-react';
-import { SupabaseSettingsTab } from './components/SupabaseSettingsTab';
 import { UserAccessManagementTab } from './components/UserAccessManagementTab';
 import { HelpTip } from '../../components/common/InfoTooltip';
 import { normalizeRoleName } from '../../services/rbacService';
@@ -47,8 +45,7 @@ type SettingsTabKey =
   | 'modules'
   | 'platform-tenants'
   | 'platform-logins'
-  | 'system'
-  | 'database';
+  | 'system';
 
 export const SettingsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -88,7 +85,7 @@ export const SettingsPage: React.FC = () => {
     if (canViewUserManagement) tabs.push('users');
     if (canViewGeneralSettings || canViewUserManagement) tabs.push('modules');
     if (isSuperAdmin) {
-      tabs.push('platform-tenants', 'platform-logins', 'system', 'database');
+      tabs.push('platform-tenants', 'platform-logins', 'system');
     }
     return tabs;
   }, [canViewGeneralSettings, canViewUserManagement, isSuperAdmin]);
@@ -280,19 +277,22 @@ export const SettingsPage: React.FC = () => {
 
       {/* Structured Navigation: Company Settings vs Platform Administration (Super Admin Only) */}
       <Box bg="white" borderRadius="14px" border="1px solid #e2e8f0" p={3} mb={6}>
-        <Flex direction={{ base: 'column', xl: 'row' }} gap={4} justify="space-between" align={{ xl: 'center' }}>
+        <Flex direction={{ base: 'column', '2xl': 'row' }} gap={4} justify="space-between" align={{ base: 'stretch', '2xl': 'center' }}>
           {/* Company-Level Settings Group */}
-          <Box>
+          <Box minW="0" flexShrink={0}>
             <Text fontSize="10px" fontWeight="800" color="#64748b" textTransform="uppercase" letterSpacing="0.06em" mb={2} px={1}>
               Company Settings — {activeCompany.code}
             </Text>
-            <Flex gap={2} wrap="wrap">
+            <Flex gap={1.5} flexWrap="nowrap" overflowX="auto" className="scrollbar-none" align="center">
               {canViewGeneralSettings && (
                 <Button
                   size="sm"
                   variant={activeTab === 'company' ? 'solid' : 'ghost'}
                   colorPalette={activeTab === 'company' ? 'blue' : 'gray'}
                   onClick={() => switchTab('company')}
+                  whiteSpace="nowrap"
+                  flexShrink={0}
+                  px={3}
                 >
                   <Building2 size={14} />
                   Company & Business Config
@@ -304,6 +304,9 @@ export const SettingsPage: React.FC = () => {
                   variant={activeTab === 'users' ? 'solid' : 'ghost'}
                   colorPalette={activeTab === 'users' ? 'blue' : 'gray'}
                   onClick={() => switchTab('users')}
+                  whiteSpace="nowrap"
+                  flexShrink={0}
+                  px={3}
                 >
                   <Shield size={14} />
                   Staff Accounts & Access
@@ -315,6 +318,9 @@ export const SettingsPage: React.FC = () => {
                   variant={activeTab === 'modules' ? 'solid' : 'ghost'}
                   colorPalette={activeTab === 'modules' ? 'blue' : 'gray'}
                   onClick={() => switchTab('modules')}
+                  whiteSpace="nowrap"
+                  flexShrink={0}
+                  px={3}
                 >
                   <ShieldCheck size={14} />
                   Role Access Matrix
@@ -326,10 +332,11 @@ export const SettingsPage: React.FC = () => {
           {/* Platform-Wide Administration Group (Super Admin ONLY) */}
           {isSuperAdmin && (
             <Box
-              pl={{ xl: 4 }}
-              pt={{ base: 3, xl: 0 }}
-              borderTop={{ base: '1px solid #e2e8f0', xl: 'none' }}
-              borderLeft={{ base: 'none', xl: '1px solid #e2e8f0' }}
+              minW="0"
+              pl={{ '2xl': 4 }}
+              pt={{ base: 3, '2xl': 0 }}
+              borderTop={{ base: '1px solid #e2e8f0', '2xl': 'none' }}
+              borderLeft={{ base: 'none', '2xl': '1px solid #e2e8f0' }}
             >
               <HStack gap={1.5} mb={2} px={1}>
                 <Badge colorPalette="blue" size="xs" variant="solid">SUPER ADMIN</Badge>
@@ -337,12 +344,15 @@ export const SettingsPage: React.FC = () => {
                   Platform Administration
                 </Text>
               </HStack>
-              <Flex gap={2} wrap="wrap">
+              <Flex gap={1.5} flexWrap="nowrap" overflowX="auto" className="scrollbar-none" align="center">
                 <Button
                   size="sm"
                   variant={activeTab === 'platform-tenants' ? 'solid' : 'ghost'}
-                  colorPalette={activeTab === 'platform-tenants' ? 'purple' : 'gray'}
+                  colorPalette={activeTab === 'platform-tenants' ? 'blue' : 'gray'}
                   onClick={() => switchTab('platform-tenants')}
+                  whiteSpace="nowrap"
+                  flexShrink={0}
+                  px={3}
                 >
                   <Globe size={14} />
                   Companies ({companies.length})
@@ -350,8 +360,11 @@ export const SettingsPage: React.FC = () => {
                 <Button
                   size="sm"
                   variant={activeTab === 'platform-logins' ? 'solid' : 'ghost'}
-                  colorPalette={activeTab === 'platform-logins' ? 'purple' : 'gray'}
+                  colorPalette={activeTab === 'platform-logins' ? 'blue' : 'gray'}
                   onClick={() => switchTab('platform-logins')}
+                  whiteSpace="nowrap"
+                  flexShrink={0}
+                  px={3}
                 >
                   <Activity size={14} />
                   Login Activity ({authLogs.length})
@@ -359,20 +372,14 @@ export const SettingsPage: React.FC = () => {
                 <Button
                   size="sm"
                   variant={activeTab === 'system' ? 'solid' : 'ghost'}
-                  colorPalette={activeTab === 'system' ? 'purple' : 'gray'}
+                  colorPalette={activeTab === 'system' ? 'blue' : 'gray'}
                   onClick={() => switchTab('system')}
+                  whiteSpace="nowrap"
+                  flexShrink={0}
+                  px={3}
                 >
                   <Terminal size={14} />
                   Integrity Logs ({systemLogs.length})
-                </Button>
-                <Button
-                  size="sm"
-                  variant={activeTab === 'database' ? 'solid' : 'ghost'}
-                  colorPalette={activeTab === 'database' ? 'purple' : 'gray'}
-                  onClick={() => switchTab('database')}
-                >
-                  <Database size={14} />
-                  Database & SQL
                 </Button>
               </Flex>
             </Box>
@@ -662,7 +669,7 @@ export const SettingsPage: React.FC = () => {
                 <Text fontSize="xs" color="#64748b">
                   Settings on this page apply solely to <strong>{activeCompany.name}</strong>.
                   {isSuperAdmin
-                    ? ' Use Platform Administration tabs above to manage multi-company tenants, login history, or database sync.'
+                    ? ' Use Platform Administration tabs above to manage multi-company tenants, login history, or system integrity logs.'
                     : ' Cross-company records are isolated by database Row-Level Security.'}
                 </Text>
               </Card.Root>
@@ -1059,11 +1066,6 @@ export const SettingsPage: React.FC = () => {
             </Box>
           </Card.Root>
         </Stack>
-      )}
-
-      {/* PLATFORM ADMIN TAB 4: DATABASE & SQL CONSOLE (SUPER ADMIN ONLY) */}
-      {activeTab === 'database' && isSuperAdmin && (
-        <SupabaseSettingsTab />
       )}
     </Box>
   );

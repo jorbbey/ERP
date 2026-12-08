@@ -16,9 +16,19 @@ import {
 } from '@chakra-ui/react';
 import { useERP } from '../../context/ERPContext';
 import { Payslip, PayrollCalculationItem, PayslipItemBreakdown } from '../../types';
-import { ensurePayslipBreakdown } from '../../services/payrollService';
+import { ensurePayslipBreakdown, isPayeTaxItem, BulkPayslipUpdateOperation } from '../../services/payrollService';
 import { PayrollStructureTab } from './components/PayrollStructureTab';
 import { PayslipEditorModal } from './components/PayslipEditorModal';
+import { BulkPayslipEditModal } from './components/BulkPayslipEditModal';
+import {
+  MonthCalendarFilter,
+  formatMonthYearKey,
+  normalizePeriodToKey
+} from './components/MonthCalendarFilter';
+import {
+  MonthlyPayrollPieCard,
+  PayrollHistorySummaryTab
+} from './components/PayrollAnalyticsSection';
 import { HelpTip } from '../../components/common/InfoTooltip';
 import {
   Wallet,
@@ -44,7 +54,10 @@ import {
   Info,
   Edit2,
   Lock,
-  MailCheck
+  MailCheck,
+  Layers,
+  CheckSquare,
+  Square
 } from 'lucide-react';
 
 export const PayrollPage: React.FC = () => {
@@ -59,6 +72,7 @@ export const PayrollPage: React.FC = () => {
     markPayrollPaid,
     importPayrollCSV,
     updatePayslipComponents,
+    bulkUpdatePayslipComponents,
     sendPayslipToEmployee,
     bulkSendPayslips,
     accountsLedger,
@@ -68,15 +82,43 @@ export const PayrollPage: React.FC = () => {
     employees
   } = useERP();
 
-  const [activeTab, setActiveTab] = useState<'payroll' | 'ledger' | 'structure'>('payroll');
+  const [activeTab, setActiveTab] = useState<'payroll' | 'history' | 'ledger' | 'structure'>('payroll');
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
   const [selectedMonth, setSelectedMonth] = useState('October 2026');
   const [searchTerm, setSearchTerm] = useState('');
   const [deptFilter, setDeptFilter] = useState('All');
-  const [runFilter, setRunFilter] = useState<string>('All');
+  const [calendarMonthFilter, setCalendarMonthFilter] = useState<string>('All');
 
-  // Individual Payslip Editor Modal State
+  // Monthly Pie Chart selected month (YYYY-MM), defaults to most recent payroll run month or current month
+  const availableRunMonthKeys = React.useMemo(() => {
+    const keys = payrollRuns
+      .map(r => normalizePeriodToKey(r.monthYear))
+      .filter((k): k is string => Boolean(k));
+    return Array.from(new Set(keys)).sort().reverse();
+  }, [payrollRuns]);
+
+  const [chartMonthKey, setChartMonthKey] = useState<string>(() => {
+    const latest = payrollRuns
+      .map(r => normalizePeriodToKey(r.monthYear))
+      .filter((k): k is string => Boolean(k))
+      .sort()
+      .reverse()[0];
+    if (latest) return latest;
+    const now = new Date();
+    return formatMonthYearKey(now.getFullYear(), now.getMonth());
+  });
+
+  // Auto-switch the monthly pie chart whenever a newly processed payroll run becomes the latest period
+  React.useEffect(() => {
+    if (availableRunMonthKeys.length > 0 && !availableRunMonthKeys.includes(chartMonthKey)) {
+      setChartMonthKey(availableRunMonthKeys[0]);
+    }
+  }, [availableRunMonthKeys]);
+
+  // Individual & Bulk Payslip Editor Modal State
   const [editingPayslip, setEditingPayslip] = useState<Payslip | null>(null);
+  const [selectedPayslipIds, setSelectedPayslipIds] = useState<number[]>([]);
+  const [showBulkEditModal, setShowBulkEditModal] = useState(false);
 
   // Formula & Calculation Configuration Modal State
   const [showFormulaModal, setShowFormulaModal] = useState(false);
@@ -195,6 +237,29 @@ EMP-004,2026-10,3800,450,850`
     return res;
   };
 
+  const handleApplyBulkPayslipEdit = (
+    payslipIds: number[],
+    operation: BulkPayslipUpdateOperation
+  ) => {
+    const res = bulkUpdatePayslipComponents(payslipIds, operation);
+    if (!res.success) {
+      setPayrollToast({ message: res.error || 'Bulk payslip edit failed.', type: 'error' });
+      return res;
+    }
+    setSelectedPayslipIds([]);
+    setPayrollToast({
+      message: `Successfully bulk updated ${res.updatedCount} staff payslip(s). Nigerian PAYE tax and payroll run totals recalculated automatically.`,
+      type: 'success'
+    });
+    return res;
+  };
+
+  const toggleSelectPayslip = (slipId: number) => {
+    setSelectedPayslipIds(prev =>
+      prev.includes(slipId) ? prev.filter(id => id !== slipId) : [...prev, slipId]
+    );
+  };
+
   const handleSendSinglePayslip = (slip: Payslip) => {
     const emp = employees.find(e => e.id === slip.employeeId || e.code.toLowerCase() === slip.employeeCode.toLowerCase());
     const res = sendPayslipToEmployee(slip.id, emp?.email);
@@ -237,10 +302,12 @@ EMP-004,2026-10,3800,450,850`
       });
     }
     processPayrollMonth(selectedMonth, formulaItems);
+    const nextMonthKey = normalizePeriodToKey(selectedMonth);
+    if (nextMonthKey) setChartMonthKey(nextMonthKey);
     setShowConfirmRunModal(false);
     setIsEditingInRunModal(false);
     setPayrollToast({
-      message: `Draft payroll generated for ${selectedMonth}. You can now edit individual employee payslips before finalizing.`,
+      message: `Draft payroll generated for ${selectedMonth}. Monthly pie chart switched to ${selectedMonth}.`,
       type: 'success'
     });
   };
@@ -652,9 +719,30 @@ EMP-004,2026-10,3800,450,850`
       s.employeeCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.department.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesDept = deptFilter === 'All' || s.department === deptFilter;
-    const matchesRun = runFilter === 'All' || String(s.payrollRunId) === runFilter;
-    return matchesSearch && matchesDept && matchesRun;
+    const parentRun = payrollRuns.find(r => r.id === s.payrollRunId);
+    const slipMonthKey = normalizePeriodToKey(parentRun?.monthYear);
+    const matchesCalendar =
+      calendarMonthFilter === 'All' ||
+      slipMonthKey === calendarMonthFilter ||
+      parentRun?.monthYear === calendarMonthFilter;
+    return matchesSearch && matchesDept && matchesCalendar;
   });
+
+  const allFilteredSelected =
+    filteredPayslips.length > 0 &&
+    filteredPayslips.every(s => selectedPayslipIds.includes(s.id));
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      const filteredSet = new Set(filteredPayslips.map(s => s.id));
+      setSelectedPayslipIds(prev => prev.filter(id => !filteredSet.has(id)));
+    } else {
+      const merged = new Set([...selectedPayslipIds, ...filteredPayslips.map(s => s.id)]);
+      setSelectedPayslipIds(Array.from(merged));
+    }
+  };
+
+  const selectedPayslipObjects = payslips.filter(s => selectedPayslipIds.includes(s.id));
 
   const getRunBadgeColor = (status: string) => {
     switch (status) {
@@ -746,8 +834,22 @@ EMP-004,2026-10,3800,450,850`
             cursor="pointer"
             onClick={() => setActiveTab('payroll')}
           >
-            Payroll Runs & Employee Payslips ({payrollRuns.length} Runs)
-            <HelpTip text="View processed monthly payroll batches, bank disbursement schedules, and individual PDF payslips." size={12} />
+            Payroll Runs &amp; Employee Payslips ({payrollRuns.length} Runs)
+            <HelpTip text="View processed monthly payroll batches, monthly disbursement pie chart, bank schedules, and individual or bulk payslip editing." size={12} />
+          </Box>
+          <Box
+            as="button"
+            pb={3}
+            fontSize="sm"
+            fontWeight="bold"
+            color={activeTab === 'history' ? '#2563eb' : '#64748b'}
+            borderBottom={activeTab === 'history' ? '2px solid #2563eb' : 'none'}
+            mb="-2px"
+            cursor="pointer"
+            onClick={() => setActiveTab('history')}
+          >
+            Summary &amp; History ({availableRunMonthKeys.length || payrollRuns.length} Months)
+            <HelpTip text="Historical month-by-month summary of salaries, PAYE tax, pension, deductions, loan recoveries, and net disbursements." size={12} />
           </Box>
           <Box
             as="button"
@@ -760,7 +862,7 @@ EMP-004,2026-10,3800,450,850`
             cursor="pointer"
             onClick={() => setActiveTab('ledger')}
           >
-            Chart of Accounts & General Ledger ({accountsLedger.length})
+            Chart of Accounts &amp; General Ledger ({accountsLedger.length})
             <HelpTip text="Double-entry corporate ledger accounts linked to salary disbursements, tax payables, and project expenses." size={12} />
           </Box>
           <Box
@@ -774,7 +876,7 @@ EMP-004,2026-10,3800,450,850`
             cursor="pointer"
             onClick={() => setActiveTab('structure')}
           >
-            Statutory Structure & Allowances
+            Statutory Structure &amp; Allowances
             <HelpTip text="Define housing, transport, hazard allowances, and statutory payroll deduction rules." size={12} />
           </Box>
         </Flex>
@@ -890,14 +992,24 @@ EMP-004,2026-10,3800,450,850`
             })}
           </SimpleGrid>
 
+          {/* Monthly Disbursements & Deductions Pie Chart Section (One Chart Per Month) */}
+          <MonthlyPayrollPieCard
+            payrollRuns={payrollRuns}
+            payslips={payslips}
+            currency={activeCompany.currency}
+            selectedMonthKey={chartMonthKey}
+            onChangeMonthKey={setChartMonthKey}
+            onOpenHistoryTab={() => setActiveTab('history')}
+          />
+
           {/* Payslips Table Header & Filters */}
-          <Card.Root bg="white" borderRadius="16px" border="1px solid #e2e8f0" overflow="hidden">
+          <Card.Root bg="white" borderRadius="16px" border="1px solid #e2e8f0" overflow="visible">
             <Box p={4} borderBottom="1px solid #f1f5f9">
               <Flex direction={{ base: 'column', md: 'row' }} justify="space-between" align={{ md: 'center' }} gap={3}>
                 <Box>
                   <Heading size="sm" color="#0f172a">Individual Staff Payslips ({filteredPayslips.length})</Heading>
                   <Text fontSize="11px" color="#64748b">
-                    Click Edit on any employee payslip to adjust basic salary, allowances, bonuses, deductions, or loan recovery; payroll totals update automatically.
+                    Edit single payslips or select 2+ payslips using checkboxes for bulk updates. Nigerian PITA PAYE tax recalculates automatically.
                   </Text>
                 </Box>
 
@@ -915,17 +1027,21 @@ EMP-004,2026-10,3800,450,850`
                     </Box>
                   </Box>
 
-                  <NativeSelect.Root size="xs" minW="150px">
-                    <NativeSelect.Field
-                      value={runFilter}
-                      onChange={e => setRunFilter(e.target.value)}
-                    >
-                      <option value="All">All Pay Periods</option>
-                      {payrollRuns.map(r => (
-                        <option key={r.id} value={String(r.id)}>{r.monthYear} ({r.status})</option>
-                      ))}
-                    </NativeSelect.Field>
-                  </NativeSelect.Root>
+                  {/* Calendar Month Filter (replaces All Pay Periods dropdown) */}
+                  <MonthCalendarFilter
+                    value={calendarMonthFilter}
+                    onChange={(nextMonth) => {
+                      setCalendarMonthFilter(nextMonth);
+                      if (nextMonth !== 'All') {
+                        setChartMonthKey(nextMonth);
+                      }
+                    }}
+                    highlightedMonthKeys={availableRunMonthKeys}
+                    allowAll={true}
+                    allLabel="All Pay Periods"
+                    size="xs"
+                    align="right"
+                  />
 
                   <NativeSelect.Root size="xs" minW="145px">
                     <NativeSelect.Field
@@ -940,12 +1056,76 @@ EMP-004,2026-10,3800,450,850`
                   </NativeSelect.Root>
                 </Flex>
               </Flex>
+
+              {/* Bulk Selection Toolbar */}
+              {canEditPayroll && selectedPayslipIds.length > 0 && (
+                <Flex
+                  mt={3}
+                  px={3.5}
+                  py={2.5}
+                  bg="#eff6ff"
+                  border="1px solid #bfdbfe"
+                  borderRadius="10px"
+                  justify="space-between"
+                  align="center"
+                  wrap="wrap"
+                  gap={2}
+                >
+                  <Flex align="center" gap={2}>
+                    <Layers size={15} color="#2563eb" />
+                    <Text fontSize="xs" fontWeight="bold" color="#1e3a8a">
+                      {selectedPayslipIds.length} payslip{selectedPayslipIds.length === 1 ? '' : 's'} selected
+                    </Text>
+                    {selectedPayslipIds.length < 2 && (
+                      <Text fontSize="11px" color="#475569">
+                        (Select 2 or more payslips for multi-staff bulk editing)
+                      </Text>
+                    )}
+                  </Flex>
+                  <Flex gap={2}>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      bg="white"
+                      onClick={() => setSelectedPayslipIds([])}
+                    >
+                      Clear Selection
+                    </Button>
+                    <Button
+                      size="xs"
+                      bg="#2563eb"
+                      color="white"
+                      _hover={{ bg: '#1d4ed8' }}
+                      fontWeight="bold"
+                      onClick={() => setShowBulkEditModal(true)}
+                    >
+                      <Layers size={12} /> Bulk Edit Selected ({selectedPayslipIds.length})
+                    </Button>
+                  </Flex>
+                </Flex>
+              )}
             </Box>
 
             <Box overflowX="auto" w="100%">
-              <Table.Root size="sm" striped minW="940px">
+              <Table.Root size="sm" striped minW="980px">
                 <Table.Header bg="#f8fafc">
                   <Table.Row>
+                    {canEditPayroll && (
+                      <Table.ColumnHeader w="38px" px={3}>
+                        <Box
+                          as="button"
+                          display="flex"
+                          alignItems="center"
+                          color={allFilteredSelected ? '#2563eb' : '#64748b'}
+                          cursor="pointer"
+                          onClick={toggleSelectAllFiltered}
+                          title={allFilteredSelected ? 'Deselect all visible payslips' : 'Select all visible payslips for bulk edit'}
+                          aria-label="Select all payslips"
+                        >
+                          {allFilteredSelected ? <CheckSquare size={15} /> : <Square size={15} />}
+                        </Box>
+                      </Table.ColumnHeader>
+                    )}
                     <Table.ColumnHeader color="#64748b" fontWeight="bold">Employee</Table.ColumnHeader>
                     <Table.ColumnHeader color="#64748b" fontWeight="bold">Period / Status</Table.ColumnHeader>
                     <Table.ColumnHeader color="#64748b" fontWeight="bold" textAlign="right">Basic Salary</Table.ColumnHeader>
@@ -958,96 +1138,134 @@ EMP-004,2026-10,3800,450,850`
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
-                  {filteredPayslips.map((slip) => {
-                    const parentRun = payrollRuns.find(r => r.id === slip.payrollRunId);
-                    return (
-                      <Table.Row key={slip.id}>
-                        <Table.Cell>
-                          <Flex align="center" gap={1.5}>
-                            <Text fontWeight="bold" color="#0f172a">{slip.employeeName}</Text>
-                            {slip.lastEditedAt && (
-                              <Badge size="xs" colorPalette="blue" variant="outline" title={`Edited ${new Date(slip.lastEditedAt).toLocaleString()}`}>
-                                Edited
-                              </Badge>
-                            )}
-                          </Flex>
-                          <Text fontSize="10px" color="#64748b">{slip.employeeCode} • {slip.department}</Text>
-                        </Table.Cell>
-                        <Table.Cell>
-                          <Text fontSize="xs" fontWeight="semibold" color="#334155">{parentRun?.monthYear || '—'}</Text>
-                          <Badge size="xs" colorPalette={getRunBadgeColor(parentRun?.status || 'Draft')}>
-                            {parentRun?.status || 'Draft'}
-                          </Badge>
-                        </Table.Cell>
-                        <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono">
-                          {activeCompany.currency} {slip.basicSalary.toLocaleString()}
-                        </Table.Cell>
-                        <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" color="#0f172a">
-                          +{activeCompany.currency} {slip.allowances.toLocaleString()}
-                        </Table.Cell>
-                        <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" fontWeight="bold" color="#1e40af">
-                          {activeCompany.currency} {slip.grossPay.toLocaleString()}
-                        </Table.Cell>
-                        <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" color="#dc2626">
-                          -{activeCompany.currency} {slip.totalDeductions.toLocaleString()}
-                        </Table.Cell>
-                        <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" fontWeight="bold" color="#0f172a">
-                          {activeCompany.currency} {slip.netPay.toLocaleString()}
-                        </Table.Cell>
-                        <Table.Cell>
-                          {slip.sentToPortal ? (
-                            <Box>
-                              <Badge size="xs" colorPalette="green" variant="subtle">
-                                <MailCheck size={10} style={{ display: 'inline', marginRight: 3 }} />
-                                Sent
-                              </Badge>
-                              {slip.sentAt && (
-                                <Text fontSize="9px" color="#64748b" mt={0.5}>
-                                  {new Date(slip.sentAt).toLocaleDateString()}
-                                </Text>
-                              )}
-                            </Box>
-                          ) : (
-                            <Badge size="xs" colorPalette="gray" variant="outline">Not Sent</Badge>
+                  {filteredPayslips.length === 0 ? (
+                    <Table.Row>
+                      <Table.Cell colSpan={canEditPayroll ? 10 : 9} textAlign="center" py={8} color="#94a3b8">
+                        No payslips match your calendar or search filter.
+                      </Table.Cell>
+                    </Table.Row>
+                  ) : (
+                    filteredPayslips.map((slip) => {
+                      const parentRun = payrollRuns.find(r => r.id === slip.payrollRunId);
+                      const isChecked = selectedPayslipIds.includes(slip.id);
+                      return (
+                        <Table.Row key={slip.id} bg={isChecked ? '#eff6ff' : undefined}>
+                          {canEditPayroll && (
+                            <Table.Cell px={3}>
+                              <Box
+                                as="button"
+                                display="flex"
+                                alignItems="center"
+                                color={isChecked ? '#2563eb' : '#94a3b8'}
+                                cursor="pointer"
+                                onClick={() => toggleSelectPayslip(slip.id)}
+                                aria-label={`Select payslip for ${slip.employeeName}`}
+                              >
+                                {isChecked ? <CheckSquare size={15} /> : <Square size={15} />}
+                              </Box>
+                            </Table.Cell>
                           )}
-                        </Table.Cell>
-                        <Table.Cell textAlign="right">
-                          <Flex justify="flex-end" gap={1.5}>
-                            {canEditPayroll && (
-                              <Button
-                                size="xs"
-                                colorPalette="blue"
-                                variant="outline"
-                                onClick={() => openPayslipEditor(slip)}
-                                title="Edit individual payslip salary, allowances, deductions & notes"
-                              >
-                                <Edit2 size={11} /> Edit
-                              </Button>
+                          <Table.Cell>
+                            <Flex align="center" gap={1.5}>
+                              <Text fontWeight="bold" color="#0f172a">{slip.employeeName}</Text>
+                              {slip.lastEditedAt && (
+                                <Badge size="xs" colorPalette="blue" variant="outline" title={`Edited ${new Date(slip.lastEditedAt).toLocaleString()}`}>
+                                  Edited
+                                </Badge>
+                              )}
+                            </Flex>
+                            <Text fontSize="10px" color="#64748b">{slip.employeeCode} • {slip.department}</Text>
+                          </Table.Cell>
+                          <Table.Cell>
+                            <Text fontSize="xs" fontWeight="semibold" color="#334155">{parentRun?.monthYear || '—'}</Text>
+                            <Badge size="xs" colorPalette={getRunBadgeColor(parentRun?.status || 'Draft')}>
+                              {parentRun?.status || 'Draft'}
+                            </Badge>
+                          </Table.Cell>
+                          <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono">
+                            {activeCompany.currency} {slip.basicSalary.toLocaleString()}
+                          </Table.Cell>
+                          <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" color="#0f172a">
+                            +{activeCompany.currency} {slip.allowances.toLocaleString()}
+                          </Table.Cell>
+                          <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" fontWeight="bold" color="#1e40af">
+                            {activeCompany.currency} {slip.grossPay.toLocaleString()}
+                          </Table.Cell>
+                          <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" color="#dc2626">
+                            -{activeCompany.currency} {slip.totalDeductions.toLocaleString()}
+                          </Table.Cell>
+                          <Table.Cell textAlign="right" fontSize="xs" fontFamily="mono" fontWeight="bold" color="#0f172a">
+                            {activeCompany.currency} {slip.netPay.toLocaleString()}
+                          </Table.Cell>
+                          <Table.Cell>
+                            {slip.sentToPortal ? (
+                              <Box>
+                                <Badge size="xs" colorPalette="green" variant="subtle">
+                                  <MailCheck size={10} style={{ display: 'inline', marginRight: 3 }} />
+                                  Sent
+                                </Badge>
+                                {slip.sentAt && (
+                                  <Text fontSize="9px" color="#64748b" mt={0.5}>
+                                    {new Date(slip.sentAt).toLocaleDateString()}
+                                  </Text>
+                                )}
+                              </Box>
+                            ) : (
+                              <Badge size="xs" colorPalette="gray" variant="outline">Not Sent</Badge>
                             )}
-                            <Button size="xs" colorPalette="blue" variant="subtle" onClick={() => setSelectedPayslip(slip)}>
-                              <FileText size={11} /> Slip
-                            </Button>
-                            {canEditPayroll && (
-                              <Button
-                                size="xs"
-                                colorPalette="blue"
-                                variant={slip.sentToPortal ? 'outline' : 'solid'}
-                                onClick={() => handleSendSinglePayslip(slip)}
-                                title="Send payslip directly to employee"
-                              >
-                                <Send size={11} /> {slip.sentToPortal ? 'Resend' : 'Send'}
+                          </Table.Cell>
+                          <Table.Cell textAlign="right">
+                            <Flex justify="flex-end" gap={1.5}>
+                              {canEditPayroll && (
+                                <Button
+                                  size="xs"
+                                  colorPalette="blue"
+                                  variant="outline"
+                                  onClick={() => openPayslipEditor(slip)}
+                                  title="Edit individual payslip salary, allowances, deductions & notes"
+                                >
+                                  <Edit2 size={11} /> Edit
+                                </Button>
+                              )}
+                              <Button size="xs" colorPalette="blue" variant="subtle" onClick={() => setSelectedPayslip(slip)}>
+                                <FileText size={11} /> Slip
                               </Button>
-                            )}
-                          </Flex>
-                        </Table.Cell>
-                      </Table.Row>
-                    );
-                  })}
+                              {canEditPayroll && (
+                                <Button
+                                  size="xs"
+                                  colorPalette="blue"
+                                  variant={slip.sentToPortal ? 'outline' : 'solid'}
+                                  onClick={() => handleSendSinglePayslip(slip)}
+                                  title="Send payslip directly to employee"
+                                >
+                                  <Send size={11} /> {slip.sentToPortal ? 'Resend' : 'Send'}
+                                </Button>
+                              )}
+                            </Flex>
+                          </Table.Cell>
+                        </Table.Row>
+                      );
+                    })
+                  )}
                 </Table.Body>
               </Table.Root>
             </Box>
           </Card.Root>
         </Stack>
+      )}
+
+      {/* Tab: Payroll History & Disbursement Summary */}
+      {activeTab === 'history' && (
+        <PayrollHistorySummaryTab
+          payrollRuns={payrollRuns}
+          payslips={payslips}
+          currency={activeCompany.currency}
+          onInspectMonthChart={(monthKey) => {
+            setChartMonthKey(monthKey);
+            setCalendarMonthFilter(monthKey);
+            setActiveTab('payroll');
+          }}
+        />
       )}
 
       {/* Tab: Chart of Accounts */}
@@ -1306,6 +1524,17 @@ EMP-004,2026-10,3800,450,850`
         structureItems={payrollStructure?.items || []}
         onClose={() => setEditingPayslip(null)}
         onSave={handleSaveEditedPayslip}
+      />
+
+      {/* Modal: Bulk Edit Multiple Payslips */}
+      <BulkPayslipEditModal
+        isOpen={showBulkEditModal}
+        selectedPayslips={selectedPayslipObjects}
+        payrollRuns={payrollRuns}
+        currency={activeCompany.currency}
+        structureItems={payrollStructure?.items || []}
+        onClose={() => setShowBulkEditModal(false)}
+        onApply={handleApplyBulkPayslipEdit}
       />
 
       {/* CSV Import Modal */}
@@ -1577,7 +1806,9 @@ EMP-004,2026-10,3800,450,850`
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
-                  {formulaItems.map(item => (
+                  {formulaItems.map(item => {
+                    const isPaye = isPayeTaxItem({ itemId: item.id, name: item.name });
+                    return (
                     <Table.Row key={item.id}>
                       <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">{item.name}</Table.Cell>
                       <Table.Cell>
@@ -1586,39 +1817,50 @@ EMP-004,2026-10,3800,450,850`
                         </Badge>
                       </Table.Cell>
                       <Table.Cell>
-                        <Input
-                          size="xs"
-                          type="number"
-                          step="0.1"
-                          min={0}
-                          max={100}
-                          w="75px"
-                          value={item.percentage}
-                          onChange={(e) => handleUpdateItemPct(item.id, Number(e.target.value))}
-                        />
+                        {isPaye ? (
+                          <Badge size="xs" colorPalette="blue" variant="subtle">
+                            <Lock size={10} style={{ display: 'inline', marginRight: 3 }} /> NG PITA Auto
+                          </Badge>
+                        ) : (
+                          <Input
+                            size="xs"
+                            type="number"
+                            step="0.1"
+                            min={0}
+                            max={100}
+                            w="75px"
+                            value={item.percentage}
+                            onChange={(e) => handleUpdateItemPct(item.id, Number(e.target.value))}
+                          />
+                        )}
                       </Table.Cell>
                       <Table.Cell fontSize="11px" color="#64748b">
-                        {item.basedOn === 'gross' ? 'Gross' : 'Basic'}
+                        {isPaye ? 'NG PITA Bands' : item.basedOn === 'gross' ? 'Gross' : 'Basic'}
                       </Table.Cell>
                       <Table.Cell>
-                        <Button
-                          size="xs"
-                          variant={item.isActive ? 'solid' : 'outline'}
-                          colorPalette={item.isActive ? 'green' : 'gray'}
-                          onClick={() => handleToggleItemStatus(item.id)}
-                        >
-                          {item.isActive ? 'Active' : 'Off'}
-                        </Button>
+                        {isPaye ? (
+                          <Badge size="xs" colorPalette="blue" variant="outline">Mandatory</Badge>
+                        ) : (
+                          <Button
+                            size="xs"
+                            variant={item.isActive ? 'solid' : 'outline'}
+                            colorPalette={item.isActive ? 'green' : 'gray'}
+                            onClick={() => handleToggleItemStatus(item.id)}
+                          >
+                            {item.isActive ? 'Active' : 'Off'}
+                          </Button>
+                        )}
                       </Table.Cell>
                       <Table.Cell textAlign="right">
-                        {!item.isSystem && (
+                        {!item.isSystem && !isPaye && (
                           <Button size="xs" variant="ghost" colorPalette="red" onClick={() => handleRemoveFormulaItem(item.id)}>
                             <Trash2 size={12} />
                           </Button>
                         )}
                       </Table.Cell>
                     </Table.Row>
-                  ))}
+                    );
+                  })}
                 </Table.Body>
               </Table.Root>
             </Box>

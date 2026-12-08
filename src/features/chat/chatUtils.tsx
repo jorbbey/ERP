@@ -213,7 +213,7 @@ export function renderFormattedMessageText(text: string, searchQuery?: string): 
 
 export function exportChatTranscript(chatTitle: string, messages: ChatMessage[]): void {
   const lines = [
-    `WhatsApp-Style ERP Team Chat Export`,
+    `Enterprise Team Messenger Export`,
     `Conversation: ${chatTitle}`,
     `Exported: ${new Date().toLocaleString()}`,
     `Messages: ${messages.length}`,

@@ -20,6 +20,7 @@ import {
   EmployeeLoan,
   LoanPaymentRecord,
   LoanApprovalStage,
+  LoanRoleAssignment,
   StaffLoanApplication,
   PaymentVoucher,
   PayrollRun,
@@ -604,39 +605,42 @@ export const erpStorage = {
         id: 1,
         companyId: 1,
         stageOrder: 1,
-        stageName: 'HR Eligibility & Tenure Verification',
-        approverRole: 'HR Manager',
+        stageName: 'Eligibility & Tenure Verification',
+        approverRole: 'Loan Eligibility Reviewer',
         minAmount: 0,
         isActive: true,
         requiresComment: false,
-        description: 'Verify employment status, tenure, existing loan obligations, and supporting documentation.'
+        description: 'Verify employment status, tenure, existing loan/advance obligations, and supporting documentation.'
       },
       {
         id: 2,
         companyId: 1,
         stageOrder: 2,
         stageName: 'Finance & Payroll Affordability Review',
-        approverRole: 'Finance Manager',
+        approverRole: 'Loan Finance Approver',
         minAmount: 0,
         isActive: true,
         requiresComment: true,
-        description: 'Confirm monthly installment falls within payroll deduction policy and cashflow budget.'
+        description: 'Confirm monthly repayment falls within payroll deduction policy and cashflow budget.'
       },
       {
         id: 3,
         companyId: 1,
         stageOrder: 3,
         stageName: 'Executive Final Approval',
-        approverRole: 'Managing Director',
+        approverRole: 'Loan Executive Approver',
         minAmount: 250000,
         isActive: true,
         requiresComment: false,
-        description: 'Final executive sign-off for staff loans of 250,000 and above.'
+        description: 'Final executive sign-off for staff loan and advance requests of 250,000 and above.'
       }
     ];
     return getStored<LoanApprovalStage[]>('loan_approval_stages', defaults);
   },
   saveLoanApprovalStages: (stages: LoanApprovalStage[]) => setStored('loan_approval_stages', stages),
+
+  getLoanRoleAssignments: () => getStored<LoanRoleAssignment[]>('loan_role_assignments', []),
+  saveLoanRoleAssignments: (assignments: LoanRoleAssignment[]) => setStored('loan_role_assignments', assignments),
 
   getStaffLoanApplications: () => getStored<StaffLoanApplication[]>('staff_loan_applications', []),
   saveStaffLoanApplications: (apps: StaffLoanApplication[]) => setStored('staff_loan_applications', apps),

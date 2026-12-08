@@ -25,9 +25,11 @@ import {
   Info,
   ShieldCheck,
   Building2,
-  X
+  X,
+  Lock
 } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
+import { isPayeTaxItem } from '../../../services/payrollService';
 
 export interface PayrollStructureItem {
   id: string;
@@ -289,9 +291,9 @@ export const PayrollStructureTab: React.FC = () => {
             <Box>
               <Text fontSize="xs" color="#64748b" fontWeight="medium">PAYE Tax Withholding</Text>
               <Heading size="lg" color="#0f172a" mt={1}>
-                {items.find(i => i.id === 'paye')?.percentage || 18}%
+                7% – 24%
               </Heading>
-              <Text fontSize="11px" color="#64748b" mt={0.5}>Based on Gross Pay</Text>
+              <Text fontSize="11px" color="#64748b" mt={0.5}>Auto NG PITA (Locked)</Text>
             </Box>
             <Box p={2.5} bg="#eff6ff" color="#2563eb" borderRadius="10px">
               <ShieldCheck size={20} />
@@ -351,7 +353,9 @@ export const PayrollStructureTab: React.FC = () => {
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {items.map((item) => (
+              {items.map((item) => {
+                const isPaye = isPayeTaxItem({ itemId: item.id, name: item.name });
+                return (
                 <Table.Row key={item.id}>
                   <Table.Cell>
                     <Flex align="center" gap={2.5}>
@@ -367,7 +371,9 @@ export const PayrollStructureTab: React.FC = () => {
                         </Text>
                         {item.description && (
                           <Text fontSize="10px" color="#64748b" mt={0.5}>
-                            {item.description}
+                            {isPaye
+                              ? 'Nigerian PITA progressive tax brackets (7%–24% after CRA, Pension & NHF reliefs) — locked statutory rate'
+                              : item.description}
                           </Text>
                         )}
                       </Box>
@@ -381,56 +387,77 @@ export const PayrollStructureTab: React.FC = () => {
                     )}
                   </Table.Cell>
                   <Table.Cell>
-                    <Badge
-                      colorPalette={item.category === 'earning' ? 'green' : 'red'}
-                      fontSize="xs"
-                      fontFamily="mono"
-                      px={2}
-                      py={0.5}
-                    >
-                      {item.percentage}%
-                    </Badge>
+                    {isPaye ? (
+                      <Badge colorPalette="blue" fontSize="xs" fontFamily="mono" px={2} py={0.5}>
+                        Auto NG PITA
+                      </Badge>
+                    ) : (
+                      <Badge
+                        colorPalette={item.category === 'earning' ? 'green' : 'red'}
+                        fontSize="xs"
+                        fontFamily="mono"
+                        px={2}
+                        py={0.5}
+                      >
+                        {item.percentage}%
+                      </Badge>
+                    )}
                   </Table.Cell>
                   <Table.Cell>
                     <Badge variant="outline" colorPalette="gray" size="xs">
-                      {item.basedOn === 'gross' ? 'Gross Remuneration' : 'Basic Salary'}
+                      {isPaye ? 'Chargeable Income (PITA)' : item.basedOn === 'gross' ? 'Gross Remuneration' : 'Basic Salary'}
                     </Badge>
                   </Table.Cell>
                   <Table.Cell>
-                    <Button
-                      size="xs"
-                      variant={item.isActive ? 'solid' : 'outline'}
-                      colorPalette={item.isActive ? 'green' : 'gray'}
-                      onClick={() => handleToggleActive(item)}
-                      disabled={!canManage}
-                    >
-                      {item.isActive ? 'Active' : 'Disabled'}
-                    </Button>
+                    {isPaye ? (
+                      <Badge colorPalette="blue" variant="subtle" size="xs">
+                        <Lock size={10} style={{ display: 'inline', marginRight: 3 }} /> Mandatory
+                      </Badge>
+                    ) : (
+                      <Button
+                        size="xs"
+                        variant={item.isActive ? 'solid' : 'outline'}
+                        colorPalette={item.isActive ? 'green' : 'gray'}
+                        onClick={() => handleToggleActive(item)}
+                        disabled={!canManage}
+                      >
+                        {item.isActive ? 'Active' : 'Disabled'}
+                      </Button>
+                    )}
                   </Table.Cell>
                   <Table.Cell textAlign="right">
                     <Flex justify="flex-end" gap={2}>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() => setEditingItem({ ...item })}
-                        disabled={!canManage}
-                      >
-                        <Edit2 size={12} /> Edit %
-                      </Button>
-                      {!item.isSystem && canManage && (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          colorPalette="red"
-                          onClick={() => handleDeleteItem(item.id, item.name)}
-                        >
-                          <Trash2 size={12} />
-                        </Button>
+                      {isPaye ? (
+                        <Badge size="xs" colorPalette="gray" variant="outline">
+                          <Lock size={10} style={{ display: 'inline', marginRight: 3 }} /> Statutory Locked
+                        </Badge>
+                      ) : (
+                        <>
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            onClick={() => setEditingItem({ ...item })}
+                            disabled={!canManage}
+                          >
+                            <Edit2 size={12} /> Edit %
+                          </Button>
+                          {!item.isSystem && canManage && (
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              colorPalette="red"
+                              onClick={() => handleDeleteItem(item.id, item.name)}
+                            >
+                              <Trash2 size={12} />
+                            </Button>
+                          )}
+                        </>
                       )}
                     </Flex>
                   </Table.Cell>
                 </Table.Row>
-              ))}
+                );
+              })}
             </Table.Body>
           </Table.Root>
         </Box>

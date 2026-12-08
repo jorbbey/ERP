@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Box, Flex, Text, Button, Badge, Stack, NativeSelect } from '@chakra-ui/react';
 import { useERP } from '../context/ERPContext';
@@ -53,6 +53,17 @@ export const AppLayout: React.FC = () => {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [qsCalcOpen, setQsCalcOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const mainContentRef = useRef<HTMLDivElement>(null);
+
+  // Always start every page from the very top on route changes
+  useEffect(() => {
+    if (mainContentRef.current) {
+      mainContentRef.current.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      mainContentRef.current.scrollTop = 0;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [location.pathname, location.search]);
 
   const { 
     companies, 
@@ -260,12 +271,11 @@ export const AppLayout: React.FC = () => {
   }
 
   return (
-    <Box minH="100vh" bg="#f8fafc" display="flex" flexDirection="column" color="#0f172a">
+    <Box h="100vh" overflow="hidden" bg="#f8fafc" display="flex" flexDirection="column" color="#0f172a">
       {/* Light Enterprise Topbar */}
       <Box 
         as="header" 
-        position="sticky" 
-        top="0" 
+        flexShrink={0}
         zIndex="100" 
         bg="#ffffff" 
         color="#0f172a" 
@@ -456,6 +466,30 @@ export const AppLayout: React.FC = () => {
               </Button>
             </InfoTooltip>
 
+            {/* ERP Assistant Topbar Trigger (moved out of bottom-right to avoid obstructing content) */}
+            {canAccessModule('assistant') && (
+              <InfoTooltip label="Open the ERP Assistant to query projects, stock, requisitions, and payroll." placement="bottom">
+                <Button
+                  size="xs"
+                  variant={assistantOpen ? 'solid' : 'outline'}
+                  borderColor={assistantOpen ? '#2563eb' : '#cbd5e1'}
+                  bg={assistantOpen ? '#2563eb' : '#ffffff'}
+                  color={assistantOpen ? '#ffffff' : '#0f172a'}
+                  _hover={{
+                    bg: assistantOpen ? '#1d4ed8' : '#f8fafc',
+                    borderColor: assistantOpen ? '#1d4ed8' : '#94a3b8'
+                  }}
+                  onClick={() => setAssistantOpen((prev) => !prev)}
+                  px={{ base: 2, sm: 2.5 }}
+                >
+                  <Bot size={14} />
+                  <Text fontSize="11px" fontWeight="semibold" display={{ base: 'none', sm: 'inline' }}>
+                    ERP Assistant
+                  </Text>
+                </Button>
+              </InfoTooltip>
+            )}
+
             {/* Notifications Alert Bell */}
             <InfoTooltip label="View operational alerts for pending Requisitions, low Warehouse stock, and approvals." placement="bottom">
               <Box 
@@ -555,11 +589,12 @@ export const AppLayout: React.FC = () => {
       </Box>
 
       {/* Main Layout Area */}
-      <Flex flex="1" overflow="hidden" minW="0" w="100%">
+      <Flex flex="1" minH="0" overflow="hidden" minW="0" w="100%">
         {/* Desktop Light Enterprise Sidebar */}
         <Box 
           as="aside" 
           w={collapsed ? '68px' : '255px'} 
+          h="100%"
           bg="#ffffff" 
           border="none"
           borderRight="none"
@@ -567,6 +602,7 @@ export const AppLayout: React.FC = () => {
           display={{ base: 'none', md: 'flex' }}
           flexDirection="column"
           flexShrink={0}
+          overflow="hidden"
         >
           {/* Collapse Header */}
           <Flex 
@@ -634,7 +670,6 @@ export const AppLayout: React.FC = () => {
                             fontWeight={isActive ? "bold" : "medium"}
                             color={isActive ? "#1d4ed8" : "#475569"}
                             bg={isActive ? "#eff6ff" : "transparent"}
-                            borderLeft={isActive ? "3px solid #2563eb" : "3px solid transparent"}
                             _hover={{ 
                               bg: isActive ? "#eff6ff" : "#f8fafc", 
                               color: isActive ? "#1d4ed8" : "#0f172a" 
@@ -796,7 +831,7 @@ export const AppLayout: React.FC = () => {
         )}
 
         {/* Content Area */}
-        <Box as="main" flex="1" minW="0" overflowY="auto" overflowX="hidden" p={{ base: 2.5, sm: 4, md: 5, lg: 6 }} bg="#f8fafc" w="100%">
+        <Box ref={mainContentRef} as="main" flex="1" h="100%" minW="0" overflowY="auto" overflowX="hidden" p={{ base: 2.5, sm: 4, md: 5, lg: 6 }} bg="#f8fafc" w="100%">
           <Box maxW="1520px" mx="auto" w="100%" minW="0">
             {/* Elegant Breadcrumb Header */}
             <Flex align="center" justify="space-between" mb={4} pb={2.5} borderBottom="1px solid #e2e8f0" flexWrap="wrap" gap={2}>
@@ -823,8 +858,14 @@ export const AppLayout: React.FC = () => {
         </Box>
       </Flex>
 
-      {/* Floating ERP Assistant Widget (RBAC-gated) */}
-      {canAccessModule('assistant') && <FloatingAIAssistant />}
+      {/* ERP Assistant Drawer Panel (launched from Topbar, RBAC-gated) */}
+      {canAccessModule('assistant') && (
+        <FloatingAIAssistant
+          isOpen={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+          hideFloatingTrigger
+        />
+      )}
 
       {/* Enterprise Search & Command Palette Modal */}
       <EnterpriseSearchModal 

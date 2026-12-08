@@ -908,15 +908,50 @@ export interface GoodsReceivedNote {
   createdAt: string;
 }
 
+export type DedicatedLoanApprovalRole =
+  | 'Loan Approval Administrator'
+  | 'Loan Eligibility Reviewer'
+  | 'Loan Finance Approver'
+  | 'Loan Executive Approver';
+
+export interface LoanRoleAssignment {
+  id: number;
+  companyId?: number;
+  userId: number;
+  userName: string;
+  userEmail?: string;
+  userSystemRole?: string;
+  loanRole: DedicatedLoanApprovalRole;
+  assignedBy: string;
+  assignedByUserId?: number;
+  assignedAt: string;
+  isActive: boolean;
+}
+
 export interface SalaryAdvance {
   id: number;
+  companyId?: number;
+  advanceNo?: string;
   employeeId: number;
   employeeName: string;
+  applicantUserId?: number;
   amount: number;
   reason: string;
   requestDate: string;
-  status: 'Pending' | 'Approved' | 'Rejected';
+  status: 'Pending' | 'In Review' | 'Info Requested' | 'Approved' | 'Rejected';
   deductionMonth: string;
+  currentStageOrder?: number;
+  currentStageName?: string;
+  currentApproverRole?: string;
+  currentApproverUserId?: number;
+  totalStages?: number;
+  infoRequestNote?: string;
+  infoResponseNote?: string;
+  rejectionReason?: string;
+  finalApprovedBy?: string;
+  finalApprovedAt?: string;
+  approvalHistory?: LoanApprovalHistoryEntry[];
+  updatedAt?: string;
 }
 
 export interface LoanPaymentRecord {

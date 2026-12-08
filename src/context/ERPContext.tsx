@@ -21,7 +21,9 @@ import {
   SalaryAdvance,
   EmployeeLoan,
   LoanPaymentRecord,
+  DedicatedLoanApprovalRole,
   LoanApprovalStage,
+  LoanRoleAssignment,
   StaffLoanApplication,
   LoanSupportingDocument,
   PaymentVoucher,
@@ -104,7 +106,7 @@ import { departmentService } from '../services/departmentService';
 import { attendanceService } from '../services/attendanceService';
 import { leaveService } from '../services/leaveService';
 import { recruitmentService } from '../services/recruitmentService';
-import { payrollService } from '../services/payrollService';
+import { payrollService, BulkPayslipUpdateOperation } from '../services/payrollService';
 import { supabaseService } from '../services/supabaseService';
 import { supabaseAuth } from '../services/supabaseAuth';
 import { authAuditService } from '../services/authAuditService';
@@ -434,16 +436,47 @@ interface ERPContextType {
   updateApplicationStage: (id: number, status: RecruitmentApplication['status'], details?: { interviewDate?: string; interviewer?: string; rating?: number; notes?: string; rejectionReason?: string }) => void;
   hireCandidate: (params: { applicationId: number; salary: number; hireDate?: string; role?: UserRole }) => { success: boolean; employee?: Employee; error?: string };
 
-  requestSalaryAdvance: (a: Omit<SalaryAdvance, 'id' | 'requestDate' | 'status'>) => void;
-  decideSalaryAdvance: (id: number, status: 'Approved' | 'Rejected') => void;
+  requestSalaryAdvance: (a: Omit<SalaryAdvance, 'id' | 'requestDate' | 'status'>) => { success: boolean; advance?: SalaryAdvance; error?: string };
+  decideSalaryAdvance: (id: number, status: 'Approved' | 'Rejected', comments?: string) => { success: boolean; advance?: SalaryAdvance; error?: string };
+  approveSalaryAdvanceStage: (advanceId: number, comments?: string) => {
+    success: boolean;
+    advance?: SalaryAdvance;
+    isFinalApproval?: boolean;
+    error?: string;
+  };
+  requestSalaryAdvanceInfo: (advanceId: number, requestNote: string) => {
+    success: boolean;
+    advance?: SalaryAdvance;
+    error?: string;
+  };
+  submitSalaryAdvanceInfoResponse: (advanceId: number, responseNote: string) => {
+    success: boolean;
+    advance?: SalaryAdvance;
+    error?: string;
+  };
+  rejectSalaryAdvance: (advanceId: number, reason: string) => {
+    success: boolean;
+    advance?: SalaryAdvance;
+    error?: string;
+  };
   createEmployeeLoan: (l: Omit<EmployeeLoan, 'id' | 'repaidAmount' | 'status'>) => void;
   markLoanInstallmentPaid: (loanId: number, amount: number, options?: { paymentMethod?: string; referenceNumber?: string; notes?: string }) => void;
   loanPayments: LoanPaymentRecord[];
   recordLoanPayment: (payment: Omit<LoanPaymentRecord, 'id' | 'createdAt'>) => LoanPaymentRecord;
 
-  // Staff Loan Application & Configurable Approval Workflow
+  // Staff Loan & Advance Dedicated Roles + Configurable Approval Workflow
   loanApprovalStages: LoanApprovalStage[];
+  loanRoleAssignments: LoanRoleAssignment[];
   staffLoanApplications: StaffLoanApplication[];
+  assignLoanApprovalRole: (params: { userId: number; loanRole: DedicatedLoanApprovalRole }) => {
+    success: boolean;
+    assignment?: LoanRoleAssignment;
+    error?: string;
+  };
+  revokeLoanApprovalRole: (assignmentId: number) => {
+    success: boolean;
+    error?: string;
+  };
   saveLoanApprovalStages: (stages: LoanApprovalStage[]) => { success: boolean; stages?: LoanApprovalStage[]; error?: string };
   submitStaffLoanApplication: (params: {
     employeeId?: number;
@@ -501,6 +534,10 @@ interface ERPContextType {
       notes?: string;
     }
   ) => { success: boolean; payslip?: Payslip; run?: PayrollRun; error?: string };
+  bulkUpdatePayslipComponents: (
+    payslipIds: number[],
+    operation: BulkPayslipUpdateOperation
+  ) => { success: boolean; updatedCount: number; updatedPayslips?: Payslip[]; error?: string };
   sendPayslipToEmployee: (
     payslipId: number,
     deliveryEmail?: string
@@ -751,6 +788,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [employeeLoans, setEmployeeLoans] = useState<EmployeeLoan[]>(() => erpStorage.getEmployeeLoans());
   const [loanPayments, setLoanPayments] = useState<LoanPaymentRecord[]>(() => erpStorage.getLoanPayments());
   const [loanApprovalStages, setLoanApprovalStages] = useState<LoanApprovalStage[]>(() => erpStorage.getLoanApprovalStages());
+  const [loanRoleAssignments, setLoanRoleAssignments] = useState<LoanRoleAssignment[]>(() => erpStorage.getLoanRoleAssignments());
   const [staffLoanApplications, setStaffLoanApplications] = useState<StaffLoanApplication[]>(() => erpStorage.getStaffLoanApplications());
   const [paymentVouchers, setPaymentVouchers] = useState<PaymentVoucher[]>(() => erpStorage.getPaymentVouchers());
   const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>(() => erpStorage.getPayrollRuns());
@@ -4420,21 +4458,135 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const requestSalaryAdvance = (aData: Omit<SalaryAdvance, 'id' | 'requestDate' | 'status'>) => {
-    const newAdvance: SalaryAdvance = {
-      ...aData,
-      id: Date.now(),
-      requestDate: new Date().toISOString().split('T')[0],
-      status: 'Pending'
-    };
-    const updated = [newAdvance, ...salaryAdvances];
-    setSalaryAdvances(updated);
-    erpStorage.saveSalaryAdvances(updated);
+    const res = loanWorkflowService.submitSalaryAdvance({
+      companyId: tenantCompanyId,
+      employeeId: aData.employeeId,
+      employeeName: aData.employeeName,
+      applicantUserId: currentUser?.id,
+      amount: aData.amount,
+      deductionMonth: aData.deductionMonth,
+      reason: aData.reason,
+      actorName: currentUserName,
+      actorRole: activeRole
+    });
+    if (res.success && res.advance) {
+      setSalaryAdvances(erpStorage.getSalaryAdvances());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Salary Advance Submitted',
+        details: `${res.advance.advanceNo}: ${res.advance.employeeName} requested ${activeCompany.currency}${res.advance.amount.toLocaleString()} (deduction: ${res.advance.deductionMonth}). Routed to ${res.advance.currentStageName} (${res.advance.currentApproverRole}).`
+      });
+    }
+    return res;
   };
 
-  const decideSalaryAdvance = (id: number, status: 'Approved' | 'Rejected') => {
-    const updated = salaryAdvances.map(a => a.id === id ? { ...a, status } : a);
-    setSalaryAdvances(updated);
-    erpStorage.saveSalaryAdvances(updated);
+  const approveSalaryAdvanceStage = (advanceId: number, comments?: string) => {
+    const res = loanWorkflowService.approveSalaryAdvanceStage({
+      advanceId,
+      companyId: tenantCompanyId,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      comments
+    });
+    if (res.success && res.advance) {
+      setSalaryAdvances(erpStorage.getSalaryAdvances());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: res.isFinalApproval ? 'Salary Advance Final Approved' : 'Salary Advance Stage Approved',
+        details: res.isFinalApproval
+          ? `${res.advance.advanceNo || `ADV-${res.advance.id}`} (${res.advance.employeeName}) received final approval.`
+          : `${res.advance.advanceNo || `ADV-${res.advance.id}`} approved and forwarded to ${res.advance.currentStageName} (${res.advance.currentApproverRole}).`
+      });
+    }
+    return res;
+  };
+
+  const requestSalaryAdvanceInfo = (advanceId: number, requestNote: string) => {
+    const res = loanWorkflowService.requestSalaryAdvanceInfo({
+      advanceId,
+      companyId: tenantCompanyId,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      requestNote
+    });
+    if (res.success && res.advance) {
+      setSalaryAdvances(erpStorage.getSalaryAdvances());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Salary Advance Info Requested',
+        details: `Requested clarification on ${res.advance.advanceNo || `ADV-${res.advance.id}`}: ${requestNote}`
+      });
+    }
+    return res;
+  };
+
+  const submitSalaryAdvanceInfoResponse = (advanceId: number, responseNote: string) => {
+    const res = loanWorkflowService.submitSalaryAdvanceInfoResponse({
+      advanceId,
+      actorEmployeeId: currentUser?.employeeId,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      responseNote
+    });
+    if (res.success && res.advance) {
+      setSalaryAdvances(erpStorage.getSalaryAdvances());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Salary Advance Clarification Submitted',
+        details: `${res.advance.advanceNo || `ADV-${res.advance.id}`} clarification submitted and resumed review.`
+      });
+    }
+    return res;
+  };
+
+  const rejectSalaryAdvance = (advanceId: number, reason: string) => {
+    const res = loanWorkflowService.rejectSalaryAdvance({
+      advanceId,
+      companyId: tenantCompanyId,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole,
+      reason
+    });
+    if (res.success && res.advance) {
+      setSalaryAdvances(erpStorage.getSalaryAdvances());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Salary Advance Rejected',
+        details: `${res.advance.advanceNo || `ADV-${res.advance.id}`} (${res.advance.employeeName}) rejected. Reason: ${reason}`
+      });
+    }
+    return res;
+  };
+
+  const decideSalaryAdvance = (id: number, status: 'Approved' | 'Rejected', comments?: string) => {
+    if (status === 'Approved') {
+      return approveSalaryAdvanceStage(id, comments);
+    }
+    return rejectSalaryAdvance(id, comments || 'Rejected by authorized loan approver.');
   };
 
   const createEmployeeLoan = (lData: Omit<EmployeeLoan, 'id' | 'repaidAmount' | 'status'>) => {
@@ -4508,9 +4660,60 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  // Staff Loan & Advance Dedicated Role Assignments (Super Admin & Appointed Staff Only)
+  const assignLoanApprovalRole = (params: { userId: number; loanRole: DedicatedLoanApprovalRole }) => {
+    const targetUser = users.find(u => Number(u.id) === Number(params.userId));
+    if (!targetUser) {
+      return { success: false, error: 'Selected staff user account not found.' };
+    }
+    const res = loanWorkflowService.assignLoanRole({
+      companyId: tenantCompanyId,
+      targetUser,
+      loanRole: params.loanRole,
+      actorUserId: currentUser?.id,
+      actorName: currentUserName,
+      actorRole: activeRole
+    });
+    if (res.success && res.assignment) {
+      setLoanRoleAssignments(erpStorage.getLoanRoleAssignments());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Dedicated Loan Approval Role Assigned',
+        details: `Assigned "${params.loanRole}" to ${targetUser.name} (${targetUser.role}).`
+      });
+    }
+    return res;
+  };
+
+  const revokeLoanApprovalRole = (assignmentId: number) => {
+    const res = loanWorkflowService.revokeLoanRole({
+      assignmentId,
+      companyId: tenantCompanyId,
+      actorUserId: currentUser?.id,
+      actorRole: activeRole
+    });
+    if (res.success && res.revoked) {
+      setLoanRoleAssignments(erpStorage.getLoanRoleAssignments());
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'HR & Staff Loans',
+        action: 'Dedicated Loan Approval Role Revoked',
+        details: `Revoked "${res.revoked.loanRole}" from ${res.revoked.userName}.`
+      });
+    }
+    return { success: res.success, error: res.error };
+  };
+
   // Staff Loan Application & Configurable Approval Workflow Handlers
   const saveLoanApprovalStages = (stages: LoanApprovalStage[]) => {
-    const res = loanWorkflowService.saveStages(stages, tenantCompanyId, activeRole, effectivePermissions);
+    const res = loanWorkflowService.saveStages(stages, tenantCompanyId, activeRole, effectivePermissions, currentUser?.id);
     if (res.success) {
       setLoanApprovalStages(erpStorage.getLoanApprovalStages());
       addAuditLog({
@@ -4520,7 +4723,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userRole: activeRole,
         module: 'HR & Staff Loans',
         action: 'Loan Approval Chain Updated',
-        details: `Updated staff loan approval workflow (${res.stages?.length || 0} stages configured).`
+        details: `Updated staff loan & advance approval workflow (${res.stages?.length || 0} stages configured).`
       });
     }
     return res;
@@ -5163,6 +5366,38 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         module: 'Payroll',
         action: 'Individual Payslip Edited',
         details: `Edited payslip #${res.payslip.id} for ${res.payslip.employeeName} (${res.payslip.employeeCode})${runStatusLabel}: Gross ${activeCompany.currency}${res.payslip.grossPay.toLocaleString()}, Deductions ${activeCompany.currency}${res.payslip.totalDeductions.toLocaleString()}, Net ${activeCompany.currency}${res.payslip.netPay.toLocaleString()}.${noteSuffix}`
+      });
+    }
+    return res;
+  };
+
+  const bulkUpdatePayslipComponents = (
+    payslipIds: number[],
+    operation: BulkPayslipUpdateOperation
+  ) => {
+    const canEditPayslip =
+      canPerform('payroll', 'edit') ||
+      canPerform('payroll', 'manage') ||
+      canPerform('payroll', 'create') ||
+      ['Managing Director', 'Finance Manager', 'Accountant', 'HR Manager', 'Super Admin'].includes(activeRole);
+    if (!canEditPayslip) {
+      return { success: false, updatedCount: 0, error: 'Permission Denied: Payroll edit rights required for bulk payslip updates.' };
+    }
+    const res = payrollService.bulkUpdatePayslipComponents(payslipIds, operation, {
+      editedBy: currentUserName || activeRole
+    });
+    if (res.success && res.updatedCount > 0) {
+      setPayslips(erpStorage.getPayslips());
+      setPayrollRuns(erpStorage.getPayrollRuns());
+      const descTarget = operation.componentName ? ` (${operation.componentName})` : '';
+      addAuditLog({
+        companyId: tenantCompanyId,
+        userId: currentUser?.id,
+        userName: currentUserName,
+        userRole: activeRole,
+        module: 'Payroll',
+        action: 'Bulk Payslip Edit',
+        details: `Bulk updated ${res.updatedCount} staff payslip(s) using "${operation.mode}"${descTarget}. Nigerian PITA PAYE & parent payroll totals recalculated automatically.`
       });
     }
     return res;
@@ -6132,7 +6367,10 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         employeeLoans,
         loanPayments,
         loanApprovalStages: loanApprovalStages.filter(s => !s.companyId || Number(s.companyId) === Number(tenantCompanyId)),
+        loanRoleAssignments: loanRoleAssignments.filter(a => a.isActive && (!a.companyId || Number(a.companyId) === Number(tenantCompanyId))),
         staffLoanApplications: staffLoanApplications.filter(a => !a.companyId || Number(a.companyId) === Number(tenantCompanyId)),
+        assignLoanApprovalRole,
+        revokeLoanApprovalRole,
         saveLoanApprovalStages,
         submitStaffLoanApplication,
         approveStaffLoanStage,
@@ -6166,6 +6404,10 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         hireCandidate,
         requestSalaryAdvance,
         decideSalaryAdvance,
+        approveSalaryAdvanceStage,
+        requestSalaryAdvanceInfo,
+        submitSalaryAdvanceInfoResponse,
+        rejectSalaryAdvance,
         createEmployeeLoan,
         markLoanInstallmentPaid,
         recordLoanPayment,
@@ -6177,6 +6419,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         markPayrollPaid,
         importPayrollCSV,
         updatePayslipComponents,
+        bulkUpdatePayslipComponents,
         sendPayslipToEmployee,
         bulkSendPayslips,
         mixDesigns,

@@ -1974,7 +1974,6 @@ export const ProjectDetailPage: React.FC = () => {
                             p={3.5}
                             borderBottom="1px solid #e2e8f0"
                             bg={isSelected ? '#eff6ff' : 'white'}
-                            borderLeft={isSelected ? '3px solid #2563eb' : '3px solid transparent'}
                             _hover={{ bg: isSelected ? '#eff6ff' : '#f1f5f9' }}
                             onClick={() => setSelectedRFIId(r.id)}
                             cursor="pointer"

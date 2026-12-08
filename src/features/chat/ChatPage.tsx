@@ -11,9 +11,10 @@ import {
 } from '@chakra-ui/react';
 import { useERP } from '../../context/ERPContext';
 import { erpStorage } from '../../services/erpStorage';
-import type { ChatMessage, ChatPoll, ChatReplyRef, ChatUserPrefs } from '../../types';
+import type { ChatGroup, ChatMessage, ChatPoll, ChatReplyRef, ChatUserPrefs, Employee } from '../../types';
 import {
   MessageSquare,
+  MessageSquarePlus,
   Send,
   Users,
   Search,
@@ -33,6 +34,7 @@ import {
   Trash2,
   Pencil,
   Copy,
+  Forward,
   MoreVertical,
   ChevronDown,
   ChevronUp,
@@ -42,24 +44,59 @@ import {
   CheckSquare,
   Square,
   Image as ImageIcon,
-  ClipboardList
+  Phone,
+  Video,
+  Archive,
+  ArrowLeft,
+  PanelRight,
+  Plus
 } from 'lucide-react';
 import {
   EMOJI_CATEGORIES,
   QUICK_REACTIONS,
   exportChatTranscript,
+  formatDuration,
+  getDirectChannelId,
   getInitials,
   getMessageDateLabel,
   getMessagePreviewText,
   getSenderColor,
   isImageAttachment,
+  messageBelongsToDirectChat,
   renderFormattedMessageText
 } from './chatUtils';
 import { VoiceMessagePlayer, VoiceRecorderBar } from './components/VoiceMessagePlayer';
-import { CreatePollModal, ImageLightboxModal } from './components/ChatModals';
+import {
+  CreatePollModal,
+  ForwardMessageModal,
+  ImageLightboxModal,
+  NewDirectChatModal,
+  NewGroupModal
+} from './components/ChatModals';
 import { ChatInfoDrawer, DrawerMode } from './components/ChatInfoDrawer';
+import { ActiveCallSession, CallOverlayModal } from './components/CallOverlayModal';
 
-const TEAM_GROUP_CHANNEL_ID = 'general-operations';
+const COMPANY_GROUP_ID = 'general-operations';
+
+interface ConversationItem {
+  id: string;
+  kind: 'group' | 'dm';
+  title: string;
+  subtitle: string;
+  avatarColor: string;
+  group?: ChatGroup;
+  employee?: Employee;
+  otherUserName?: string;
+  isOnline: boolean;
+  isPinned: boolean;
+  isMuted: boolean;
+  isArchived: boolean;
+  unreadCount: number;
+  lastMessage?: ChatMessage;
+  lastTimestampNum: number;
+  draftText: string;
+  typingUsers: string[];
+}
 
 export const ChatPage: React.FC = () => {
   const {
@@ -73,10 +110,13 @@ export const ChatPage: React.FC = () => {
     toggleChatReaction,
     toggleStarChatMessage,
     togglePinChatMessage,
+    forwardChatMessages,
     voteChatPoll,
     clearChannelMessages,
     markChannelMessagesRead,
+    createChatGroup,
     updateChatGroup,
+    leaveChatGroup,
     broadcastTyping,
     setChatPresenceChannel,
     currentUserName,
@@ -87,6 +127,14 @@ export const ChatPage: React.FC = () => {
 
   const userPrefsKey = `${activeCompany?.id || 1}_${currentUserName || 'user'}`;
   const [userPrefs, setUserPrefs] = useState<ChatUserPrefs>(() => erpStorage.getChatUserPrefs(userPrefsKey));
+
+  // Active conversation & sidebar filter state
+  const [activeChannelId, setActiveChannelId] = useState<string>(COMPANY_GROUP_ID);
+  const [mobileShowThread, setMobileShowThread] = useState(false);
+  const [sidebarSearch, setSidebarSearch] = useState('');
+  const [sidebarFilter, setSidebarFilter] = useState<'all' | 'unread' | 'direct' | 'groups' | 'archived'>('all');
+  const [openSidebarMenuId, setOpenSidebarMenuId] = useState<string | null>(null);
+  const [openedDmNames, setOpenedDmNames] = useState<string[]>([]);
 
   // Composer state
   const [inputText, setInputText] = useState('');
@@ -109,25 +157,29 @@ export const ChatPage: React.FC = () => {
   const [reactionPickerMsgId, setReactionPickerMsgId] = useState<number | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
 
-  // In-group search
+  // In-thread search
   const [showChatSearch, setShowChatSearch] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState('');
   const [activeSearchMatchIdx, setActiveSearchMatchIdx] = useState(0);
 
-  // Multi-select mode
+  // Multi-select & forwarding
   const [selectMode, setSelectMode] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState<number[]>([]);
+  const [forwardMsgIds, setForwardMsgIds] = useState<number[]>([]);
 
   // Right drawer & modals
   const [drawerMode, setDrawerMode] = useState<DrawerMode>(null);
   const [inspectingMessageId, setInspectingMessageId] = useState<number | null>(null);
   const [showPollModal, setShowPollModal] = useState(false);
+  const [showNewDirectModal, setShowNewDirectModal] = useState(false);
+  const [showNewGroupModal, setShowNewGroupModal] = useState(false);
   const [lightboxMessage, setLightboxMessage] = useState<ChatMessage | null>(null);
+  const [activeCall, setActiveCall] = useState<ActiveCallSession | null>(null);
 
-  // Scroll & highlight UX
+  // Scroll & toast UX
   const [highlightedMsgId, setHighlightedMsgId] = useState<number | null>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
-  const [copiedToast, setCopiedToast] = useState<string | null>(null);
+  const [toastNotice, setToastNotice] = useState<string | null>(null);
 
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -138,13 +190,31 @@ export const ChatPage: React.FC = () => {
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingActiveRef = useRef(false);
 
-  // Sync user prefs & draft when user/company changes
   useEffect(() => {
     const prefs = erpStorage.getChatUserPrefs(userPrefsKey);
     setUserPrefs(prefs);
-    setInputText(prefs.draftsByChannel[TEAM_GROUP_CHANNEL_ID] || '');
-    setChatPresenceChannel(TEAM_GROUP_CHANNEL_ID);
+    setInputText(prefs.draftsByChannel[activeChannelId] || '');
+    setChatPresenceChannel(activeChannelId);
   }, [userPrefsKey]);
+
+  // Switch drafts & reset transient UI when changing conversation
+  useEffect(() => {
+    setInputText(userPrefs.draftsByChannel[activeChannelId] || '');
+    setReplyingTo(null);
+    setEditingMessage(null);
+    setPendingAttachment(null);
+    setIsRecordingVoice(false);
+    setShowChatSearch(false);
+    setChatSearchQuery('');
+    setSelectMode(false);
+    setSelectedMsgIds([]);
+    setOpenMessageMenuId(null);
+    setReactionPickerMsgId(null);
+    setShowHeaderMenu(false);
+    setShowAttachMenu(false);
+    setShowEmojiPicker(false);
+    setChatPresenceChannel(activeChannelId);
+  }, [activeChannelId]);
 
   const updatePrefs = (updater: (prev: ChatUserPrefs) => ChatUserPrefs) => {
     setUserPrefs((prev) => {
@@ -155,96 +225,205 @@ export const ChatPage: React.FC = () => {
   };
 
   const flashNotice = (msg: string) => {
-    setCopiedToast(msg);
-    setTimeout(() => setCopiedToast((prev) => (prev === msg ? null : prev)), 2400);
+    setToastNotice(msg);
+    setTimeout(() => setToastNotice((prev) => (prev === msg ? null : prev)), 2400);
   };
 
-  // Single unified WhatsApp Group metadata
-  const teamGroupRecord = useMemo(
-    () => chatGroups.find((g) => g.id === TEAM_GROUP_CHANNEL_ID) || null,
-    [chatGroups]
-  );
-
-  const groupName = useMemo(() => {
-    if (teamGroupRecord?.name && teamGroupRecord.name !== 'General Operations') {
-      return teamGroupRecord.name;
-    }
-    return activeCompany?.name ? `${activeCompany.name} Team Group` : 'Company Team Group';
-  }, [teamGroupRecord?.name, activeCompany?.name]);
-
-  const groupDescription =
-    teamGroupRecord?.description ||
-    'Official team group for site updates, operations, procurement notices, and approvals.';
-
-  const groupAvatarColor = '#2563eb';
-  const isMuted = userPrefs.mutedChats.includes(TEAM_GROUP_CHANNEL_ID);
-  const canEditGroup =
-    activeRole === 'Super Admin' ||
-    activeRole === 'Managing Director' ||
-    (teamGroupRecord?.admins || []).includes(activeRole) ||
-    (teamGroupRecord?.admins || []).includes(currentUserName);
-
-  // Online users from real presence
   const onlineNames = useMemo(
     () => new Set(onlineChatUsers.map((u) => u.name.toLowerCase())),
     [onlineChatUsers]
   );
 
-  const typingUsers = useMemo(
-    () => (typingByChannel[TEAM_GROUP_CHANNEL_ID] || []).filter((u) => u !== currentUserName),
-    [typingByChannel, currentUserName]
+  // Build full list of conversations (Groups + Direct Messages)
+  const conversations = useMemo<ConversationItem[]>(() => {
+    const items: ConversationItem[] = [];
+
+    // 1. Groups (always include Company General group + custom groups)
+    const groupsList: ChatGroup[] = [...chatGroups];
+    if (!groupsList.some((g) => g.id === COMPANY_GROUP_ID)) {
+      groupsList.unshift({
+        id: COMPANY_GROUP_ID,
+        name: activeCompany?.name ? `${activeCompany.name} All-Hands` : 'Company All-Hands',
+        type: 'group',
+        description: 'Official workspace channel for company updates, operations, and coordination.',
+        avatarColor: '#2563eb',
+        members: [],
+        admins: ['Super Admin', 'Managing Director'],
+        createdBy: 'System',
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    groupsList.forEach((group) => {
+      const displayName =
+        group.id === COMPANY_GROUP_ID && group.name === 'General Operations' && activeCompany?.name
+          ? `${activeCompany.name} All-Hands`
+          : group.name;
+
+      const msgs = chatMessages.filter(
+        (m) =>
+          !(m.deletedFor || []).includes(currentUserName) &&
+          (m.channelId || COMPANY_GROUP_ID) === group.id
+      );
+      const lastMsg = msgs[msgs.length - 1];
+      const lastReadId = userPrefs.lastReadByChannel[group.id] || 0;
+      const unreadCount = msgs.filter(
+        (m) => m.id > lastReadId && m.sender !== currentUserName && !m.isSelf && m.messageType !== 'system'
+      ).length;
+      const memberCount =
+        group.id === COMPANY_GROUP_ID || !group.members || group.members.length === 0
+          ? Math.max(1, employees.length)
+          : group.members.length;
+
+      items.push({
+        id: group.id,
+        kind: 'group',
+        title: displayName,
+        subtitle: `${memberCount} members`,
+        avatarColor: group.avatarColor || '#2563eb',
+        group,
+        isOnline: onlineChatUsers.length > 1,
+        isPinned: userPrefs.pinnedChats.includes(group.id),
+        isMuted: userPrefs.mutedChats.includes(group.id),
+        isArchived: userPrefs.archivedChats.includes(group.id),
+        unreadCount,
+        lastMessage: lastMsg,
+        lastTimestampNum: lastMsg ? lastMsg.id : group.id === COMPANY_GROUP_ID ? 1 : 0,
+        draftText: userPrefs.draftsByChannel[group.id] || '',
+        typingUsers: (typingByChannel[group.id] || []).filter((u) => u !== currentUserName)
+      });
+    });
+
+    // 2. Direct Messages (all employees except self, prioritized by activity / opened state)
+    const uniqueColleagues = new Map<string, Employee>();
+    employees.forEach((emp) => {
+      if (emp.name && emp.name !== currentUserName && !uniqueColleagues.has(emp.name)) {
+        uniqueColleagues.set(emp.name, emp);
+      }
+    });
+
+    uniqueColleagues.forEach((emp) => {
+      const dmId = getDirectChannelId(currentUserName, emp.name);
+      const msgs = chatMessages.filter(
+        (m) => !(m.deletedFor || []).includes(currentUserName) && messageBelongsToDirectChat(m, currentUserName, emp.name)
+      );
+      const isOpened = openedDmNames.includes(emp.name) || activeChannelId === dmId;
+      const hasDraft = Boolean(userPrefs.draftsByChannel[dmId]);
+      const isPinned = userPrefs.pinnedChats.includes(dmId);
+      const isArchived = userPrefs.archivedChats.includes(dmId);
+
+      // Show colleagues who have chat history, drafts, pinned/archived, opened, or top directory contacts
+      if (msgs.length === 0 && !isOpened && !hasDraft && !isPinned && !isArchived && items.length >= 16) {
+        return;
+      }
+
+      const lastMsg = msgs[msgs.length - 1];
+      const lastReadId = userPrefs.lastReadByChannel[dmId] || 0;
+      const unreadCount = msgs.filter(
+        (m) => m.id > lastReadId && m.sender !== currentUserName && !m.isSelf && m.messageType !== 'system'
+      ).length;
+
+      items.push({
+        id: dmId,
+        kind: 'dm',
+        title: emp.name,
+        subtitle: emp.position || emp.role || emp.department || 'Staff',
+        avatarColor: getSenderColor(emp.name),
+        employee: emp,
+        otherUserName: emp.name,
+        isOnline: onlineNames.has(emp.name.toLowerCase()),
+        isPinned,
+        isMuted: userPrefs.mutedChats.includes(dmId),
+        isArchived,
+        unreadCount,
+        lastMessage: lastMsg,
+        lastTimestampNum: lastMsg ? lastMsg.id : 0,
+        draftText: userPrefs.draftsByChannel[dmId] || '',
+        typingUsers: (typingByChannel[dmId] || []).filter((u) => u !== currentUserName)
+      });
+    });
+
+    return items.sort((a, b) => {
+      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+      if (a.lastTimestampNum !== b.lastTimestampNum) return b.lastTimestampNum - a.lastTimestampNum;
+      if (a.kind !== b.kind) return a.kind === 'group' ? -1 : 1;
+      return a.title.localeCompare(b.title);
+    });
+  }, [
+    chatGroups,
+    chatMessages,
+    employees,
+    currentUserName,
+    activeCompany?.name,
+    onlineNames,
+    onlineChatUsers.length,
+    userPrefs,
+    typingByChannel,
+    openedDmNames,
+    activeChannelId
+  ]);
+
+  const activeConversation = useMemo(
+    () => conversations.find((c) => c.id === activeChannelId) || conversations[0],
+    [conversations, activeChannelId]
   );
 
-  // Authentic WhatsApp Group participant summary line in the header
-  const participantHeaderLine = useMemo(() => {
-    const others = employees
-      .map((e) => e.name)
-      .filter((name) => Boolean(name) && name !== currentUserName);
-    const uniqueOthers = Array.from(new Set(others));
-    const totalCount = uniqueOthers.length + 1;
+  // Filtered sidebar list
+  const filteredConversations = useMemo(() => {
+    const q = sidebarSearch.trim().toLowerCase();
+    return conversations.filter((c) => {
+      if (sidebarFilter === 'archived') {
+        if (!c.isArchived) return false;
+      } else {
+        if (c.isArchived) return false;
+        if (sidebarFilter === 'unread' && c.unreadCount === 0) return false;
+        if (sidebarFilter === 'direct' && c.kind !== 'dm') return false;
+        if (sidebarFilter === 'groups' && c.kind !== 'group') return false;
+      }
+      if (!q) return true;
+      return (
+        c.title.toLowerCase().includes(q) ||
+        c.subtitle.toLowerCase().includes(q) ||
+        (c.lastMessage ? getMessagePreviewText(c.lastMessage).toLowerCase().includes(q) : false)
+      );
+    });
+  }, [conversations, sidebarSearch, sidebarFilter]);
 
-    if (uniqueOthers.length === 0) {
-      return 'You';
-    }
-    const previewNames = uniqueOthers.slice(0, 4).map((n) => n.split(' ')[0]);
-    const remaining = uniqueOthers.length - previewNames.length;
-    const base =
-      remaining > 0
-        ? `You, ${previewNames.join(', ')}, and ${remaining} ${remaining === 1 ? 'other' : 'others'}`
-        : `You, ${previewNames.join(', ')}`;
+  const totalUnreadCount = useMemo(
+    () => conversations.filter((c) => !c.isArchived).reduce((sum, c) => sum + c.unreadCount, 0),
+    [conversations]
+  );
+  const archivedCount = useMemo(
+    () => conversations.filter((c) => c.isArchived).length,
+    [conversations]
+  );
 
-    const onlineCount = onlineChatUsers.length;
-    return onlineCount > 1
-      ? `${base} · ${onlineCount} of ${totalCount} online`
-      : base;
-  }, [employees, currentUserName, onlineChatUsers.length]);
-
-  // All visible messages in the unified Team Group
-  const groupMessages = useMemo(() => {
+  // Active thread messages
+  const activeMessages = useMemo(() => {
+    if (!activeConversation) return [];
     return chatMessages.filter((msg) => {
       if ((msg.deletedFor || []).includes(currentUserName)) return false;
-      const chan = msg.channelId || TEAM_GROUP_CHANNEL_ID;
-      return chan === TEAM_GROUP_CHANNEL_ID;
+      if (activeConversation.kind === 'dm' && activeConversation.otherUserName) {
+        return messageBelongsToDirectChat(msg, currentUserName, activeConversation.otherUserName);
+      }
+      return (msg.channelId || COMPANY_GROUP_ID) === activeConversation.id;
     });
-  }, [chatMessages, currentUserName]);
+  }, [chatMessages, activeConversation, currentUserName]);
 
   const activePinnedMessage = useMemo(
-    () => groupMessages.find((m) => m.isPinned && !m.deletedForEveryone) || null,
-    [groupMessages]
+    () => activeMessages.find((m) => m.isPinned && !m.deletedForEveryone) || null,
+    [activeMessages]
   );
 
   const starredMessages = useMemo(
-    () =>
-      groupMessages.filter(
-        (m) => !m.deletedForEveryone && (m.starredBy || []).includes(currentUserName)
-      ),
-    [groupMessages, currentUserName]
+    () => activeMessages.filter((m) => !m.deletedForEveryone && (m.starredBy || []).includes(currentUserName)),
+    [activeMessages, currentUserName]
   );
 
   const searchMatchIds = useMemo(() => {
     const q = chatSearchQuery.trim().toLowerCase();
     if (!q) return [];
-    return groupMessages
+    return activeMessages
       .filter(
         (m) =>
           !m.deletedForEveryone &&
@@ -254,30 +433,29 @@ export const ChatPage: React.FC = () => {
             (m.poll?.question || '').toLowerCase().includes(q))
       )
       .map((m) => m.id);
-  }, [groupMessages, chatSearchQuery]);
+  }, [activeMessages, chatSearchQuery]);
 
-  // Mark group messages read as they arrive
+  // Mark active thread messages as read
   useEffect(() => {
-    if (groupMessages.length === 0) return;
-    const latestId = groupMessages[groupMessages.length - 1].id;
-    const prevReadId = userPrefs.lastReadByChannel[TEAM_GROUP_CHANNEL_ID] || 0;
+    if (!activeConversation || activeMessages.length === 0) return;
+    const latestId = activeMessages[activeMessages.length - 1].id;
+    const prevReadId = userPrefs.lastReadByChannel[activeConversation.id] || 0;
     if (latestId > prevReadId) {
       updatePrefs((prev) => ({
         ...prev,
-        lastReadByChannel: { ...prev.lastReadByChannel, [TEAM_GROUP_CHANNEL_ID]: latestId }
+        lastReadByChannel: { ...prev.lastReadByChannel, [activeConversation.id]: latestId }
       }));
     }
-    markChannelMessagesRead(TEAM_GROUP_CHANNEL_ID);
-  }, [groupMessages.length]);
+    markChannelMessagesRead(activeConversation.id);
+  }, [activeConversation?.id, activeMessages.length]);
 
-  // Auto-scroll to latest message
   useEffect(() => {
     if (!showScrollBottom) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [groupMessages.length]);
+  }, [activeMessages.length, activeConversation?.id]);
 
-  // Escape closes floating menus/banners
+  // Escape key closes popovers
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -286,6 +464,7 @@ export const ChatPage: React.FC = () => {
         setShowEmojiPicker(false);
         setShowAttachMenu(false);
         setShowHeaderMenu(false);
+        setOpenSidebarMenuId(null);
         setMentionQuery(null);
         if (editingMessage) {
           setEditingMessage(null);
@@ -298,6 +477,34 @@ export const ChatPage: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [editingMessage, replyingTo]);
+
+  const openDirectChatWith = (empName: string) => {
+    const dmId = getDirectChannelId(currentUserName, empName);
+    setOpenedDmNames((prev) => (prev.includes(empName) ? prev : [...prev, empName]));
+    setActiveChannelId(dmId);
+    setMobileShowThread(true);
+    if (sidebarFilter === 'archived' || sidebarFilter === 'groups') {
+      setSidebarFilter('all');
+    }
+  };
+
+  const handleCreateGroup = (data: { name: string; description: string; members: string[]; avatarColor: string }) => {
+    const created = createChatGroup(data);
+    setActiveChannelId(created.id);
+    setMobileShowThread(true);
+    setSidebarFilter('all');
+    flashNotice(`Created group "${created.name}"`);
+  };
+
+  const togglePrefList = (key: 'pinnedChats' | 'mutedChats' | 'archivedChats', channelId: string) => {
+    updatePrefs((prev) => {
+      const exists = prev[key].includes(channelId);
+      return {
+        ...prev,
+        [key]: exists ? prev[key].filter((id) => id !== channelId) : [...prev[key], channelId]
+      };
+    });
+  };
 
   const jumpToMessage = (msg: ChatMessage) => {
     setTimeout(() => {
@@ -314,40 +521,37 @@ export const ChatPage: React.FC = () => {
     if (searchMatchIds.length === 0) return;
     const nextIdx = (activeSearchMatchIdx + delta + searchMatchIds.length) % searchMatchIds.length;
     setActiveSearchMatchIdx(nextIdx);
-    const targetMsg = groupMessages.find((m) => m.id === searchMatchIds[nextIdx]);
+    const targetMsg = activeMessages.find((m) => m.id === searchMatchIds[nextIdx]);
     if (targetMsg) jumpToMessage(targetMsg);
   };
 
   const handleInputChange = (val: string) => {
     setInputText(val);
+    const chanId = activeConversation?.id || COMPANY_GROUP_ID;
     if (!editingMessage) {
       updatePrefs((prev) => ({
         ...prev,
-        draftsByChannel: { ...prev.draftsByChannel, [TEAM_GROUP_CHANNEL_ID]: val }
+        draftsByChannel: { ...prev.draftsByChannel, [chanId]: val }
       }));
 
       if (val.trim().length > 0) {
         if (!isTypingActiveRef.current) {
           isTypingActiveRef.current = true;
-          broadcastTyping(TEAM_GROUP_CHANNEL_ID, true);
+          broadcastTyping(chanId, true);
         }
         if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
         typingTimerRef.current = setTimeout(() => {
           isTypingActiveRef.current = false;
-          broadcastTyping(TEAM_GROUP_CHANNEL_ID, false);
+          broadcastTyping(chanId, false);
         }, 2500);
       } else if (isTypingActiveRef.current) {
         isTypingActiveRef.current = false;
-        broadcastTyping(TEAM_GROUP_CHANNEL_ID, false);
+        broadcastTyping(chanId, false);
       }
     }
 
     const mentionMatch = val.match(/(?:^|\s)@([A-Za-z0-9._'-]*)$/);
-    if (mentionMatch) {
-      setMentionQuery(mentionMatch[1]);
-    } else {
-      setMentionQuery(null);
-    }
+    setMentionQuery(mentionMatch ? mentionMatch[1] : null);
   };
 
   const mentionCandidates = useMemo(() => {
@@ -376,7 +580,7 @@ export const ChatPage: React.FC = () => {
     e.target.value = '';
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      flashNotice('File exceeds 5 MB limit for group sharing.');
+      flashNotice('File exceeds 5 MB limit for workspace sharing.');
       return;
     }
     const sizeStr =
@@ -400,6 +604,7 @@ export const ChatPage: React.FC = () => {
 
   const handleSendOrSave = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!activeConversation) return;
 
     if (editingMessage) {
       if (!inputText.trim()) return;
@@ -416,7 +621,7 @@ export const ChatPage: React.FC = () => {
       .filter((emp) => inputText.includes(`@${emp.name}`))
       .map((emp) => emp.name);
 
-    sendMessage(inputText.trim(), TEAM_GROUP_CHANNEL_ID, pendingAttachment || undefined, {
+    sendMessage(inputText.trim(), activeConversation.id, pendingAttachment || undefined, {
       replyTo: replyingTo,
       mentions: mentionedNames
     });
@@ -429,12 +634,12 @@ export const ChatPage: React.FC = () => {
 
     updatePrefs((prev) => {
       const nextDrafts = { ...prev.draftsByChannel };
-      delete nextDrafts[TEAM_GROUP_CHANNEL_ID];
+      delete nextDrafts[activeConversation.id];
       return { ...prev, draftsByChannel: nextDrafts };
     });
     if (isTypingActiveRef.current) {
       isTypingActiveRef.current = false;
-      broadcastTyping(TEAM_GROUP_CHANNEL_ID, false);
+      broadcastTyping(activeConversation.id, false);
     }
     setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
   };
@@ -445,9 +650,10 @@ export const ChatPage: React.FC = () => {
     waveform: number[];
     sizeStr: string;
   }) => {
+    if (!activeConversation) return;
     sendMessage(
       '',
-      TEAM_GROUP_CHANNEL_ID,
+      activeConversation.id,
       {
         name: `voice_note_${Date.now()}.webm`,
         type: 'audio/webm',
@@ -467,11 +673,46 @@ export const ChatPage: React.FC = () => {
   };
 
   const handleSendPoll = (poll: ChatPoll) => {
-    sendMessage(`Poll: ${poll.question}`, TEAM_GROUP_CHANNEL_ID, undefined, {
+    if (!activeConversation) return;
+    sendMessage(`Poll: ${poll.question}`, activeConversation.id, undefined, {
       messageType: 'poll',
       poll
     });
     setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
+  };
+
+  const startCall = (type: 'audio' | 'video') => {
+    if (!activeConversation) return;
+    const participantList =
+      activeConversation.kind === 'dm' && activeConversation.otherUserName
+        ? [currentUserName, activeConversation.otherUserName]
+        : activeConversation.group?.members && activeConversation.group.members.length > 0
+        ? Array.from(new Set([currentUserName, ...activeConversation.group.members]))
+        : Array.from(new Set([currentUserName, ...employees.slice(0, 6).map((e) => e.name)]));
+
+    setActiveCall({
+      channelId: activeConversation.id,
+      title: activeConversation.title,
+      type,
+      isGroup: activeConversation.kind === 'group',
+      participants: participantList,
+      startedAt: Date.now()
+    });
+  };
+
+  const handleEndCall = (summary: {
+    channelId: string;
+    type: 'audio' | 'video';
+    durationSec: number;
+    participants: string[];
+  }) => {
+    setActiveCall(null);
+    const label = summary.type === 'video' ? 'Video Call' : 'Voice Call';
+    const durText = summary.durationSec > 0 ? formatDuration(summary.durationSec) : 'No answer / Cancelled';
+    sendMessage(`[CALL:${summary.type}] ${label} · ${durText}`, summary.channelId, undefined, {
+      messageType: 'system'
+    });
+    flashNotice(`${label} ended (${durText})`);
   };
 
   const handleDownloadAttachment = (name: string, data?: string) => {
@@ -486,7 +727,7 @@ export const ChatPage: React.FC = () => {
     }
     const content =
       data ||
-      `Team Group Attachment: ${name}\nGroup: ${groupName}\nExported: ${new Date().toLocaleString()}`;
+      `Workspace Attachment: ${name}\nConversation: ${activeConversation?.title || 'Team Chat'}\nExported: ${new Date().toLocaleString()}`;
     const blob = new Blob([content], { type: 'application/octet-stream' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -496,18 +737,6 @@ export const ChatPage: React.FC = () => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  };
-
-  const toggleMuteGroup = () => {
-    updatePrefs((prev) => {
-      const exists = prev.mutedChats.includes(TEAM_GROUP_CHANNEL_ID);
-      return {
-        ...prev,
-        mutedChats: exists
-          ? prev.mutedChats.filter((id) => id !== TEAM_GROUP_CHANNEL_ID)
-          : [...prev.mutedChats, TEAM_GROUP_CHANNEL_ID]
-      };
-    });
   };
 
   const handleCopyText = (text: string) => {
@@ -520,15 +749,34 @@ export const ChatPage: React.FC = () => {
     setSelectedMsgIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
+  const handleForwardConfirm = (targetChannelIds: string[]) => {
+    if (forwardMsgIds.length === 0 || targetChannelIds.length === 0) return;
+    forwardChatMessages(forwardMsgIds, targetChannelIds);
+    setForwardMsgIds([]);
+    setSelectMode(false);
+    setSelectedMsgIds([]);
+    flashNotice(`Forwarded to ${targetChannelIds.length} conversation${targetChannelIds.length > 1 ? 's' : ''}`);
+  };
+
+  const canEditActiveGroup = useMemo(() => {
+    if (!activeConversation || activeConversation.kind !== 'group') return false;
+    return (
+      activeRole === 'Super Admin' ||
+      activeRole === 'Managing Director' ||
+      (activeConversation.group?.admins || []).includes(activeRole) ||
+      (activeConversation.group?.admins || []).includes(currentUserName)
+    );
+  }, [activeConversation, activeRole, currentUserName]);
+
   const inspectingMessage =
     inspectingMessageId !== null
-      ? groupMessages.find((m) => m.id === inspectingMessageId) || null
+      ? activeMessages.find((m) => m.id === inspectingMessageId) || null
       : null;
 
-  // Group messages by calendar date for sticky WhatsApp date pills
+  // Group active messages by calendar date
   const groupedMessages = useMemo(() => {
     const groups: Array<{ dateLabel: string; messages: ChatMessage[] }> = [];
-    groupMessages.forEach((msg) => {
+    activeMessages.forEach((msg) => {
       const label = getMessageDateLabel(msg);
       const lastGroup = groups[groups.length - 1];
       if (!lastGroup || lastGroup.dateLabel !== label) {
@@ -538,16 +786,12 @@ export const ChatPage: React.FC = () => {
       }
     });
     return groups;
-  }, [groupMessages]);
-
-  // Subtle geometric monochrome wallpaper pattern
-  const chatCanvasPattern =
-    'radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px), radial-gradient(rgba(37, 99, 235, 0.035) 1px, #f8fafc 1px)';
+  }, [activeMessages]);
 
   return (
-    <Box h="calc(100vh - 96px)" px={{ base: 2, md: 5 }} py={{ base: 2, md: 4 }} display="flex" flexDirection="column">
-      {/* Subtle feedback toast */}
-      {copiedToast && (
+    <Box h="calc(100vh - 96px)" px={{ base: 1.5, md: 4 }} py={{ base: 1.5, md: 3 }} display="flex" flexDirection="column">
+      {/* Subtle Feedback Toast */}
+      {toastNotice && (
         <Box
           position="fixed"
           bottom="24px"
@@ -558,920 +802,1387 @@ export const ChatPage: React.FC = () => {
           color="white"
           px={4}
           py={2}
-          borderRadius="10px"
+          borderRadius="8px"
           fontSize="xs"
-          fontWeight="medium"
+          fontWeight="semibold"
           boxShadow="lg"
         >
-          {copiedToast}
+          {toastNotice}
         </Box>
       )}
 
-      {/* Single Unified WhatsApp Group Shell */}
+      {/* Original 3-Pane Corporate Messenger Shell (Zero WhatsApp Visual Overlap) */}
       <Flex
         flex="1"
         minH="0"
         bg="white"
-        border="1px solid #e2e8f0"
-        borderRadius="14px"
+        border="1px solid #cbd5e1"
+        borderRadius="12px"
         overflow="hidden"
-        boxShadow="sm"
+        boxShadow="xs"
         position="relative"
       >
-        {/* ==================== MAIN WHATSAPP GROUP STAGE ==================== */}
-        <Flex flex="1" direction="column" minW="0" minH="0" position="relative">
-          {/* Group Header Bar */}
+        {/* ==================== LEFT RAIL: CONVERSATION DIRECTORY ==================== */}
+        <Flex
+          w={{ base: '100%', md: '305px', xl: '325px' }}
+          display={{ base: mobileShowThread ? 'none' : 'flex', md: 'flex' }}
+          direction="column"
+          bg="#f8fafc"
+          borderRight="1px solid #e2e8f0"
+          flexShrink={0}
+          minH="0"
+        >
+          {/* Rail Top Bar */}
           <Flex
             align="center"
             justify="space-between"
-            px={{ base: 3, md: 5 }}
-            py={2.5}
-            bg="#f8fafc"
+            px={4}
+            py={3}
+            bg="#ffffff"
             borderBottom="1px solid #e2e8f0"
-            gap={3}
           >
-            <Flex
-              align="center"
-              gap={3}
-              minW="0"
-              flex="1"
-              cursor="pointer"
-              onClick={() => setDrawerMode((prev) => (prev === 'info' ? null : 'info'))}
-              title="Click to view group info & participants"
-            >
-              {activeCompany?.logoPath ? (
-                <Box
-                  w="40px"
-                  h="40px"
-                  borderRadius="full"
-                  overflow="hidden"
-                  border="1px solid #cbd5e1"
-                  bg="white"
-                  flexShrink={0}
-                >
-                  <img
-                    src={activeCompany.logoPath}
-                    alt={groupName}
-                    referrerPolicy="no-referrer"
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                </Box>
-              ) : (
-                <Flex
-                  w="40px"
-                  h="40px"
-                  borderRadius="full"
-                  bg={groupAvatarColor}
-                  color="white"
-                  align="center"
-                  justify="center"
-                  flexShrink={0}
-                >
-                  <Users size={19} />
-                </Flex>
-              )}
-
-              <Box minW="0">
-                <Flex align="center" gap={1.5}>
-                  <Heading size="xs" color="#0f172a" truncate>
-                    {groupName}
-                  </Heading>
-                  {isMuted && <BellOff size={12} color="#64748b" />}
-                </Flex>
-                <Text
-                  fontSize="12px"
-                  color={typingUsers.length > 0 ? '#2563eb' : '#64748b'}
-                  fontWeight={typingUsers.length > 0 ? 'medium' : 'normal'}
-                  truncate
-                >
-                  {typingUsers.length > 0
-                    ? `${typingUsers.join(', ')} ${typingUsers.length > 1 ? 'are' : 'is'} typing...`
-                    : participantHeaderLine}
-                </Text>
-              </Box>
-            </Flex>
-
-            <Flex align="center" gap={1} position="relative" flexShrink={0}>
+            <Box minW="0">
+              <Heading size="xs" color="#0f172a" letterSpacing="-0.01em">
+                Company Messenger
+              </Heading>
+              <Text fontSize="11px" color="#64748b">
+                {onlineChatUsers.length} colleague{onlineChatUsers.length === 1 ? '' : 's'} active now
+              </Text>
+            </Box>
+            <Flex gap={1.5} flexShrink={0}>
               <Button
                 size="xs"
-                variant="ghost"
-                color={showChatSearch ? '#2563eb' : '#475569'}
-                bg={showChatSearch ? '#eff6ff' : 'transparent'}
-                p={2}
-                title="Search in group"
-                aria-label="Search in group"
-                onClick={() => {
-                  setShowChatSearch((v) => !v);
-                  setChatSearchQuery('');
-                }}
+                variant="outline"
+                borderColor="#cbd5e1"
+                color="#0f172a"
+                bg="white"
+                _hover={{ bg: '#f1f5f9' }}
+                px={2}
+                title="Start a direct message"
+                onClick={() => setShowNewDirectModal(true)}
               >
-                <Search size={16} />
+                <MessageSquarePlus size={14} />
               </Button>
               <Button
                 size="xs"
-                variant="ghost"
-                color={drawerMode === 'starred' ? '#2563eb' : '#475569'}
-                bg={drawerMode === 'starred' ? '#eff6ff' : 'transparent'}
-                p={2}
-                title="Starred messages"
-                aria-label="Starred messages"
-                onClick={() => setDrawerMode((prev) => (prev === 'starred' ? null : 'starred'))}
+                bg="#2563eb"
+                color="white"
+                _hover={{ bg: '#1d4ed8' }}
+                px={2.5}
+                title="Create a new team group"
+                onClick={() => setShowNewGroupModal(true)}
               >
-                <Star size={16} />
+                <Plus size={13} /> Group
               </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                color={drawerMode === 'info' ? '#2563eb' : '#475569'}
-                bg={drawerMode === 'info' ? '#eff6ff' : 'transparent'}
-                p={2}
-                title="Group info & participants"
-                aria-label="Group info & participants"
-                onClick={() => setDrawerMode((prev) => (prev === 'info' ? null : 'info'))}
-              >
-                <Users size={16} />
-              </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                color="#475569"
-                p={2}
-                title="Group options"
-                aria-label="Group options"
-                onClick={() => setShowHeaderMenu((v) => !v)}
-              >
-                <MoreVertical size={16} />
-              </Button>
-
-              {showHeaderMenu && (
-                <Box
-                  position="absolute"
-                  right="0"
-                  top="38px"
-                  zIndex={50}
-                  bg="white"
-                  border="1px solid #e2e8f0"
-                  borderRadius="10px"
-                  boxShadow="lg"
-                  py={1}
-                  w="205px"
-                >
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    w="100%"
-                    justifyContent="flex-start"
-                    px={3}
-                    onClick={() => {
-                      setDrawerMode('info');
-                      setShowHeaderMenu(false);
-                    }}
-                  >
-                    <Info size={13} /> Group info &amp; members
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    w="100%"
-                    justifyContent="flex-start"
-                    px={3}
-                    onClick={() => {
-                      setSelectMode((v) => !v);
-                      setSelectedMsgIds([]);
-                      setShowHeaderMenu(false);
-                    }}
-                  >
-                    <CheckSquare size={13} /> Select messages
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    w="100%"
-                    justifyContent="flex-start"
-                    px={3}
-                    onClick={() => {
-                      setDrawerMode('starred');
-                      setShowHeaderMenu(false);
-                    }}
-                  >
-                    <Star size={13} /> Starred messages
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    w="100%"
-                    justifyContent="flex-start"
-                    px={3}
-                    onClick={() => {
-                      toggleMuteGroup();
-                      setShowHeaderMenu(false);
-                    }}
-                  >
-                    <BellOff size={13} /> {isMuted ? 'Unmute notifications' : 'Mute notifications'}
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    w="100%"
-                    justifyContent="flex-start"
-                    px={3}
-                    onClick={() => {
-                      exportChatTranscript(groupName, groupMessages);
-                      setShowHeaderMenu(false);
-                      flashNotice('Group chat exported');
-                    }}
-                  >
-                    <Download size={13} /> Export group chat (.txt)
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    colorPalette="red"
-                    w="100%"
-                    justifyContent="flex-start"
-                    px={3}
-                    onClick={() => {
-                      clearChannelMessages(TEAM_GROUP_CHANNEL_ID);
-                      setShowHeaderMenu(false);
-                      flashNotice('Chat cleared for you');
-                    }}
-                  >
-                    <Trash2 size={13} /> Clear chat (for me)
-                  </Button>
-                </Box>
-              )}
             </Flex>
           </Flex>
 
-          {/* In-Group Search Bar */}
-          {showChatSearch && (
-            <Flex align="center" gap={2} px={{ base: 3, md: 5 }} py={2} bg="white" borderBottom="1px solid #e2e8f0">
-              <Search size={14} color="#64748b" />
-              <Input
-                size="xs"
-                placeholder="Search messages, people, or files in this group..."
-                value={chatSearchQuery}
-                onChange={(e) => {
-                  setChatSearchQuery(e.target.value);
-                  setActiveSearchMatchIdx(0);
+          {/* Sidebar Search */}
+          <Box px={3} pt={2.5} pb={2} bg="#ffffff" borderBottom="1px solid #e2e8f0">
+            <Flex align="center" gap={2} px={2.5} py={1.5} bg="#f1f5f9" borderRadius="8px" border="1px solid #e2e8f0">
+              <Search size={13} color="#64748b" />
+              <input
+                value={sidebarSearch}
+                onChange={(e) => setSidebarSearch(e.target.value)}
+                placeholder="Search colleagues or groups..."
+                style={{
+                  width: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  fontSize: '12px',
+                  color: '#0f172a'
                 }}
-                flex="1"
-                autoFocus
               />
-              {chatSearchQuery.trim() && (
-                <Text fontSize="11px" color="#64748b" whiteSpace="nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {searchMatchIds.length > 0 ? `${activeSearchMatchIdx + 1} of ${searchMatchIds.length}` : '0 matches'}
-                </Text>
-              )}
-              <Button size="xs" variant="ghost" disabled={searchMatchIds.length === 0} onClick={() => stepSearchMatch(-1)}>
-                <ChevronUp size={14} />
-              </Button>
-              <Button size="xs" variant="ghost" disabled={searchMatchIds.length === 0} onClick={() => stepSearchMatch(1)}>
-                <ChevronDown size={14} />
-              </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() => {
-                  setShowChatSearch(false);
-                  setChatSearchQuery('');
-                }}
-              >
-                <X size={14} />
-              </Button>
-            </Flex>
-          )}
-
-          {/* Pinned Group Announcement Banner */}
-          {activePinnedMessage && (
-            <Flex
-              align="center"
-              justify="space-between"
-              gap={3}
-              px={{ base: 3, md: 5 }}
-              py={2}
-              bg="#ffffff"
-              borderBottom="1px solid #e2e8f0"
-              cursor="pointer"
-              _hover={{ bg: '#f8fafc' }}
-              onClick={() => jumpToMessage(activePinnedMessage)}
-            >
-              <Flex align="center" gap={2.5} minW="0" flex="1">
-                <Pin size={14} color="#2563eb" style={{ flexShrink: 0 }} />
-                <Box minW="0">
-                  <Text fontSize="11px" fontWeight="bold" color="#2563eb">
-                    Pinned by {activePinnedMessage.pinnedBy || activePinnedMessage.sender}
-                  </Text>
-                  <Text fontSize="xs" color="#334155" truncate>
-                    {getMessagePreviewText(activePinnedMessage)}
-                  </Text>
+              {sidebarSearch && (
+                <Box as="button" onClick={() => setSidebarSearch('')} cursor="pointer" color="#64748b">
+                  <X size={12} />
                 </Box>
-              </Flex>
-              <Button
-                size="xs"
-                variant="ghost"
-                color="#64748b"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  togglePinChatMessage(activePinnedMessage.id);
-                }}
-                title="Unpin message"
-                aria-label="Unpin message"
-              >
-                <X size={14} />
-              </Button>
+              )}
             </Flex>
-          )}
 
-          {/* Group Messages Canvas */}
+            {/* Filter Bar (All / Unread / Direct / Groups / Archived — No Status, No Channels) */}
+            <Flex gap={1} mt={2} overflowX="auto">
+              {([
+                { id: 'all', label: 'All' },
+                { id: 'unread', label: totalUnreadCount > 0 ? `Unread (${totalUnreadCount})` : 'Unread' },
+                { id: 'direct', label: 'Direct' },
+                { id: 'groups', label: 'Groups' },
+                { id: 'archived', label: archivedCount > 0 ? `Archived (${archivedCount})` : 'Archived' }
+              ] as const).map((tab) => {
+                const active = sidebarFilter === tab.id;
+                return (
+                  <Box
+                    key={tab.id}
+                    as="button"
+                    px={2.5}
+                    py={1}
+                    borderRadius="6px"
+                    fontSize="11px"
+                    fontWeight={active ? 'bold' : 'medium'}
+                    whiteSpace="nowrap"
+                    cursor="pointer"
+                    bg={active ? '#0f172a' : 'transparent'}
+                    color={active ? 'white' : '#475569'}
+                    _hover={{ bg: active ? '#0f172a' : '#e2e8f0' }}
+                    onClick={() => setSidebarFilter(tab.id)}
+                  >
+                    {tab.label}
+                  </Box>
+                );
+              })}
+            </Flex>
+          </Box>
+
+          {/* Conversation List */}
           <Box
-            ref={messagesContainerRef}
             flex="1"
             overflowY="auto"
-            px={{ base: 3, md: 8 }}
-            py={4}
-            bg="#f8fafc"
-            style={{
-              backgroundImage: chatCanvasPattern,
-              backgroundSize: '24px 24px',
-              backgroundPosition: '0 0, 12px 12px'
-            }}
-            onScroll={() => {
-              const el = messagesContainerRef.current;
-              if (!el) return;
-              const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-              setShowScrollBottom(distFromBottom > 240);
-            }}
-            onClick={() => {
-              setOpenMessageMenuId(null);
-              setReactionPickerMsgId(null);
-              setShowHeaderMenu(false);
-              setShowAttachMenu(false);
-            }}
+            py={1.5}
+            onClick={() => setOpenSidebarMenuId(null)}
           >
-            <Box maxW="980px" mx="auto" w="100%" h={groupMessages.length === 0 ? '100%' : 'auto'}>
-              {groupMessages.length === 0 ? (
-                <Flex direction="column" align="center" justify="center" h="100%" textAlign="center" py={12}>
-                  <Box
-                    bg="rgba(255, 255, 255, 0.96)"
-                    px={6}
-                    py={5}
-                    borderRadius="12px"
-                    border="1px solid #e2e8f0"
-                    maxW="400px"
-                  >
-                    <MessageSquare size={26} color="#2563eb" style={{ margin: '0 auto 8px' }} />
-                    <Text fontSize="sm" fontWeight="semibold" color="#0f172a">
-                      Welcome to {groupName}
-                    </Text>
-                    <Text fontSize="xs" color="#64748b" mt={1.5} lineHeight="1.5">
-                      Share site updates, @mention teammates, attach photos or drawings, record voice notes, or run live group polls.
-                    </Text>
-                  </Box>
-                </Flex>
-              ) : (
-                <Stack gap={3}>
-                  {groupedMessages.map((group) => (
-                    <Stack key={group.dateLabel} gap={1.5}>
-                      {/* Sticky Date Divider */}
-                      <Flex justify="center" my={1.5} position="sticky" top="0" zIndex={5}>
-                        <Box
-                          bg="rgba(255, 255, 255, 0.92)"
-                          px={3}
-                          py={1}
-                          borderRadius="8px"
-                          border="1px solid rgba(15, 23, 42, 0.08)"
-                          boxShadow="2xs"
-                        >
-                          <Text fontSize="11px" fontWeight="medium" color="#475569">
-                            {group.dateLabel}
-                          </Text>
+            {filteredConversations.length === 0 ? (
+              <Box textAlign="center" px={4} py={10} color="#64748b">
+                <MessageSquare size={24} style={{ margin: '0 auto 8px', opacity: 0.4 }} />
+                <Text fontSize="xs" fontWeight="medium">
+                  No conversations found
+                </Text>
+                <Text fontSize="11px" color="#94a3b8" mt={1}>
+                  Start a direct chat or create a group above.
+                </Text>
+              </Box>
+            ) : (
+              <Stack gap={0.5} px={1.5}>
+                {filteredConversations.map((conv) => {
+                  const isActive = activeConversation?.id === conv.id;
+                  return (
+                    <Box key={conv.id} position="relative">
+                      <Flex
+                        align="center"
+                        gap={2.5}
+                        px={2.5}
+                        py={2}
+                        borderRadius="8px"
+                        cursor="pointer"
+                        bg={isActive ? '#eff6ff' : 'transparent'}
+                        _hover={{ bg: isActive ? '#eff6ff' : '#f1f5f9' }}
+                        onClick={() => {
+                          setActiveChannelId(conv.id);
+                          setMobileShowThread(true);
+                          setOpenSidebarMenuId(null);
+                        }}
+                        className="group"
+                      >
+                        {/* Rounded-Square Enterprise Avatar */}
+                        <Box position="relative" flexShrink={0}>
+                          {conv.id === COMPANY_GROUP_ID && activeCompany?.logoPath ? (
+                            <Box
+                              w="38px"
+                              h="38px"
+                              borderRadius="10px"
+                              overflow="hidden"
+                              border="1px solid #cbd5e1"
+                              bg="white"
+                            >
+                              <img
+                                src={activeCompany.logoPath}
+                                alt={conv.title}
+                                referrerPolicy="no-referrer"
+                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                              />
+                            </Box>
+                          ) : (
+                            <Flex
+                              w="38px"
+                              h="38px"
+                              borderRadius="10px"
+                              bg={conv.avatarColor}
+                              color="white"
+                              fontSize="12px"
+                              fontWeight="bold"
+                              align="center"
+                              justify="center"
+                            >
+                              {conv.kind === 'group' ? <Users size={17} /> : getInitials(conv.title)}
+                            </Flex>
+                          )}
+                          {conv.kind === 'dm' && conv.isOnline && (
+                            <Box
+                              position="absolute"
+                              bottom="-2px"
+                              right="-2px"
+                              w="10px"
+                              h="10px"
+                              borderRadius="full"
+                              bg="#22c55e"
+                              border="2px solid #f8fafc"
+                            />
+                          )}
+                        </Box>
+
+                        <Box flex="1" minW="0">
+                          <Flex justify="space-between" align="center" gap={1}>
+                            <Flex align="center" gap={1} minW="0">
+                              <Text
+                                fontSize="xs"
+                                fontWeight={conv.unreadCount > 0 || isActive ? 'bold' : 'semibold'}
+                                color="#0f172a"
+                                truncate
+                              >
+                                {conv.title}
+                              </Text>
+                              {conv.kind === 'group' && (
+                                <Box px={1} py={0.25} bg="#e2e8f0" borderRadius="4px" flexShrink={0}>
+                                  <Text fontSize="9px" fontWeight="bold" color="#475569">GRP</Text>
+                                </Box>
+                              )}
+                            </Flex>
+                            <Text fontSize="10px" color="#64748b" flexShrink={0} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                              {conv.lastMessage?.timestamp || ''}
+                            </Text>
+                          </Flex>
+
+                          <Flex justify="space-between" align="center" gap={1.5} mt={0.5}>
+                            <Text
+                              fontSize="11px"
+                              color={
+                                conv.typingUsers.length > 0
+                                  ? '#2563eb'
+                                  : conv.draftText
+                                  ? '#dc2626'
+                                  : '#64748b'
+                              }
+                              fontWeight={conv.typingUsers.length > 0 || conv.unreadCount > 0 ? 'semibold' : 'normal'}
+                              truncate
+                            >
+                              {conv.typingUsers.length > 0
+                                ? `${conv.typingUsers[0]} is typing...`
+                                : conv.draftText
+                                ? `Draft: ${conv.draftText}`
+                                : conv.lastMessage
+                                ? conv.kind === 'group' && conv.lastMessage.messageType !== 'system'
+                                  ? `${conv.lastMessage.sender.split(' ')[0]}: ${getMessagePreviewText(conv.lastMessage)}`
+                                  : getMessagePreviewText(conv.lastMessage)
+                                : conv.subtitle}
+                            </Text>
+
+                            <Flex align="center" gap={1} flexShrink={0}>
+                              {conv.isPinned && <Pin size={11} color="#64748b" />}
+                              {conv.isMuted && <BellOff size={11} color="#94a3b8" />}
+                              {conv.unreadCount > 0 && (
+                                <Flex
+                                  minW="18px"
+                                  h="18px"
+                                  px={1}
+                                  borderRadius="6px"
+                                  bg="#2563eb"
+                                  color="white"
+                                  fontSize="10px"
+                                  fontWeight="bold"
+                                  align="center"
+                                  justify="center"
+                                >
+                                  {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
+                                </Flex>
+                              )}
+                              <Box
+                                as="button"
+                                p={0.5}
+                                borderRadius="4px"
+                                color="#64748b"
+                                opacity={openSidebarMenuId === conv.id ? 1 : 0}
+                                _groupHover={{ opacity: 1 }}
+                                _hover={{ bg: '#e2e8f0', color: '#0f172a' }}
+                                onClick={(e: React.MouseEvent) => {
+                                  e.stopPropagation();
+                                  setOpenSidebarMenuId((prev) => (prev === conv.id ? null : conv.id));
+                                }}
+                                aria-label="Conversation options"
+                              >
+                                <ChevronDown size={13} />
+                              </Box>
+                            </Flex>
+                          </Flex>
                         </Box>
                       </Flex>
 
-                      {group.messages.map((msg, idx) => {
-                        if (msg.messageType === 'system') {
-                          return (
-                            <Flex key={msg.id} justify="center" my={0.5}>
-                              <Box
-                                bg="rgba(255, 255, 255, 0.88)"
-                                px={3}
-                                py={1}
-                                borderRadius="8px"
-                                border="1px solid #e2e8f0"
-                              >
-                                <Text fontSize="11px" color="#475569">{msg.message}</Text>
-                              </Box>
-                            </Flex>
-                          );
-                        }
-
-                        const isMe = msg.sender === currentUserName || Boolean(msg.isSelf);
-                        const prevMsg = idx > 0 ? group.messages[idx - 1] : null;
-                        const isGroupedWithPrev =
-                          Boolean(prevMsg) && prevMsg!.sender === msg.sender && prevMsg!.messageType !== 'system';
-                        const isStarred = (msg.starredBy || []).includes(currentUserName);
-                        const isHighlighted = highlightedMsgId === msg.id;
-                        const isSelected = selectedMsgIds.includes(msg.id);
-                        const reactionEntries = Object.entries(msg.reactions || {}).filter(([, users]) => users.length > 0);
-                        const isReadByOthers = (msg.readBy || []).some((r) => r.name !== currentUserName);
-
-                        return (
-                          <Flex
-                            key={msg.id}
-                            ref={(el) => {
-                              messageNodesRef.current[msg.id] = el;
-                            }}
-                            align="flex-start"
-                            justify={isMe ? 'flex-end' : 'flex-start'}
-                            gap={2}
-                            px={1}
-                            py={0.5}
-                            mt={isGroupedWithPrev ? 0 : 1}
-                            borderRadius="10px"
-                            bg={
-                              isHighlighted
-                                ? 'rgba(37, 99, 235, 0.14)'
-                                : isSelected
-                                ? 'rgba(37, 99, 235, 0.09)'
-                                : 'transparent'
-                            }
-                            transition="background-color 0.25s ease"
+                      {/* Quick Conversation Actions Menu */}
+                      {openSidebarMenuId === conv.id && (
+                        <Box
+                          position="absolute"
+                          right="10px"
+                          top="48px"
+                          zIndex={50}
+                          bg="white"
+                          border="1px solid #cbd5e1"
+                          borderRadius="8px"
+                          boxShadow="lg"
+                          py={1}
+                          w="165px"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            w="100%"
+                            justifyContent="flex-start"
+                            px={3}
                             onClick={() => {
-                              if (selectMode) toggleSelectMessage(msg.id);
+                              togglePrefList('pinnedChats', conv.id);
+                              setOpenSidebarMenuId(null);
                             }}
-                            className="group"
                           >
-                            {selectMode && (
-                              <Box
-                                as="button"
-                                mt={2}
-                                color={isSelected ? '#2563eb' : '#64748b'}
-                                cursor="pointer"
-                                flexShrink={0}
-                                onClick={(e: React.MouseEvent) => {
-                                  e.stopPropagation();
-                                  toggleSelectMessage(msg.id);
-                                }}
-                              >
-                                {isSelected ? <CheckSquare size={18} /> : <Square size={18} />}
-                              </Box>
-                            )}
+                            <Pin size={12} /> {conv.isPinned ? 'Unpin chat' : 'Pin to top'}
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            w="100%"
+                            justifyContent="flex-start"
+                            px={3}
+                            onClick={() => {
+                              togglePrefList('mutedChats', conv.id);
+                              setOpenSidebarMenuId(null);
+                            }}
+                          >
+                            <BellOff size={12} /> {conv.isMuted ? 'Unmute' : 'Mute alerts'}
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            w="100%"
+                            justifyContent="flex-start"
+                            px={3}
+                            onClick={() => {
+                              togglePrefList('archivedChats', conv.id);
+                              setOpenSidebarMenuId(null);
+                            }}
+                          >
+                            <Archive size={12} /> {conv.isArchived ? 'Unarchive' : 'Archive chat'}
+                          </Button>
+                        </Box>
+                      )}
+                    </Box>
+                  );
+                })}
+              </Stack>
+            )}
+          </Box>
+        </Flex>
 
-                            {/* Sender Avatar on Incoming Group Messages (WhatsApp Group Signature) */}
-                            {!isMe && (
-                              <Box w="30px" flexShrink={0} pt="2px">
-                                {!isGroupedWithPrev && (
-                                  <Flex
+        {/* ==================== CENTER PANE: ACTIVE CONVERSATION STAGE ==================== */}
+        <Flex
+          flex="1"
+          display={{ base: mobileShowThread ? 'flex' : 'none', md: 'flex' }}
+          direction="column"
+          minW="0"
+          minH="0"
+          bg="#ffffff"
+          position="relative"
+        >
+          {activeConversation && (
+            <>
+              {/* Structured White Enterprise Header */}
+              <Flex
+                align="center"
+                justify="space-between"
+                px={{ base: 3, md: 5 }}
+                py={2.5}
+                bg="#ffffff"
+                borderBottom="1px solid #e2e8f0"
+                gap={3}
+              >
+                <Flex align="center" gap={2.5} minW="0" flex="1">
+                  <Button
+                    display={{ base: 'inline-flex', md: 'none' }}
+                    size="xs"
+                    variant="ghost"
+                    p={1.5}
+                    onClick={() => setMobileShowThread(false)}
+                    aria-label="Back to conversations"
+                  >
+                    <ArrowLeft size={17} />
+                  </Button>
+
+                  <Flex
+                    align="center"
+                    gap={3}
+                    minW="0"
+                    flex="1"
+                    cursor="pointer"
+                    onClick={() => setDrawerMode((prev) => (prev === 'info' ? null : 'info'))}
+                    title="Open conversation details"
+                  >
+                    <Box position="relative" flexShrink={0}>
+                      {activeConversation.id === COMPANY_GROUP_ID && activeCompany?.logoPath ? (
+                        <Box
+                          w="38px"
+                          h="38px"
+                          borderRadius="10px"
+                          overflow="hidden"
+                          border="1px solid #cbd5e1"
+                          bg="white"
+                        >
+                          <img
+                            src={activeCompany.logoPath}
+                            alt={activeConversation.title}
+                            referrerPolicy="no-referrer"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        </Box>
+                      ) : (
+                        <Flex
+                          w="38px"
+                          h="38px"
+                          borderRadius="10px"
+                          bg={activeConversation.avatarColor}
+                          color="white"
+                          fontSize="12px"
+                          fontWeight="bold"
+                          align="center"
+                          justify="center"
+                        >
+                          {activeConversation.kind === 'group' ? <Users size={17} /> : getInitials(activeConversation.title)}
+                        </Flex>
+                      )}
+                      {activeConversation.kind === 'dm' && activeConversation.isOnline && (
+                        <Box
+                          position="absolute"
+                          bottom="-2px"
+                          right="-2px"
+                          w="10px"
+                          h="10px"
+                          borderRadius="full"
+                          bg="#22c55e"
+                          border="2px solid white"
+                        />
+                      )}
+                    </Box>
+
+                    <Box minW="0">
+                      <Flex align="center" gap={1.5}>
+                        <Heading size="xs" color="#0f172a" truncate>
+                          {activeConversation.title}
+                        </Heading>
+                        {activeConversation.isMuted && <BellOff size={12} color="#64748b" />}
+                      </Flex>
+                      <Text
+                        fontSize="11px"
+                        color={activeConversation.typingUsers.length > 0 ? '#2563eb' : '#64748b'}
+                        fontWeight={activeConversation.typingUsers.length > 0 ? 'semibold' : 'normal'}
+                        truncate
+                      >
+                        {activeConversation.typingUsers.length > 0
+                          ? `${activeConversation.typingUsers.join(', ')} ${activeConversation.typingUsers.length > 1 ? 'are' : 'is'} typing...`
+                          : activeConversation.kind === 'dm'
+                          ? `${activeConversation.isOnline ? 'Online' : 'Offline'} · ${activeConversation.subtitle}`
+                          : `${activeConversation.subtitle}${onlineChatUsers.length > 1 ? ` · ${onlineChatUsers.length} online` : ''}`}
+                      </Text>
+                    </Box>
+                  </Flex>
+                </Flex>
+
+                {/* Header Action Controls: Voice Call, Video Call, Search, Starred, Drawer, More */}
+                <Flex align="center" gap={1} position="relative" flexShrink={0}>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    borderColor="#e2e8f0"
+                    color="#0f172a"
+                    _hover={{ bg: '#eff6ff', borderColor: '#bfdbfe', color: '#2563eb' }}
+                    px={2.5}
+                    title="Start internal voice call"
+                    onClick={() => startCall('audio')}
+                  >
+                    <Phone size={14} />
+                    <Text display={{ base: 'none', lg: 'inline' }} ml={1}>Call</Text>
+                  </Button>
+                  <Button
+                    size="xs"
+                    bg="#2563eb"
+                    color="white"
+                    _hover={{ bg: '#1d4ed8' }}
+                    px={2.5}
+                    title="Start internal video call"
+                    onClick={() => startCall('video')}
+                  >
+                    <Video size={14} />
+                    <Text display={{ base: 'none', lg: 'inline' }} ml={1}>Video</Text>
+                  </Button>
+
+                  <Box w="1px" h="20px" bg="#e2e8f0" mx={1} display={{ base: 'none', sm: 'block' }} />
+
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    color={showChatSearch ? '#2563eb' : '#475569'}
+                    bg={showChatSearch ? '#eff6ff' : 'transparent'}
+                    p={2}
+                    title="Search messages"
+                    onClick={() => {
+                      setShowChatSearch((v) => !v);
+                      setChatSearchQuery('');
+                    }}
+                  >
+                    <Search size={15} />
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    color={drawerMode === 'starred' ? '#2563eb' : '#475569'}
+                    bg={drawerMode === 'starred' ? '#eff6ff' : 'transparent'}
+                    p={2}
+                    title="Starred messages"
+                    onClick={() => setDrawerMode((prev) => (prev === 'starred' ? null : 'starred'))}
+                  >
+                    <Star size={15} />
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    color={drawerMode === 'info' ? '#2563eb' : '#475569'}
+                    bg={drawerMode === 'info' ? '#eff6ff' : 'transparent'}
+                    p={2}
+                    title="Thread details & shared files"
+                    onClick={() => setDrawerMode((prev) => (prev === 'info' ? null : 'info'))}
+                  >
+                    <PanelRight size={15} />
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    color="#475569"
+                    p={2}
+                    title="More actions"
+                    onClick={() => setShowHeaderMenu((v) => !v)}
+                  >
+                    <MoreVertical size={15} />
+                  </Button>
+
+                  {showHeaderMenu && (
+                    <Box
+                      position="absolute"
+                      right="0"
+                      top="38px"
+                      zIndex={50}
+                      bg="white"
+                      border="1px solid #cbd5e1"
+                      borderRadius="10px"
+                      boxShadow="lg"
+                      py={1}
+                      w="210px"
+                    >
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
+                        onClick={() => {
+                          setDrawerMode('info');
+                          setShowHeaderMenu(false);
+                        }}
+                      >
+                        <Info size={13} /> {activeConversation.kind === 'group' ? 'Group info & members' : 'Contact profile'}
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
+                        onClick={() => {
+                          setSelectMode((v) => !v);
+                          setSelectedMsgIds([]);
+                          setShowHeaderMenu(false);
+                        }}
+                      >
+                        <CheckSquare size={13} /> Select messages
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
+                        onClick={() => {
+                          togglePrefList('pinnedChats', activeConversation.id);
+                          setShowHeaderMenu(false);
+                        }}
+                      >
+                        <Pin size={13} /> {activeConversation.isPinned ? 'Unpin conversation' : 'Pin conversation'}
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
+                        onClick={() => {
+                          togglePrefList('mutedChats', activeConversation.id);
+                          setShowHeaderMenu(false);
+                        }}
+                      >
+                        <BellOff size={13} /> {activeConversation.isMuted ? 'Unmute alerts' : 'Mute alerts'}
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
+                        onClick={() => {
+                          togglePrefList('archivedChats', activeConversation.id);
+                          setShowHeaderMenu(false);
+                        }}
+                      >
+                        <Archive size={13} /> {activeConversation.isArchived ? 'Unarchive chat' : 'Archive chat'}
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
+                        onClick={() => {
+                          exportChatTranscript(activeConversation.title, activeMessages);
+                          setShowHeaderMenu(false);
+                          flashNotice('Conversation transcript exported');
+                        }}
+                      >
+                        <Download size={13} /> Export transcript (.txt)
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        colorPalette="red"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
+                        onClick={() => {
+                          clearChannelMessages(activeConversation.id);
+                          setShowHeaderMenu(false);
+                          flashNotice('Conversation cleared for you');
+                        }}
+                      >
+                        <Trash2 size={13} /> Clear chat (for me)
+                      </Button>
+                    </Box>
+                  )}
+                </Flex>
+              </Flex>
+
+              {/* In-Thread Search Bar */}
+              {showChatSearch && (
+                <Flex align="center" gap={2} px={{ base: 3, md: 5 }} py={2} bg="#f8fafc" borderBottom="1px solid #e2e8f0">
+                  <Search size={14} color="#64748b" />
+                  <Input
+                    size="xs"
+                    bg="white"
+                    placeholder="Search messages, people, or shared files..."
+                    value={chatSearchQuery}
+                    onChange={(e) => {
+                      setChatSearchQuery(e.target.value);
+                      setActiveSearchMatchIdx(0);
+                    }}
+                    flex="1"
+                    autoFocus
+                  />
+                  {chatSearchQuery.trim() && (
+                    <Text fontSize="11px" color="#64748b" whiteSpace="nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      {searchMatchIds.length > 0 ? `${activeSearchMatchIdx + 1} of ${searchMatchIds.length}` : '0 matches'}
+                    </Text>
+                  )}
+                  <Button size="xs" variant="ghost" disabled={searchMatchIds.length === 0} onClick={() => stepSearchMatch(-1)}>
+                    <ChevronUp size={14} />
+                  </Button>
+                  <Button size="xs" variant="ghost" disabled={searchMatchIds.length === 0} onClick={() => stepSearchMatch(1)}>
+                    <ChevronDown size={14} />
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => {
+                      setShowChatSearch(false);
+                      setChatSearchQuery('');
+                    }}
+                  >
+                    <X size={14} />
+                  </Button>
+                </Flex>
+              )}
+
+              {/* Pinned Message Banner */}
+              {activePinnedMessage && (
+                <Flex
+                  align="center"
+                  justify="space-between"
+                  gap={3}
+                  px={{ base: 3, md: 5 }}
+                  py={2}
+                  bg="#f8fafc"
+                  borderBottom="1px solid #e2e8f0"
+                  cursor="pointer"
+                  _hover={{ bg: '#eff6ff' }}
+                  onClick={() => jumpToMessage(activePinnedMessage)}
+                >
+                  <Flex align="center" gap={2.5} minW="0" flex="1">
+                    <Pin size={14} color="#2563eb" style={{ flexShrink: 0 }} />
+                    <Box minW="0">
+                      <Text fontSize="11px" fontWeight="bold" color="#2563eb">
+                        Pinned by {activePinnedMessage.pinnedBy || activePinnedMessage.sender}
+                      </Text>
+                      <Text fontSize="xs" color="#334155" truncate>
+                        {getMessagePreviewText(activePinnedMessage)}
+                      </Text>
+                    </Box>
+                  </Flex>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    color="#64748b"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePinChatMessage(activePinnedMessage.id);
+                    }}
+                    title="Unpin message"
+                  >
+                    <X size={14} />
+                  </Button>
+                </Flex>
+              )}
+
+              {/* Clean Enterprise Message Stream (Pure Flat White Canvas, No Wallpaper) */}
+              <Box
+                ref={messagesContainerRef}
+                flex="1"
+                overflowY="auto"
+                px={{ base: 3, md: 6 }}
+                py={4}
+                bg="#ffffff"
+                onScroll={() => {
+                  const el = messagesContainerRef.current;
+                  if (!el) return;
+                  const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+                  setShowScrollBottom(distFromBottom > 240);
+                }}
+                onClick={() => {
+                  setOpenMessageMenuId(null);
+                  setReactionPickerMsgId(null);
+                  setShowHeaderMenu(false);
+                  setShowAttachMenu(false);
+                }}
+              >
+                <Box maxW="920px" mx="auto" w="100%" h={activeMessages.length === 0 ? '100%' : 'auto'}>
+                  {activeMessages.length === 0 ? (
+                    <Flex direction="column" align="center" justify="center" h="100%" textAlign="center" py={12}>
+                      <Flex
+                        w="52px"
+                        h="52px"
+                        borderRadius="14px"
+                        bg="#eff6ff"
+                        color="#2563eb"
+                        align="center"
+                        justify="center"
+                        mb={3}
+                      >
+                        {activeConversation.kind === 'group' ? <Users size={24} /> : <MessageSquare size={24} />}
+                      </Flex>
+                      <Text fontSize="sm" fontWeight="bold" color="#0f172a">
+                        {activeConversation.title}
+                      </Text>
+                      <Text fontSize="xs" color="#64748b" mt={1.5} maxW="380px" lineHeight="1.5">
+                        Send messages, record voice notes, launch voice or video calls, share project files, or create live team polls.
+                      </Text>
+                      <Flex gap={2} mt={4}>
+                        <Button size="xs" variant="outline" onClick={() => startCall('audio')}>
+                          <Phone size={13} /> Voice Call
+                        </Button>
+                        <Button size="xs" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => startCall('video')}>
+                          <Video size={13} /> Video Call
+                        </Button>
+                      </Flex>
+                    </Flex>
+                  ) : (
+                    <Stack gap={4}>
+                      {groupedMessages.map((group) => (
+                        <Stack key={group.dateLabel} gap={1.5}>
+                          {/* Clean Hairline Date Rule (Non-WhatsApp Pill) */}
+                          <Flex align="center" gap={3} my={2}>
+                            <Box flex="1" h="1px" bg="#e2e8f0" />
+                            <Text fontSize="11px" fontWeight="semibold" color="#64748b" textTransform="uppercase" letterSpacing="0.04em">
+                              {group.dateLabel}
+                            </Text>
+                            <Box flex="1" h="1px" bg="#e2e8f0" />
+                          </Flex>
+
+                          {group.messages.map((msg, idx) => {
+                            if (msg.messageType === 'system') {
+                              const isCallLog = msg.message.startsWith('[CALL:');
+                              const callType: 'audio' | 'video' = msg.message.startsWith('[CALL:video]') ? 'video' : 'audio';
+                              const cleanSystemText = isCallLog
+                                ? msg.message.replace(/^\[CALL:(audio|video)\]\s*/, '')
+                                : msg.message;
+
+                              if (isCallLog) {
+                                return (
+                                  <Flex key={msg.id} justify="center" my={1.5}>
+                                    <Flex
+                                      align="center"
+                                      gap={3}
+                                      px={4}
+                                      py={2}
+                                      bg="#f8fafc"
+                                      border="1px solid #e2e8f0"
+                                      borderRadius="10px"
+                                    >
+                                      <Flex
+                                        w="30px"
+                                        h="30px"
+                                        borderRadius="8px"
+                                        bg="#eff6ff"
+                                        color="#2563eb"
+                                        align="center"
+                                        justify="center"
+                                      >
+                                        {callType === 'video' ? <Video size={15} /> : <Phone size={15} />}
+                                      </Flex>
+                                      <Box>
+                                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">{cleanSystemText}</Text>
+                                        <Text fontSize="10px" color="#64748b">
+                                          Started by {msg.sender} · {msg.timestamp}
+                                        </Text>
+                                      </Box>
+                                      <Button
+                                        size="xs"
+                                        variant="outline"
+                                        colorPalette="blue"
+                                        onClick={() => startCall(callType)}
+                                      >
+                                        Call Again
+                                      </Button>
+                                    </Flex>
+                                  </Flex>
+                                );
+                              }
+
+                              return (
+                                <Flex key={msg.id} justify="center" my={1}>
+                                  <Box px={3} py={1} bg="#f8fafc" borderRadius="6px" border="1px solid #e2e8f0">
+                                    <Text fontSize="11px" color="#64748b">{msg.message}</Text>
+                                  </Box>
+                                </Flex>
+                              );
+                            }
+
+                            const isMe = msg.sender === currentUserName || Boolean(msg.isSelf);
+                            const prevMsg = idx > 0 ? group.messages[idx - 1] : null;
+                            const isGroupedWithPrev =
+                              Boolean(prevMsg) && prevMsg!.sender === msg.sender && prevMsg!.messageType !== 'system';
+                            const isStarred = (msg.starredBy || []).includes(currentUserName);
+                            const isHighlighted = highlightedMsgId === msg.id;
+                            const isSelected = selectedMsgIds.includes(msg.id);
+                            const reactionEntries = Object.entries(msg.reactions || {}).filter(([, users]) => users.length > 0);
+                            const isReadByOthers = (msg.readBy || []).some((r) => r.name !== currentUserName);
+
+                            return (
+                              <Flex
+                                key={msg.id}
+                                ref={(el) => {
+                                  messageNodesRef.current[msg.id] = el;
+                                }}
+                                align="flex-start"
+                                justify={isMe ? 'flex-end' : 'flex-start'}
+                                gap={2.5}
+                                px={1.5}
+                                py={0.5}
+                                mt={isGroupedWithPrev ? 0 : 1.5}
+                                borderRadius="10px"
+                                bg={
+                                  isHighlighted
+                                    ? 'rgba(37, 99, 235, 0.14)'
+                                    : isSelected
+                                    ? 'rgba(37, 99, 235, 0.08)'
+                                    : 'transparent'
+                                }
+                                transition="background-color 0.25s ease"
+                                onClick={() => {
+                                  if (selectMode) toggleSelectMessage(msg.id);
+                                }}
+                                className="group"
+                              >
+                                {selectMode && (
+                                  <Box
                                     as="button"
-                                    w="30px"
-                                    h="30px"
-                                    borderRadius="full"
-                                    bg={getSenderColor(msg.sender)}
-                                    color="white"
-                                    fontSize="10px"
-                                    fontWeight="bold"
-                                    align="center"
-                                    justify="center"
+                                    mt={2}
+                                    color={isSelected ? '#2563eb' : '#64748b'}
                                     cursor="pointer"
-                                    title={`Mention @${msg.sender}`}
+                                    flexShrink={0}
                                     onClick={(e: React.MouseEvent) => {
                                       e.stopPropagation();
-                                      appendMentionTag(msg.sender);
+                                      toggleSelectMessage(msg.id);
                                     }}
                                   >
-                                    {getInitials(msg.sender)}
-                                  </Flex>
+                                    {isSelected ? <CheckSquare size={17} /> : <Square size={17} />}
+                                  </Box>
                                 )}
-                              </Box>
-                            )}
 
-                            <Box position="relative" maxW={{ base: '84%', sm: '70%', xl: '60%' }} minW="130px">
-                              {/* Floating Hover Quick Action Toolbar */}
-                              {!selectMode && !msg.deletedForEveryone && (
-                                <Flex
-                                  position="absolute"
-                                  top="-14px"
-                                  right={isMe ? '8px' : undefined}
-                                  left={!isMe ? '8px' : undefined}
-                                  zIndex={15}
-                                  bg="white"
-                                  border="1px solid #e2e8f0"
-                                  borderRadius="full"
-                                  boxShadow="sm"
-                                  px={1.5}
-                                  py={0.5}
-                                  gap={0.5}
-                                  align="center"
-                                  opacity={openMessageMenuId === msg.id || reactionPickerMsgId === msg.id ? 1 : 0}
-                                  _groupHover={{ opacity: 1 }}
-                                  transition="opacity 0.12s ease"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {QUICK_REACTIONS.slice(0, 4).map((emoji) => (
-                                    <Box
-                                      key={emoji}
-                                      as="button"
-                                      fontSize="13px"
-                                      px={1}
-                                      cursor="pointer"
-                                      borderRadius="full"
-                                      _hover={{ bg: '#f1f5f9', transform: 'scale(1.15)' }}
-                                      onClick={() => toggleChatReaction(msg.id, emoji)}
-                                      title={`React ${emoji}`}
-                                    >
-                                      {emoji}
-                                    </Box>
-                                  ))}
-                                  <Box
-                                    as="button"
-                                    p={1}
-                                    color="#64748b"
-                                    _hover={{ color: '#0f172a', bg: '#f1f5f9' }}
-                                    borderRadius="full"
-                                    cursor="pointer"
-                                    title="More reactions"
-                                    onClick={() =>
-                                      setReactionPickerMsgId((prev) => (prev === msg.id ? null : msg.id))
-                                    }
-                                  >
-                                    <Smile size={13} />
-                                  </Box>
-                                  <Box
-                                    as="button"
-                                    p={1}
-                                    color="#64748b"
-                                    _hover={{ color: '#0f172a', bg: '#f1f5f9' }}
-                                    borderRadius="full"
-                                    cursor="pointer"
-                                    title="Reply"
-                                    onClick={() => {
-                                      setReplyingTo({
-                                        id: msg.id,
-                                        sender: msg.sender,
-                                        message: getMessagePreviewText(msg),
-                                        attachmentName: msg.attachmentName,
-                                        messageType: msg.messageType
-                                      });
-                                      textareaRef.current?.focus();
-                                    }}
-                                  >
-                                    <Reply size={13} />
-                                  </Box>
-                                  <Box
-                                    as="button"
-                                    p={1}
-                                    color="#64748b"
-                                    _hover={{ color: '#0f172a', bg: '#f1f5f9' }}
-                                    borderRadius="full"
-                                    cursor="pointer"
-                                    title="More actions"
-                                    onClick={() => {
-                                      setReactionPickerMsgId(null);
-                                      setOpenMessageMenuId((prev) => (prev === msg.id ? null : msg.id));
-                                    }}
-                                  >
-                                    <ChevronDown size={13} />
-                                  </Box>
-                                </Flex>
-                              )}
-
-                              {/* Expanded Reaction Picker */}
-                              {reactionPickerMsgId === msg.id && (
-                                <Flex
-                                  position="absolute"
-                                  top="-52px"
-                                  right={isMe ? '0' : undefined}
-                                  left={!isMe ? '0' : undefined}
-                                  zIndex={30}
-                                  bg="white"
-                                  border="1px solid #e2e8f0"
-                                  borderRadius="full"
-                                  boxShadow="md"
-                                  px={2}
-                                  py={1}
-                                  gap={1}
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {[...QUICK_REACTIONS, '🔥', '✅', '👏', '🎉'].map((emoji) => (
-                                    <Box
-                                      key={emoji}
-                                      as="button"
-                                      fontSize="16px"
-                                      p={1}
-                                      cursor="pointer"
-                                      borderRadius="full"
-                                      _hover={{ bg: '#f1f5f9', transform: 'scale(1.15)' }}
-                                      onClick={() => {
-                                        toggleChatReaction(msg.id, emoji);
-                                        setReactionPickerMsgId(null);
-                                      }}
-                                    >
-                                      {emoji}
-                                    </Box>
-                                  ))}
-                                </Flex>
-                              )}
-
-                              {/* Message Context Menu (Group Actions) */}
-                              {openMessageMenuId === msg.id && (
-                                <Box
-                                  position="absolute"
-                                  top="20px"
-                                  right={isMe ? '0' : undefined}
-                                  left={!isMe ? '0' : undefined}
-                                  zIndex={40}
-                                  bg="white"
-                                  border="1px solid #e2e8f0"
-                                  borderRadius="10px"
-                                  boxShadow="lg"
-                                  py={1}
-                                  w="180px"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <Button
-                                    size="xs"
-                                    variant="ghost"
-                                    w="100%"
-                                    justifyContent="flex-start"
-                                    px={3}
-                                    onClick={() => {
-                                      setReplyingTo({
-                                        id: msg.id,
-                                        sender: msg.sender,
-                                        message: getMessagePreviewText(msg),
-                                        attachmentName: msg.attachmentName,
-                                        messageType: msg.messageType
-                                      });
-                                      setOpenMessageMenuId(null);
-                                      textareaRef.current?.focus();
-                                    }}
-                                  >
-                                    <Reply size={13} /> Reply
-                                  </Button>
-                                  <Button
-                                    size="xs"
-                                    variant="ghost"
-                                    w="100%"
-                                    justifyContent="flex-start"
-                                    px={3}
-                                    onClick={() => {
-                                      toggleStarChatMessage(msg.id);
-                                      setOpenMessageMenuId(null);
-                                    }}
-                                  >
-                                    <Star size={13} /> {isStarred ? 'Unstar' : 'Star message'}
-                                  </Button>
-                                  <Button
-                                    size="xs"
-                                    variant="ghost"
-                                    w="100%"
-                                    justifyContent="flex-start"
-                                    px={3}
-                                    onClick={() => {
-                                      togglePinChatMessage(msg.id);
-                                      setOpenMessageMenuId(null);
-                                    }}
-                                  >
-                                    <Pin size={13} /> {msg.isPinned ? 'Unpin' : 'Pin in group'}
-                                  </Button>
-                                  {isMe && !msg.poll && msg.messageType !== 'voice' && (
-                                    <Button
-                                      size="xs"
-                                      variant="ghost"
-                                      w="100%"
-                                      justifyContent="flex-start"
-                                      px={3}
-                                      onClick={() => {
-                                        setEditingMessage(msg);
-                                        setInputText(msg.message);
-                                        setReplyingTo(null);
-                                        setOpenMessageMenuId(null);
-                                        textareaRef.current?.focus();
-                                      }}
-                                    >
-                                      <Pencil size={13} /> Edit
-                                    </Button>
-                                  )}
-                                  {msg.message && (
-                                    <Button
-                                      size="xs"
-                                      variant="ghost"
-                                      w="100%"
-                                      justifyContent="flex-start"
-                                      px={3}
-                                      onClick={() => {
-                                        handleCopyText(msg.message);
-                                        setOpenMessageMenuId(null);
-                                      }}
-                                    >
-                                      <Copy size={13} /> Copy text
-                                    </Button>
-                                  )}
-                                  {isMe && (
-                                    <Button
-                                      size="xs"
-                                      variant="ghost"
-                                      w="100%"
-                                      justifyContent="flex-start"
-                                      px={3}
-                                      onClick={() => {
-                                        setInspectingMessageId(msg.id);
-                                        setDrawerMode('message_info');
-                                        setOpenMessageMenuId(null);
-                                      }}
-                                    >
-                                      <Info size={13} /> Message info
-                                    </Button>
-                                  )}
-                                  <Button
-                                    size="xs"
-                                    variant="ghost"
-                                    w="100%"
-                                    justifyContent="flex-start"
-                                    px={3}
-                                    onClick={() => {
-                                      setSelectMode(true);
-                                      setSelectedMsgIds([msg.id]);
-                                      setOpenMessageMenuId(null);
-                                    }}
-                                  >
-                                    <CheckSquare size={13} /> Select
-                                  </Button>
-                                  <Box borderTop="1px solid #f1f5f9" my={1} />
-                                  <Button
-                                    size="xs"
-                                    variant="ghost"
-                                    colorPalette="red"
-                                    w="100%"
-                                    justifyContent="flex-start"
-                                    px={3}
-                                    onClick={() => {
-                                      deleteChatMessage(msg.id, false);
-                                      setOpenMessageMenuId(null);
-                                    }}
-                                  >
-                                    <Trash2 size={13} /> Delete for me
-                                  </Button>
-                                  {(isMe || activeRole === 'Super Admin') && (
-                                    <Button
-                                      size="xs"
-                                      variant="ghost"
-                                      colorPalette="red"
-                                      w="100%"
-                                      justifyContent="flex-start"
-                                      px={3}
-                                      onClick={() => {
-                                        deleteChatMessage(msg.id, true);
-                                        setOpenMessageMenuId(null);
-                                      }}
-                                    >
-                                      <Trash2 size={13} /> Delete for everyone
-                                    </Button>
-                                  )}
-                                </Box>
-                              )}
-
-                              {/* Message Bubble */}
-                              <Box
-                                px={3}
-                                py={2}
-                                bg={isMe ? '#eff6ff' : '#ffffff'}
-                                color="#0f172a"
-                                borderRadius="12px"
-                                borderTopRightRadius={isMe && !isGroupedWithPrev ? '3px' : '12px'}
-                                borderTopLeftRadius={!isMe && !isGroupedWithPrev ? '3px' : '12px'}
-                                boxShadow="0 1px 1px rgba(15, 23, 42, 0.05)"
-                                border="1px solid"
-                                borderColor={isMe ? '#bfdbfe' : '#e2e8f0'}
-                              >
-                                {/* Sender Header */}
-                                {!isMe && !isGroupedWithPrev && (
-                                  <Flex align="center" gap={1.5} mb={1}>
-                                    <Text
-                                      as="button"
-                                      fontSize="12px"
-                                      fontWeight="bold"
-                                      color={getSenderColor(msg.sender)}
-                                      cursor="pointer"
-                                      _hover={{ textDecoration: 'underline' }}
-                                      onClick={(e: React.MouseEvent) => {
-                                        e.stopPropagation();
-                                        appendMentionTag(msg.sender);
-                                      }}
-                                    >
-                                      {msg.sender}
-                                    </Text>
-                                    {msg.role && (
-                                      <Text fontSize="10px" color="#64748b">
-                                        · {msg.role}
-                                      </Text>
+                                {/* Rounded-Square Incoming Avatar */}
+                                {!isMe && (
+                                  <Box w="32px" flexShrink={0} pt="2px">
+                                    {!isGroupedWithPrev && (
+                                      <Flex
+                                        as="button"
+                                        w="32px"
+                                        h="32px"
+                                        borderRadius="8px"
+                                        bg={getSenderColor(msg.sender)}
+                                        color="white"
+                                        fontSize="11px"
+                                        fontWeight="bold"
+                                        align="center"
+                                        justify="center"
+                                        cursor="pointer"
+                                        title={`Click to mention @${msg.sender}`}
+                                        onClick={(e: React.MouseEvent) => {
+                                          e.stopPropagation();
+                                          appendMentionTag(msg.sender);
+                                        }}
+                                      >
+                                        {getInitials(msg.sender)}
+                                      </Flex>
                                     )}
-                                  </Flex>
+                                  </Box>
                                 )}
 
-                                {/* Quoted Reply Preview */}
-                                {msg.replyTo && !msg.deletedForEveryone && (
+                                <Box position="relative" maxW={{ base: '85%', sm: '72%', xl: '64%' }} minW="160px">
+                                  {/* Hover Action Bar */}
+                                  {!selectMode && !msg.deletedForEveryone && (
+                                    <Flex
+                                      position="absolute"
+                                      top="-15px"
+                                      right={isMe ? '6px' : undefined}
+                                      left={!isMe ? '6px' : undefined}
+                                      zIndex={15}
+                                      bg="white"
+                                      border="1px solid #cbd5e1"
+                                      borderRadius="8px"
+                                      boxShadow="sm"
+                                      px={1}
+                                      py={0.5}
+                                      gap={0.5}
+                                      align="center"
+                                      opacity={openMessageMenuId === msg.id || reactionPickerMsgId === msg.id ? 1 : 0}
+                                      _groupHover={{ opacity: 1 }}
+                                      transition="opacity 0.12s ease"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      {QUICK_REACTIONS.slice(0, 4).map((emoji) => (
+                                        <Box
+                                          key={emoji}
+                                          as="button"
+                                          fontSize="13px"
+                                          px={1}
+                                          cursor="pointer"
+                                          borderRadius="6px"
+                                          _hover={{ bg: '#f1f5f9' }}
+                                          onClick={() => toggleChatReaction(msg.id, emoji)}
+                                        >
+                                          {emoji}
+                                        </Box>
+                                      ))}
+                                      <Box
+                                        as="button"
+                                        p={1}
+                                        color="#64748b"
+                                        _hover={{ color: '#0f172a', bg: '#f1f5f9' }}
+                                        borderRadius="6px"
+                                        cursor="pointer"
+                                        title="More reactions"
+                                        onClick={() =>
+                                          setReactionPickerMsgId((prev) => (prev === msg.id ? null : msg.id))
+                                        }
+                                      >
+                                        <Smile size={13} />
+                                      </Box>
+                                      <Box
+                                        as="button"
+                                        p={1}
+                                        color="#64748b"
+                                        _hover={{ color: '#0f172a', bg: '#f1f5f9' }}
+                                        borderRadius="6px"
+                                        cursor="pointer"
+                                        title="Reply"
+                                        onClick={() => {
+                                          setReplyingTo({
+                                            id: msg.id,
+                                            sender: msg.sender,
+                                            message: getMessagePreviewText(msg),
+                                            attachmentName: msg.attachmentName,
+                                            messageType: msg.messageType
+                                          });
+                                          textareaRef.current?.focus();
+                                        }}
+                                      >
+                                        <Reply size={13} />
+                                      </Box>
+                                      <Box
+                                        as="button"
+                                        p={1}
+                                        color="#64748b"
+                                        _hover={{ color: '#0f172a', bg: '#f1f5f9' }}
+                                        borderRadius="6px"
+                                        cursor="pointer"
+                                        title="Forward"
+                                        onClick={() => setForwardMsgIds([msg.id])}
+                                      >
+                                        <Forward size={13} />
+                                      </Box>
+                                      <Box
+                                        as="button"
+                                        p={1}
+                                        color="#64748b"
+                                        _hover={{ color: '#0f172a', bg: '#f1f5f9' }}
+                                        borderRadius="6px"
+                                        cursor="pointer"
+                                        title="More actions"
+                                        onClick={() => {
+                                          setReactionPickerMsgId(null);
+                                          setOpenMessageMenuId((prev) => (prev === msg.id ? null : msg.id));
+                                        }}
+                                      >
+                                        <ChevronDown size={13} />
+                                      </Box>
+                                    </Flex>
+                                  )}
+
+                                  {/* Expanded Reaction Picker */}
+                                  {reactionPickerMsgId === msg.id && (
+                                    <Flex
+                                      position="absolute"
+                                      top="-52px"
+                                      right={isMe ? '0' : undefined}
+                                      left={!isMe ? '0' : undefined}
+                                      zIndex={30}
+                                      bg="white"
+                                      border="1px solid #cbd5e1"
+                                      borderRadius="10px"
+                                      boxShadow="md"
+                                      px={2}
+                                      py={1}
+                                      gap={1}
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      {[...QUICK_REACTIONS, '🔥', '✅', '👏', '🎉'].map((emoji) => (
+                                        <Box
+                                          key={emoji}
+                                          as="button"
+                                          fontSize="16px"
+                                          p={1}
+                                          cursor="pointer"
+                                          borderRadius="6px"
+                                          _hover={{ bg: '#f1f5f9' }}
+                                          onClick={() => {
+                                            toggleChatReaction(msg.id, emoji);
+                                            setReactionPickerMsgId(null);
+                                          }}
+                                        >
+                                          {emoji}
+                                        </Box>
+                                      ))}
+                                    </Flex>
+                                  )}
+
+                                  {/* Context Menu */}
+                                  {openMessageMenuId === msg.id && (
+                                    <Box
+                                      position="absolute"
+                                      top="20px"
+                                      right={isMe ? '0' : undefined}
+                                      left={!isMe ? '0' : undefined}
+                                      zIndex={40}
+                                      bg="white"
+                                      border="1px solid #cbd5e1"
+                                      borderRadius="10px"
+                                      boxShadow="lg"
+                                      py={1}
+                                      w="185px"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <Button
+                                        size="xs"
+                                        variant="ghost"
+                                        w="100%"
+                                        justifyContent="flex-start"
+                                        px={3}
+                                        onClick={() => {
+                                          setReplyingTo({
+                                            id: msg.id,
+                                            sender: msg.sender,
+                                            message: getMessagePreviewText(msg),
+                                            attachmentName: msg.attachmentName,
+                                            messageType: msg.messageType
+                                          });
+                                          setOpenMessageMenuId(null);
+                                          textareaRef.current?.focus();
+                                        }}
+                                      >
+                                        <Reply size={13} /> Reply
+                                      </Button>
+                                      <Button
+                                        size="xs"
+                                        variant="ghost"
+                                        w="100%"
+                                        justifyContent="flex-start"
+                                        px={3}
+                                        onClick={() => {
+                                          setForwardMsgIds([msg.id]);
+                                          setOpenMessageMenuId(null);
+                                        }}
+                                      >
+                                        <Forward size={13} /> Forward
+                                      </Button>
+                                      <Button
+                                        size="xs"
+                                        variant="ghost"
+                                        w="100%"
+                                        justifyContent="flex-start"
+                                        px={3}
+                                        onClick={() => {
+                                          toggleStarChatMessage(msg.id);
+                                          setOpenMessageMenuId(null);
+                                        }}
+                                      >
+                                        <Star size={13} /> {isStarred ? 'Unstar message' : 'Star message'}
+                                      </Button>
+                                      <Button
+                                        size="xs"
+                                        variant="ghost"
+                                        w="100%"
+                                        justifyContent="flex-start"
+                                        px={3}
+                                        onClick={() => {
+                                          togglePinChatMessage(msg.id);
+                                          setOpenMessageMenuId(null);
+                                        }}
+                                      >
+                                        <Pin size={13} /> {msg.isPinned ? 'Unpin' : 'Pin in chat'}
+                                      </Button>
+                                      {msg.message && (
+                                        <Button
+                                          size="xs"
+                                          variant="ghost"
+                                          w="100%"
+                                          justifyContent="flex-start"
+                                          px={3}
+                                          onClick={() => {
+                                            handleCopyText(msg.message);
+                                            setOpenMessageMenuId(null);
+                                          }}
+                                        >
+                                          <Copy size={13} /> Copy text
+                                        </Button>
+                                      )}
+                                      <Button
+                                        size="xs"
+                                        variant="ghost"
+                                        w="100%"
+                                        justifyContent="flex-start"
+                                        px={3}
+                                        onClick={() => {
+                                          setInspectingMessageId(msg.id);
+                                          setDrawerMode('message_info');
+                                          setOpenMessageMenuId(null);
+                                        }}
+                                      >
+                                        <Info size={13} /> Message info
+                                      </Button>
+                                      {isMe && msg.messageType !== 'voice' && msg.messageType !== 'poll' && (
+                                        <Button
+                                          size="xs"
+                                          variant="ghost"
+                                          w="100%"
+                                          justifyContent="flex-start"
+                                          px={3}
+                                          onClick={() => {
+                                            setEditingMessage(msg);
+                                            setInputText(msg.message);
+                                            setOpenMessageMenuId(null);
+                                            textareaRef.current?.focus();
+                                          }}
+                                        >
+                                          <Pencil size={13} /> Edit message
+                                        </Button>
+                                      )}
+                                      <Button
+                                        size="xs"
+                                        variant="ghost"
+                                        colorPalette="red"
+                                        w="100%"
+                                        justifyContent="flex-start"
+                                        px={3}
+                                        onClick={() => {
+                                          deleteChatMessage(msg.id, false);
+                                          setOpenMessageMenuId(null);
+                                        }}
+                                      >
+                                        <Trash2 size={13} /> Delete for me
+                                      </Button>
+                                      {isMe && (
+                                        <Button
+                                          size="xs"
+                                          variant="ghost"
+                                          colorPalette="red"
+                                          w="100%"
+                                          justifyContent="flex-start"
+                                          px={3}
+                                          onClick={() => {
+                                            deleteChatMessage(msg.id, true);
+                                            setOpenMessageMenuId(null);
+                                          }}
+                                        >
+                                          <Trash2 size={13} /> Delete for everyone
+                                        </Button>
+                                      )}
+                                    </Box>
+                                  )}
+
+                                  {/* Structured Enterprise Message Card (Clean Flat Borders, No Bubble Tails) */}
                                   <Box
-                                    mb={2}
-                                    px={2.5}
-                                    py={1.5}
-                                    borderRadius="8px"
-                                    bg={isMe ? 'rgba(37, 99, 235, 0.08)' : '#f8fafc'}
+                                    px={3.5}
+                                    py={2.5}
+                                    borderRadius="10px"
+                                    bg={isMe ? '#eff6ff' : '#f8fafc'}
                                     border="1px solid"
                                     borderColor={isMe ? '#bfdbfe' : '#e2e8f0'}
-                                    cursor="pointer"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      const orig = groupMessages.find((m) => m.id === msg.replyTo?.id);
-                                      if (orig) jumpToMessage(orig);
-                                    }}
                                   >
-                                    <Text fontSize="11px" fontWeight="bold" color={getSenderColor(msg.replyTo.sender)}>
-                                      {msg.replyTo.sender}
-                                    </Text>
-                                    <Text fontSize="11px" color="#475569" lineClamp={2}>
-                                      {msg.replyTo.message || msg.replyTo.attachmentName || 'Message'}
-                                    </Text>
-                                  </Box>
-                                )}
+                                    {/* Sender Header Line for Incoming Group Messages */}
+                                    {!isMe && !isGroupedWithPrev && (
+                                      <Flex align="center" justify="space-between" gap={2} mb={1}>
+                                        <Flex align="center" gap={1.5} minW="0">
+                                          <Text
+                                            fontSize="xs"
+                                            fontWeight="bold"
+                                            color={getSenderColor(msg.sender)}
+                                            cursor="pointer"
+                                            _hover={{ textDecoration: 'underline' }}
+                                            onClick={() =>
+                                              activeConversation.kind === 'group'
+                                                ? openDirectChatWith(msg.sender)
+                                                : undefined
+                                            }
+                                            title={activeConversation.kind === 'group' ? `Open direct message with ${msg.sender}` : undefined}
+                                          >
+                                            {msg.sender}
+                                          </Text>
+                                          {msg.role && (
+                                            <Text fontSize="10px" color="#64748b">· {msg.role}</Text>
+                                          )}
+                                        </Flex>
+                                      </Flex>
+                                    )}
 
-                                {/* Deleted Placeholder */}
-                                {msg.deletedForEveryone ? (
-                                  <Text fontSize="xs" fontStyle="italic" color="#64748b">
-                                    This message was deleted
-                                  </Text>
-                                ) : (
-                                  <>
-                                    {/* Voice Message */}
-                                    {msg.messageType === 'voice' && (
+                                    {/* Forwarded Indicator */}
+                                    {msg.forwardedFrom && !msg.deletedForEveryone && (
+                                      <Flex align="center" gap={1} mb={1} color="#64748b">
+                                        <Forward size={11} />
+                                        <Text fontSize="10px" fontStyle="italic">Forwarded</Text>
+                                      </Flex>
+                                    )}
+
+                                    {/* Quoted Reply Block */}
+                                    {msg.replyTo && !msg.deletedForEveryone && (
+                                      <Box
+                                        mb={2}
+                                        px={2.5}
+                                        py={1.5}
+                                        bg="white"
+                                        borderRadius="6px"
+                                        border="1px solid #e2e8f0"
+                                        cursor="pointer"
+                                        onClick={() => {
+                                          const orig = activeMessages.find((m) => m.id === msg.replyTo!.id);
+                                          if (orig) jumpToMessage(orig);
+                                        }}
+                                      >
+                                        <Text fontSize="10px" fontWeight="bold" color="#2563eb">
+                                          {msg.replyTo.sender}
+                                        </Text>
+                                        <Text fontSize="11px" color="#475569" truncate>
+                                          {msg.replyTo.message || msg.replyTo.attachmentName || 'Message'}
+                                        </Text>
+                                      </Box>
+                                    )}
+
+                                    {/* Message Body */}
+                                    {msg.deletedForEveryone ? (
+                                      <Text fontSize="xs" color="#64748b" fontStyle="italic">
+                                        This message was deleted.
+                                      </Text>
+                                    ) : msg.messageType === 'voice' ? (
                                       <VoiceMessagePlayer
                                         audioData={msg.attachmentData}
-                                        durationSec={msg.voiceDuration}
+                                        durationSec={msg.voiceDuration || 0}
                                         waveform={msg.voiceWaveform}
                                         isMe={isMe}
                                       />
-                                    )}
-
-                                    {/* Live Group Poll */}
-                                    {msg.poll && (
-                                      <Box minW="240px" maxW="320px" py={1}>
-                                        <Flex align="center" gap={1.5} mb={1}>
+                                    ) : msg.messageType === 'poll' && msg.poll ? (
+                                      <Box minW="220px">
+                                        <Flex align="center" gap={1.5} mb={1.5}>
                                           <BarChart3 size={14} color="#2563eb" />
-                                          <Text fontSize="13px" fontWeight="bold" color="#0f172a">
+                                          <Text fontSize="xs" fontWeight="bold" color="#0f172a">
                                             {msg.poll.question}
                                           </Text>
                                         </Flex>
-                                        <Text fontSize="10px" color="#64748b" mb={2.5}>
-                                          {msg.poll.allowMultiple ? 'Select one or more' : 'Select one'}
+                                        <Text fontSize="10px" color="#64748b" mb={2}>
+                                          {msg.poll.allowMultiple ? 'Select one or more options' : 'Select one option'}
                                         </Text>
-                                        <Stack gap={2}>
+                                        <Stack gap={1.5}>
                                           {(() => {
                                             const totalVotes = msg.poll!.options.reduce((s, o) => s + o.votes.length, 0);
                                             return msg.poll!.options.map((opt) => {
-                                              const hasVoted = opt.votes.includes(currentUserName);
+                                              const voted = opt.votes.includes(currentUserName);
                                               const pct = totalVotes > 0 ? Math.round((opt.votes.length / totalVotes) * 100) : 0;
                                               return (
                                                 <Box
                                                   key={opt.id}
+                                                  as="button"
+                                                  w="100%"
+                                                  textAlign="left"
+                                                  p={2}
+                                                  borderRadius="8px"
+                                                  bg="white"
+                                                  border="1px solid"
+                                                  borderColor={voted ? '#2563eb' : '#e2e8f0'}
                                                   cursor="pointer"
-                                                  onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    voteChatPoll(msg.id, opt.id);
-                                                  }}
+                                                  onClick={() => voteChatPoll(msg.id, opt.id)}
                                                 >
-                                                  <Flex justify="space-between" align="center" mb={1}>
-                                                    <Flex align="center" gap={2} minW="0">
+                                                  <Flex justify="space-between" align="center" gap={2} mb={1}>
+                                                    <Flex align="center" gap={1.5} minW="0">
                                                       <Flex
-                                                        w="16px"
-                                                        h="16px"
-                                                        borderRadius="full"
-                                                        border="1.5px solid"
-                                                        borderColor={hasVoted ? '#2563eb' : '#94a3b8'}
-                                                        bg={hasVoted ? '#2563eb' : 'transparent'}
+                                                        w="15px"
+                                                        h="15px"
+                                                        borderRadius="4px"
+                                                        border="1px solid"
+                                                        borderColor={voted ? '#2563eb' : '#cbd5e1'}
+                                                        bg={voted ? '#2563eb' : 'white'}
                                                         color="white"
                                                         align="center"
                                                         justify="center"
                                                         flexShrink={0}
                                                       >
-                                                        {hasVoted && <Check size={10} />}
+                                                        {voted && <Check size={10} />}
                                                       </Flex>
-                                                      <Text fontSize="xs" fontWeight={hasVoted ? 'semibold' : 'normal'} color="#0f172a" truncate>
+                                                      <Text fontSize="xs" fontWeight={voted ? 'semibold' : 'normal'} color="#0f172a" truncate>
                                                         {opt.text}
                                                       </Text>
                                                     </Flex>
-                                                    <Text fontSize="11px" color="#475569" fontWeight="semibold" ml={2} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                                                      {opt.votes.length}
+                                                    <Text fontSize="10px" fontWeight="bold" color="#475569" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                                                      {opt.votes.length} ({pct}%)
                                                     </Text>
                                                   </Flex>
-                                                  <Box h="6px" bg={isMe ? '#dbeafe' : '#e2e8f0'} borderRadius="full" overflow="hidden">
-                                                    <Box
-                                                      h="100%"
-                                                      w={`${pct}%`}
-                                                      bg="#2563eb"
-                                                      borderRadius="full"
-                                                      transition="width 0.2s ease"
-                                                    />
+                                                  <Box h="4px" bg="#e2e8f0" borderRadius="full" overflow="hidden">
+                                                    <Box h="100%" w={`${pct}%`} bg="#2563eb" transition="width 0.2s ease" />
                                                   </Box>
                                                 </Box>
                                               );
@@ -1479,700 +2190,657 @@ export const ChatPage: React.FC = () => {
                                           })()}
                                         </Stack>
                                       </Box>
-                                    )}
-
-                                    {/* Inline Image Preview */}
-                                    {isImageAttachment(msg) && msg.attachmentData && (
-                                      <Box
-                                        mb={msg.message ? 2 : 0.5}
-                                        borderRadius="8px"
-                                        overflow="hidden"
-                                        border="1px solid rgba(15, 23, 42, 0.08)"
-                                        cursor="pointer"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setLightboxMessage(msg);
-                                        }}
-                                      >
-                                        <img
-                                          src={msg.attachmentData}
-                                          alt={msg.attachmentName || 'Shared image'}
-                                          referrerPolicy="no-referrer"
-                                          style={{ maxWidth: '320px', maxHeight: '260px', width: '100%', objectFit: 'cover', display: 'block' }}
-                                        />
-                                      </Box>
-                                    )}
-
-                                    {/* Document Attachment Card */}
-                                    {msg.attachmentName &&
-                                      msg.messageType !== 'voice' &&
-                                      !(isImageAttachment(msg) && msg.attachmentData) && (
-                                        <Flex
-                                          mb={msg.message ? 2 : 0.5}
-                                          p={2.5}
-                                          borderRadius="8px"
-                                          bg={isMe ? 'rgba(37, 99, 235, 0.07)' : '#f8fafc'}
-                                          border="1px solid"
-                                          borderColor={isMe ? '#bfdbfe' : '#e2e8f0'}
-                                          align="center"
-                                          justify="space-between"
-                                          gap={3}
-                                          minW="220px"
-                                        >
-                                          <Flex align="center" gap={2} minW="0">
-                                            <Box color="#2563eb" flexShrink={0}>
-                                              {msg.attachmentName.toLowerCase().endsWith('.pdf') ? (
-                                                <FileText size={18} />
-                                              ) : isImageAttachment(msg) ? (
-                                                <FileImage size={18} />
-                                              ) : (
-                                                <FileCode size={18} />
-                                              )}
-                                            </Box>
-                                            <Box minW="0">
-                                              <Text fontSize="xs" fontWeight="semibold" color="#0f172a" truncate>
-                                                {msg.attachmentName}
-                                              </Text>
-                                              <Text fontSize="10px" color="#64748b">
-                                                {msg.attachmentSize || 'Document'}
-                                              </Text>
-                                            </Box>
-                                          </Flex>
-                                          <Button
-                                            size="xs"
-                                            variant="outline"
-                                            bg="white"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              handleDownloadAttachment(msg.attachmentName!, msg.attachmentData);
-                                            }}
-                                            aria-label={`Download ${msg.attachmentName}`}
+                                    ) : (
+                                      <>
+                                        {/* Image Preview */}
+                                        {isImageAttachment(msg) && msg.attachmentData && (
+                                          <Box
+                                            mb={msg.message ? 2 : 1}
+                                            borderRadius="8px"
+                                            overflow="hidden"
+                                            border="1px solid #e2e8f0"
+                                            cursor="pointer"
+                                            maxW="320px"
+                                            onClick={() => setLightboxMessage(msg)}
                                           >
-                                            <Download size={12} />
-                                          </Button>
-                                        </Flex>
-                                      )}
+                                            <img
+                                              src={msg.attachmentData}
+                                              alt={msg.attachmentName || 'Shared image'}
+                                              referrerPolicy="no-referrer"
+                                              style={{ width: '100%', maxHeight: '260px', objectFit: 'cover', display: 'block' }}
+                                            />
+                                          </Box>
+                                        )}
 
-                                    {/* Message Body Text */}
-                                    {msg.message && !msg.poll && (
-                                      <Text fontSize="13.5px" lineHeight="1.45" whiteSpace="pre-wrap" wordBreak="break-word">
-                                        {renderFormattedMessageText(msg.message, showChatSearch ? chatSearchQuery : undefined)}
-                                      </Text>
-                                    )}
-                                  </>
-                                )}
+                                        {/* Non-image Document Card */}
+                                        {msg.attachmentName && !isImageAttachment(msg) && (
+                                          <Flex
+                                            align="center"
+                                            justify="space-between"
+                                            gap={2.5}
+                                            p={2.5}
+                                            mb={msg.message ? 2 : 1}
+                                            bg="white"
+                                            border="1px solid #e2e8f0"
+                                            borderRadius="8px"
+                                          >
+                                            <Flex align="center" gap={2} minW="0">
+                                              {msg.attachmentName.match(/\.(png|jpg|jpeg|webp)$/i) ? (
+                                                <FileImage size={16} color="#2563eb" />
+                                              ) : msg.attachmentName.match(/\.(json|csv|xml|dwg)$/i) ? (
+                                                <FileCode size={16} color="#2563eb" />
+                                              ) : (
+                                                <FileText size={16} color="#2563eb" />
+                                              )}
+                                              <Box minW="0">
+                                                <Text fontSize="xs" fontWeight="semibold" color="#0f172a" truncate>
+                                                  {msg.attachmentName}
+                                                </Text>
+                                                {msg.attachmentSize && (
+                                                  <Text fontSize="10px" color="#64748b">{msg.attachmentSize}</Text>
+                                                )}
+                                              </Box>
+                                            </Flex>
+                                            <Button
+                                              size="xs"
+                                              variant="outline"
+                                              onClick={() => handleDownloadAttachment(msg.attachmentName!, msg.attachmentData)}
+                                            >
+                                              <Download size={12} />
+                                            </Button>
+                                          </Flex>
+                                        )}
 
-                                {/* Footer Metadata: Pin, Star, Edited, Time, Ticks */}
-                                <Flex justify="flex-end" align="center" gap={1} mt={1}>
-                                  {msg.isPinned && <Pin size={10} color="#64748b" />}
-                                  {isStarred && <Star size={10} fill="#2563eb" color="#2563eb" />}
-                                  {msg.isEdited && !msg.deletedForEveryone && (
-                                    <Text fontSize="10px" color="#64748b">Edited</Text>
-                                  )}
-                                  <Text fontSize="10px" color="#64748b" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                                    {msg.timestamp}
-                                  </Text>
-                                  {isMe && !msg.deletedForEveryone && (
-                                    <Box
-                                      color={isReadByOthers ? '#2563eb' : '#64748b'}
-                                      title={isReadByOthers ? 'Read' : msg.status === 'delivered' ? 'Delivered' : 'Sent'}
-                                    >
-                                      {isReadByOthers || msg.status === 'delivered' ? (
-                                        <CheckCheck size={14} />
-                                      ) : (
-                                        <Check size={14} />
-                                      )}
-                                    </Box>
-                                  )}
-                                </Flex>
-                              </Box>
-
-                              {/* Emoji Reactions Row */}
-                              {reactionEntries.length > 0 && !msg.deletedForEveryone && (
-                                <Flex
-                                  flexWrap="wrap"
-                                  gap={1}
-                                  mt="-6px"
-                                  px={1}
-                                  justify={isMe ? 'flex-end' : 'flex-start'}
-                                >
-                                  {reactionEntries.map(([emoji, users]) => {
-                                    const reactedByMe = users.includes(currentUserName);
-                                    return (
-                                      <Flex
-                                        key={emoji}
-                                        as="button"
-                                        align="center"
-                                        gap={1}
-                                        px={1.5}
-                                        py="1px"
-                                        borderRadius="full"
-                                        bg={reactedByMe ? '#eff6ff' : 'white'}
-                                        border="1px solid"
-                                        borderColor={reactedByMe ? '#93c5fd' : '#e2e8f0'}
-                                        boxShadow="2xs"
-                                        fontSize="11px"
-                                        cursor="pointer"
-                                        title={users.join(', ')}
-                                        onClick={(e: React.MouseEvent) => {
-                                          e.stopPropagation();
-                                          toggleChatReaction(msg.id, emoji);
-                                        }}
-                                      >
-                                        <span>{emoji}</span>
-                                        {users.length > 1 && (
-                                          <Text as="span" fontSize="10px" fontWeight="semibold" color="#334155">
-                                            {users.length}
+                                        {/* Formatted Text */}
+                                        {msg.message && (
+                                          <Text fontSize="13px" color="#0f172a" whiteSpace="pre-wrap" lineHeight="1.5" wordBreak="break-word">
+                                            {renderFormattedMessageText(msg.message, showChatSearch ? chatSearchQuery : '')}
                                           </Text>
                                         )}
-                                      </Flex>
-                                    );
-                                  })}
-                                </Flex>
-                              )}
-                            </Box>
-                          </Flex>
-                        );
-                      })}
+                                      </>
+                                    )}
+
+                                    {/* Timestamp, Edited, Star, Pin, Read Receipts Footer */}
+                                    <Flex justify="flex-end" align="center" gap={1.5} mt={1}>
+                                      {msg.isPinned && <Pin size={10} color="#2563eb" />}
+                                      {isStarred && <Star size={10} color="#2563eb" fill="#2563eb" />}
+                                      {msg.isEdited && !msg.deletedForEveryone && (
+                                        <Text fontSize="10px" color="#64748b" fontStyle="italic">edited</Text>
+                                      )}
+                                      <Text fontSize="10px" color="#64748b" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                                        {msg.timestamp}
+                                      </Text>
+                                      {isMe && !msg.deletedForEveryone && (
+                                        isReadByOthers ? (
+                                          <CheckCheck size={13} color="#2563eb" />
+                                        ) : (
+                                          <Check size={13} color="#64748b" />
+                                        )
+                                      )}
+                                    </Flex>
+                                  </Box>
+
+                                  {/* Reaction Pills */}
+                                  {reactionEntries.length > 0 && !msg.deletedForEveryone && (
+                                    <Flex
+                                      gap={1}
+                                      mt={1}
+                                      flexWrap="wrap"
+                                      justify={isMe ? 'flex-end' : 'flex-start'}
+                                    >
+                                      {reactionEntries.map(([emoji, users]) => {
+                                        const iReacted = users.includes(currentUserName);
+                                        return (
+                                          <Flex
+                                            key={emoji}
+                                            as="button"
+                                            align="center"
+                                            gap={1}
+                                            px={2}
+                                            py={0.5}
+                                            borderRadius="6px"
+                                            bg={iReacted ? '#eff6ff' : '#ffffff'}
+                                            border="1px solid"
+                                            borderColor={iReacted ? '#2563eb' : '#cbd5e1'}
+                                            cursor="pointer"
+                                            onClick={() => toggleChatReaction(msg.id, emoji)}
+                                            title={users.join(', ')}
+                                          >
+                                            <Text fontSize="12px">{emoji}</Text>
+                                            <Text fontSize="10px" fontWeight="bold" color="#334155">
+                                              {users.length}
+                                            </Text>
+                                          </Flex>
+                                        );
+                                      })}
+                                    </Flex>
+                                  )}
+                                </Box>
+                              </Flex>
+                            );
+                          })}
+                        </Stack>
+                      ))}
+                      <div ref={messagesEndRef} />
                     </Stack>
-                  ))}
-
-                  {/* Live Typing Indicator */}
-                  {typingUsers.length > 0 && (
-                    <Flex justify="flex-start" pl="38px">
-                      <Box bg="white" px={3.5} py={2} borderRadius="12px" border="1px solid #e2e8f0" boxShadow="2xs">
-                        <Text fontSize="11px" color="#2563eb" fontWeight="medium">
-                          {typingUsers.join(', ')} {typingUsers.length > 1 ? 'are' : 'is'} typing...
-                        </Text>
-                      </Box>
-                    </Flex>
                   )}
+                </Box>
+              </Box>
 
-                  <div ref={messagesEndRef} />
-                </Stack>
+              {/* Scroll-to-Bottom Floating Button */}
+              {showScrollBottom && (
+                <Button
+                  position="absolute"
+                  right="20px"
+                  bottom="90px"
+                  size="xs"
+                  bg="#0f172a"
+                  color="white"
+                  _hover={{ bg: '#1e293b' }}
+                  borderRadius="8px"
+                  boxShadow="md"
+                  zIndex={20}
+                  onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                >
+                  <ChevronDown size={15} /> Latest
+                </Button>
               )}
-            </Box>
-          </Box>
 
-          {/* Scroll-to-Bottom Button */}
-          {showScrollBottom && (
-            <Button
-              position="absolute"
-              right="22px"
-              bottom="84px"
-              zIndex={20}
-              size="xs"
-              w="36px"
-              h="36px"
-              borderRadius="full"
-              bg="white"
-              color="#334155"
-              border="1px solid #e2e8f0"
-              boxShadow="md"
-              onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
-              aria-label="Scroll to latest messages"
-            >
-              <ChevronDown size={18} />
-            </Button>
-          )}
-
-          {/* Multi-Select Action Bar OR Group Composer */}
-          {selectMode ? (
-            <Flex align="center" justify="space-between" px={{ base: 3, md: 5 }} py={3} bg="#f8fafc" borderTop="1px solid #e2e8f0">
-              <Flex align="center" gap={2}>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => {
-                    setSelectMode(false);
-                    setSelectedMsgIds([]);
-                  }}
+              {/* Multi-Select Bulk Action Bar */}
+              {selectMode && (
+                <Flex
+                  align="center"
+                  justify="space-between"
+                  px={5}
+                  py={2.5}
+                  bg="#0f172a"
+                  color="white"
+                  borderTop="1px solid #1e293b"
                 >
-                  <X size={16} />
-                </Button>
-                <Text fontSize="xs" fontWeight="semibold" color="#0f172a">
-                  {selectedMsgIds.length} selected
-                </Text>
-              </Flex>
-
-              <Flex gap={2}>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  bg="white"
-                  disabled={selectedMsgIds.length === 0}
-                  onClick={() => {
-                    selectedMsgIds.forEach((id) => toggleStarChatMessage(id));
-                    setSelectMode(false);
-                    setSelectedMsgIds([]);
-                    flashNotice('Star status updated');
-                  }}
-                >
-                  <Star size={13} /> Star
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  colorPalette="red"
-                  bg="white"
-                  disabled={selectedMsgIds.length === 0}
-                  onClick={() => {
-                    selectedMsgIds.forEach((id) => deleteChatMessage(id, false));
-                    setSelectMode(false);
-                    setSelectedMsgIds([]);
-                    flashNotice('Selected messages deleted');
-                  }}
-                >
-                  <Trash2 size={13} /> Delete
-                </Button>
-              </Flex>
-            </Flex>
-          ) : (
-            <Box bg="#f8fafc" borderTop="1px solid #e2e8f0" px={{ base: 3, md: 5 }} py={2.5} position="relative">
-              <Box maxW="980px" mx="auto" w="100%" position="relative">
-                {/* Reply Banner */}
-                {replyingTo && (
-                  <Flex
-                    align="center"
-                    justify="space-between"
-                    bg="white"
-                    px={3}
-                    py={2}
-                    mb={2}
-                    borderRadius="10px"
-                    border="1px solid #cbd5e1"
-                  >
-                    <Box minW="0" flex="1">
-                      <Text fontSize="11px" fontWeight="bold" color={getSenderColor(replyingTo.sender)}>
-                        Replying to {replyingTo.sender}
-                      </Text>
-                      <Text fontSize="xs" color="#475569" truncate>{replyingTo.message}</Text>
-                    </Box>
-                    <Box as="button" p={1} color="#64748b" cursor="pointer" onClick={() => setReplyingTo(null)}>
-                      <X size={15} />
-                    </Box>
-                  </Flex>
-                )}
-
-                {/* Edit Message Banner */}
-                {editingMessage && (
-                  <Flex
-                    align="center"
-                    justify="space-between"
-                    bg="#eff6ff"
-                    px={3}
-                    py={2}
-                    mb={2}
-                    borderRadius="10px"
-                    border="1px solid #bfdbfe"
-                  >
-                    <Box minW="0" flex="1">
-                      <Text fontSize="11px" fontWeight="bold" color="#1d4ed8">Editing message</Text>
-                      <Text fontSize="xs" color="#475569" truncate>{editingMessage.message}</Text>
-                    </Box>
-                    <Box
-                      as="button"
-                      p={1}
-                      color="#64748b"
-                      cursor="pointer"
+                  <Flex align="center" gap={2.5}>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      color="white"
+                      _hover={{ bg: '#1e293b' }}
                       onClick={() => {
-                        setEditingMessage(null);
-                        setInputText('');
+                        setSelectMode(false);
+                        setSelectedMsgIds([]);
                       }}
                     >
-                      <X size={15} />
-                    </Box>
-                  </Flex>
-                )}
-
-                {/* Staged Attachment Preview */}
-                {pendingAttachment && (
-                  <Flex
-                    align="center"
-                    justify="space-between"
-                    bg="white"
-                    px={3}
-                    py={2}
-                    mb={2}
-                    borderRadius="10px"
-                    border="1px solid #cbd5e1"
-                    gap={3}
-                  >
-                    <Flex align="center" gap={2.5} minW="0">
-                      {pendingAttachment.type.startsWith('image/') && pendingAttachment.data ? (
-                        <img
-                          src={pendingAttachment.data}
-                          alt={pendingAttachment.name}
-                          referrerPolicy="no-referrer"
-                          style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px' }}
-                        />
-                      ) : (
-                        <Flex w="36px" h="36px" borderRadius="8px" bg="#f1f5f9" align="center" justify="center" color="#2563eb">
-                          <FileText size={18} />
-                        </Flex>
-                      )}
-                      <Box minW="0">
-                        <Text fontSize="xs" fontWeight="semibold" color="#0f172a" truncate>{pendingAttachment.name}</Text>
-                        <Text fontSize="10px" color="#64748b">{pendingAttachment.size} · Add an optional caption below</Text>
-                      </Box>
-                    </Flex>
-                    <Box as="button" p={1} color="#64748b" cursor="pointer" onClick={() => setPendingAttachment(null)}>
-                      <X size={15} />
-                    </Box>
-                  </Flex>
-                )}
-
-                {/* @Mention Autocomplete Popover */}
-                {mentionCandidates.length > 0 && (
-                  <Box
-                    position="absolute"
-                    bottom="58px"
-                    left="0"
-                    maxW="320px"
-                    w="100%"
-                    zIndex={40}
-                    bg="white"
-                    border="1px solid #e2e8f0"
-                    borderRadius="12px"
-                    boxShadow="lg"
-                    p={1.5}
-                  >
-                    <Text fontSize="10px" fontWeight="semibold" color="#64748b" px={2} py={1}>
-                      Mention group member
+                      <X size={14} /> Cancel
+                    </Button>
+                    <Text fontSize="xs" fontWeight="bold">
+                      {selectedMsgIds.length} message{selectedMsgIds.length === 1 ? '' : 's'} selected
                     </Text>
-                    {mentionCandidates.map((emp) => (
-                      <Flex
-                        key={emp.id}
-                        align="center"
-                        gap={2}
-                        px={2}
-                        py={1.5}
-                        borderRadius="8px"
-                        cursor="pointer"
-                        _hover={{ bg: '#eff6ff' }}
-                        onClick={() => insertMention(emp.name)}
-                      >
-                        <Flex
-                          w="24px"
-                          h="24px"
-                          borderRadius="full"
-                          bg={getSenderColor(emp.name)}
-                          color="white"
-                          fontSize="9px"
-                          fontWeight="bold"
-                          align="center"
-                          justify="center"
-                        >
-                          {getInitials(emp.name)}
-                        </Flex>
-                        <Box minW="0">
-                          <Text fontSize="xs" fontWeight="semibold" color="#0f172a" truncate>{emp.name}</Text>
-                          <Text fontSize="10px" color="#64748b" truncate>{emp.role || emp.department}</Text>
-                        </Box>
-                      </Flex>
-                    ))}
-                  </Box>
-                )}
+                  </Flex>
+                  <Flex gap={2}>
+                    <Button
+                      size="xs"
+                      bg="#2563eb"
+                      color="white"
+                      _hover={{ bg: '#1d4ed8' }}
+                      disabled={selectedMsgIds.length === 0}
+                      onClick={() => setForwardMsgIds(selectedMsgIds)}
+                    >
+                      <Forward size={13} /> Forward
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      color="white"
+                      borderColor="#475569"
+                      _hover={{ bg: '#1e293b' }}
+                      disabled={selectedMsgIds.length === 0}
+                      onClick={() => {
+                        selectedMsgIds.forEach((id) => toggleStarChatMessage(id));
+                        setSelectMode(false);
+                        setSelectedMsgIds([]);
+                        flashNotice('Updated starred messages');
+                      }}
+                    >
+                      <Star size={13} /> Star
+                    </Button>
+                    <Button
+                      size="xs"
+                      bg="#dc2626"
+                      color="white"
+                      _hover={{ bg: '#b91c1c' }}
+                      disabled={selectedMsgIds.length === 0}
+                      onClick={() => {
+                        selectedMsgIds.forEach((id) => deleteChatMessage(id, false));
+                        setSelectMode(false);
+                        setSelectedMsgIds([]);
+                        flashNotice('Deleted selected messages');
+                      }}
+                    >
+                      <Trash2 size={13} /> Delete
+                    </Button>
+                  </Flex>
+                </Flex>
+              )}
 
-                {/* Emoji Picker Popover */}
-                {showEmojiPicker && (
-                  <Box
-                    position="absolute"
-                    bottom="58px"
-                    left="0"
-                    zIndex={45}
-                    w="320px"
-                    bg="white"
-                    border="1px solid #e2e8f0"
-                    borderRadius="12px"
-                    boxShadow="xl"
-                    p={3}
-                  >
-                    <Flex justify="space-between" align="center" mb={2}>
-                      <Flex gap={1} overflowX="auto">
+              {/* ==================== BOTTOM COMPOSER DOCK ==================== */}
+              {!selectMode && (
+                <Box bg="#f8fafc" borderTop="1px solid #e2e8f0" px={{ base: 2.5, md: 4 }} py={2.5} position="relative">
+                  {/* @Mention Autocomplete Popup */}
+                  {mentionCandidates.length > 0 && (
+                    <Box
+                      position="absolute"
+                      bottom="100%"
+                      left="16px"
+                      mb={1.5}
+                      w="260px"
+                      bg="white"
+                      border="1px solid #cbd5e1"
+                      borderRadius="10px"
+                      boxShadow="lg"
+                      py={1}
+                      zIndex={40}
+                    >
+                      <Text fontSize="10px" fontWeight="bold" color="#64748b" px={3} py={1}>
+                        MENTION COLLEAGUE
+                      </Text>
+                      {mentionCandidates.map((emp) => (
+                        <Flex
+                          key={emp.id}
+                          as="button"
+                          w="100%"
+                          align="center"
+                          gap={2}
+                          px={3}
+                          py={1.5}
+                          _hover={{ bg: '#eff6ff' }}
+                          cursor="pointer"
+                          textAlign="left"
+                          onClick={() => insertMention(emp.name)}
+                        >
+                          <Flex
+                            w="24px"
+                            h="24px"
+                            borderRadius="6px"
+                            bg={getSenderColor(emp.name)}
+                            color="white"
+                            fontSize="9px"
+                            fontWeight="bold"
+                            align="center"
+                            justify="center"
+                            flexShrink={0}
+                          >
+                            {getInitials(emp.name)}
+                          </Flex>
+                          <Box minW="0">
+                            <Text fontSize="xs" fontWeight="semibold" color="#0f172a" truncate>{emp.name}</Text>
+                            <Text fontSize="10px" color="#64748b" truncate>{emp.role || emp.department}</Text>
+                          </Box>
+                        </Flex>
+                      ))}
+                    </Box>
+                  )}
+
+                  {/* Emoji Picker Popup */}
+                  {showEmojiPicker && (
+                    <Box
+                      position="absolute"
+                      bottom="100%"
+                      left="16px"
+                      mb={1.5}
+                      w="300px"
+                      bg="white"
+                      border="1px solid #cbd5e1"
+                      borderRadius="12px"
+                      boxShadow="xl"
+                      p={3}
+                      zIndex={45}
+                    >
+                      <Flex gap={1} mb={2} pb={1.5} borderBottom="1px solid #f1f5f9" overflowX="auto">
                         {EMOJI_CATEGORIES.map((cat, idx) => (
                           <Button
                             key={cat.label}
                             size="xs"
-                            variant="ghost"
-                            bg={emojiCategoryIdx === idx ? '#eff6ff' : 'transparent'}
-                            color={emojiCategoryIdx === idx ? '#2563eb' : '#64748b'}
-                            px={2}
+                            variant={emojiCategoryIdx === idx ? 'solid' : 'ghost'}
+                            colorPalette={emojiCategoryIdx === idx ? 'blue' : 'gray'}
                             onClick={() => setEmojiCategoryIdx(idx)}
+                            whiteSpace="nowrap"
                           >
-                            {cat.label.split(' ')[0]}
+                            {cat.label}
                           </Button>
                         ))}
                       </Flex>
-                      <Box as="button" onClick={() => setShowEmojiPicker(false)} cursor="pointer" color="#64748b">
-                        <X size={14} />
-                      </Box>
-                    </Flex>
-                    <Flex flexWrap="wrap" gap={1}>
-                      {EMOJI_CATEGORIES[emojiCategoryIdx].emojis.map((em) => (
-                        <Button
-                          key={em}
-                          type="button"
-                          variant="ghost"
-                          minW="34px"
-                          w="34px"
-                          h="34px"
-                          p={0}
-                          fontSize="18px"
-                          borderRadius="8px"
-                          _hover={{ bg: '#f1f5f9' }}
-                          onClick={() => {
-                            handleInputChange(`${inputText}${em}`);
-                            textareaRef.current?.focus();
-                          }}
-                        >
-                          {em}
-                        </Button>
-                      ))}
-                    </Flex>
-                  </Box>
-                )}
+                      <Flex flexWrap="wrap" gap={1}>
+                        {EMOJI_CATEGORIES[emojiCategoryIdx].emojis.map((emoji) => (
+                          <Box
+                            key={emoji}
+                            as="button"
+                            fontSize="18px"
+                            p={1.5}
+                            borderRadius="6px"
+                            cursor="pointer"
+                            _hover={{ bg: '#f1f5f9' }}
+                            onClick={() => {
+                              handleInputChange(`${inputText}${emoji}`);
+                              textareaRef.current?.focus();
+                            }}
+                          >
+                            {emoji}
+                          </Box>
+                        ))}
+                      </Flex>
+                    </Box>
+                  )}
 
-                {/* Attachment Menu Popover */}
-                {showAttachMenu && (
-                  <Box
-                    position="absolute"
-                    bottom="58px"
-                    left="42px"
-                    zIndex={45}
-                    w="230px"
-                    bg="white"
-                    border="1px solid #e2e8f0"
-                    borderRadius="12px"
-                    boxShadow="xl"
-                    p={1.5}
-                  >
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      w="100%"
-                      justifyContent="flex-start"
-                      px={3}
-                      py={2}
-                      onClick={() => imageInputRef.current?.click()}
+                  {/* Attachment Popover */}
+                  {showAttachMenu && (
+                    <Box
+                      position="absolute"
+                      bottom="100%"
+                      left="54px"
+                      mb={1.5}
+                      w="210px"
+                      bg="white"
+                      border="1px solid #cbd5e1"
+                      borderRadius="10px"
+                      boxShadow="lg"
+                      py={1.5}
+                      zIndex={45}
                     >
-                      <ImageIcon size={15} color="#2563eb" /> Photos &amp; Site Images
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      w="100%"
-                      justifyContent="flex-start"
-                      px={3}
-                      py={2}
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <FileText size={15} color="#0f172a" /> Document / Drawing / PDF
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      w="100%"
-                      justifyContent="flex-start"
-                      px={3}
-                      py={2}
-                      onClick={() => {
-                        setShowAttachMenu(false);
-                        setShowPollModal(true);
-                      }}
-                    >
-                      <BarChart3 size={15} color="#2563eb" /> Create Group Poll
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      w="100%"
-                      justifyContent="flex-start"
-                      px={3}
-                      py={2}
-                      onClick={() => {
-                        setShowAttachMenu(false);
-                        handleInputChange(
-                          `${inputText}${inputText ? '\n' : ''}*Site Status Update*\nLocation: \nProgress: \nAction Needed: `
-                        );
-                        textareaRef.current?.focus();
-                      }}
-                    >
-                      <ClipboardList size={15} color="#0f172a" /> Site Update Template
-                    </Button>
-                  </Box>
-                )}
-
-                {/* Hidden File Inputs */}
-                <input
-                  ref={imageInputRef}
-                  type="file"
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  onChange={handleFileSelected}
-                />
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  style={{ display: 'none' }}
-                  onChange={handleFileSelected}
-                />
-
-                {/* Voice Recorder OR Standard Message Input */}
-                {isRecordingVoice ? (
-                  <VoiceRecorderBar
-                    onSendVoice={handleSendVoiceNote}
-                    onCancel={() => setIsRecordingVoice(false)}
-                  />
-                ) : (
-                  <form onSubmit={handleSendOrSave}>
-                    <Flex align="flex-end" gap={2}>
                       <Button
-                        size="sm"
+                        size="xs"
                         variant="ghost"
-                        color={showEmojiPicker ? '#2563eb' : '#475569'}
-                        type="button"
-                        p={2}
-                        borderRadius="full"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
                         onClick={() => {
-                          setShowEmojiPicker((v) => !v);
+                          imageInputRef.current?.click();
                           setShowAttachMenu(false);
                         }}
-                        title="Emoji picker"
-                        aria-label="Emoji picker"
                       >
-                        <Smile size={19} />
+                        <ImageIcon size={14} color="#2563eb" /> Photo / Image
                       </Button>
-
                       <Button
-                        size="sm"
+                        size="xs"
                         variant="ghost"
-                        color={showAttachMenu ? '#2563eb' : '#475569'}
-                        type="button"
-                        p={2}
-                        borderRadius="full"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
                         onClick={() => {
-                          setShowAttachMenu((v) => !v);
-                          setShowEmojiPicker(false);
+                          fileInputRef.current?.click();
+                          setShowAttachMenu(false);
                         }}
-                        title="Attach photo, document, or poll"
-                        aria-label="Attach photo, document, or poll"
                       >
-                        <Paperclip size={19} />
+                        <FileText size={14} color="#0f172a" /> Document / File
                       </Button>
-
-                      <Textarea
-                        ref={textareaRef}
-                        rows={1}
-                        minH="40px"
-                        maxH="120px"
-                        resize="none"
-                        bg="white"
-                        border="1px solid #e2e8f0"
-                        borderRadius="12px"
-                        px={3.5}
-                        py={2}
-                        fontSize="13.5px"
-                        placeholder={
-                          editingMessage
-                            ? 'Edit your message...'
-                            : 'Type a message to the group (@ to mention, Enter to send)'
-                        }
-                        value={inputText}
-                        onChange={(e) => handleInputChange(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleSendOrSave();
-                          }
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        w="100%"
+                        justifyContent="flex-start"
+                        px={3}
+                        onClick={() => {
+                          setShowPollModal(true);
+                          setShowAttachMenu(false);
                         }}
-                        flex="1"
-                      />
+                      >
+                        <BarChart3 size={14} color="#2563eb" /> Create Live Poll
+                      </Button>
+                    </Box>
+                  )}
+
+                  {/* Reply / Edit / Attachment Banners */}
+                  {replyingTo && (
+                    <Flex
+                      align="center"
+                      justify="space-between"
+                      px={3}
+                      py={1.5}
+                      mb={2}
+                      bg="white"
+                      border="1px solid #e2e8f0"
+                      borderRadius="8px"
+                    >
+                      <Box minW="0">
+                        <Text fontSize="10px" fontWeight="bold" color="#2563eb">
+                          Replying to {replyingTo.sender}
+                        </Text>
+                        <Text fontSize="xs" color="#475569" truncate>
+                          {replyingTo.message || replyingTo.attachmentName || 'Message'}
+                        </Text>
+                      </Box>
+                      <Button size="xs" variant="ghost" onClick={() => setReplyingTo(null)}>
+                        <X size={13} />
+                      </Button>
+                    </Flex>
+                  )}
+
+                  {editingMessage && (
+                    <Flex
+                      align="center"
+                      justify="space-between"
+                      px={3}
+                      py={1.5}
+                      mb={2}
+                      bg="#eff6ff"
+                      border="1px solid #bfdbfe"
+                      borderRadius="8px"
+                    >
+                      <Text fontSize="xs" fontWeight="semibold" color="#1d4ed8">
+                        Editing your message — Press Enter to save or Esc to cancel
+                      </Text>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingMessage(null);
+                          setInputText('');
+                        }}
+                      >
+                        <X size={13} />
+                      </Button>
+                    </Flex>
+                  )}
+
+                  {pendingAttachment && (
+                    <Flex
+                      align="center"
+                      justify="space-between"
+                      px={3}
+                      py={2}
+                      mb={2}
+                      bg="white"
+                      border="1px solid #cbd5e1"
+                      borderRadius="8px"
+                    >
+                      <Flex align="center" gap={2} minW="0">
+                        <Paperclip size={14} color="#2563eb" />
+                        <Text fontSize="xs" fontWeight="semibold" color="#0f172a" truncate>
+                          {pendingAttachment.name}
+                        </Text>
+                        <Text fontSize="10px" color="#64748b">({pendingAttachment.size})</Text>
+                      </Flex>
+                      <Button size="xs" variant="ghost" color="#dc2626" onClick={() => setPendingAttachment(null)}>
+                        <X size={13} />
+                      </Button>
+                    </Flex>
+                  )}
+
+                  {/* Hidden File Inputs */}
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={handleFileSelected}
+                  />
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.dwg,.png,.jpg,.jpeg,.webp"
+                    style={{ display: 'none' }}
+                    onChange={handleFileSelected}
+                  />
+
+                  {/* Voice Recorder OR Standard Message Composer */}
+                  {isRecordingVoice ? (
+                    <VoiceRecorderBar
+                      onCancel={() => setIsRecordingVoice(false)}
+                      onSendVoice={handleSendVoiceNote}
+                    />
+                  ) : (
+                    <Flex align="flex-end" gap={2}>
+                      <Flex gap={0.5} pb={0.5}>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          color={showEmojiPicker ? '#2563eb' : '#475569'}
+                          p={2}
+                          title="Emoji"
+                          onClick={() => {
+                            setShowEmojiPicker((v) => !v);
+                            setShowAttachMenu(false);
+                          }}
+                        >
+                          <Smile size={17} />
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          color={showAttachMenu ? '#2563eb' : '#475569'}
+                          p={2}
+                          title="Attach file, image, or poll"
+                          onClick={() => {
+                            setShowAttachMenu((v) => !v);
+                            setShowEmojiPicker(false);
+                          }}
+                        >
+                          <Paperclip size={17} />
+                        </Button>
+                      </Flex>
+
+                      <Box flex="1">
+                        <Textarea
+                          ref={textareaRef}
+                          rows={1}
+                          size="sm"
+                          bg="white"
+                          border="1px solid #cbd5e1"
+                          borderRadius="10px"
+                          resize="none"
+                          minH="38px"
+                          maxH="110px"
+                          py={2}
+                          px={3}
+                          fontSize="13px"
+                          placeholder={`Message ${activeConversation.title}… (*bold*, _italic_, @mention)`}
+                          value={inputText}
+                          onChange={(e) => handleInputChange(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              handleSendOrSave();
+                            }
+                          }}
+                        />
+                      </Box>
 
                       {inputText.trim() || pendingAttachment || editingMessage ? (
                         <Button
                           size="sm"
-                          h="40px"
-                          w="40px"
-                          minW="40px"
-                          borderRadius="full"
+                          h="38px"
+                          px={4}
+                          borderRadius="10px"
                           bg="#2563eb"
                           color="white"
                           _hover={{ bg: '#1d4ed8' }}
-                          type="submit"
-                          title={editingMessage ? 'Save edit' : 'Send message'}
-                          aria-label={editingMessage ? 'Save edit' : 'Send message'}
+                          onClick={() => handleSendOrSave()}
                         >
-                          {editingMessage ? <Check size={18} /> : <Send size={17} />}
+                          <Send size={15} />
                         </Button>
                       ) : (
                         <Button
                           size="sm"
-                          h="40px"
-                          w="40px"
-                          minW="40px"
-                          borderRadius="full"
-                          bg="#2563eb"
+                          h="38px"
+                          px={3.5}
+                          borderRadius="10px"
+                          bg="#0f172a"
                           color="white"
-                          _hover={{ bg: '#1d4ed8' }}
-                          type="button"
-                          onClick={() => {
-                            setShowEmojiPicker(false);
-                            setShowAttachMenu(false);
-                            setIsRecordingVoice(true);
-                          }}
+                          _hover={{ bg: '#1e293b' }}
                           title="Record voice note"
-                          aria-label="Record voice note"
+                          onClick={() => setIsRecordingVoice(true)}
                         >
-                          <Mic size={18} />
+                          <Mic size={16} />
                         </Button>
                       )}
                     </Flex>
-                  </form>
-                )}
-              </Box>
-            </Box>
+                  )}
+                </Box>
+              )}
+            </>
           )}
         </Flex>
 
-        {/* ==================== RIGHT GROUP INFO / STARRED / MESSAGE INFO DRAWER ==================== */}
-        {drawerMode && (
+        {/* ==================== RIGHT DRAWER: THREAD INFO / STARRED / RECEIPTS ==================== */}
+        {activeConversation && (
           <ChatInfoDrawer
             mode={drawerMode}
             onClose={() => setDrawerMode(null)}
-            groupName={groupName}
-            groupDescription={groupDescription}
-            groupAvatarColor={groupAvatarColor}
+            isGroup={activeConversation.kind === 'group'}
+            threadTitle={activeConversation.title}
+            threadSubtitle={activeConversation.subtitle}
+            threadDescription={
+              activeConversation.group?.description ||
+              (activeConversation.kind === 'dm'
+                ? 'In-house corporate direct conversation.'
+                : 'Internal workspace group conversation.')
+            }
+            avatarColor={activeConversation.avatarColor}
             companyLogo={activeCompany?.logoPath}
-            activeGroup={teamGroupRecord}
-            canEditGroup={canEditGroup}
-            channelMessages={groupMessages}
+            activeGroup={activeConversation.group || null}
+            dmEmployee={activeConversation.employee || null}
+            canEditGroup={canEditActiveGroup}
+            channelMessages={activeMessages}
             starredMessages={starredMessages}
             inspectingMessage={inspectingMessage}
             employees={employees}
             currentUserName={currentUserName}
             onlineNames={onlineNames}
-            isMuted={isMuted}
-            onToggleMute={toggleMuteGroup}
+            isMuted={activeConversation.isMuted}
+            isArchived={activeConversation.isArchived}
+            onToggleMute={() => togglePrefList('mutedChats', activeConversation.id)}
+            onToggleArchive={() => togglePrefList('archivedChats', activeConversation.id)}
+            onStartCall={startCall}
             onExportChat={() => {
-              exportChatTranscript(groupName, groupMessages);
-              flashNotice('Group chat exported');
+              exportChatTranscript(activeConversation.title, activeMessages);
+              flashNotice('Transcript exported');
             }}
             onClearChat={() => {
-              clearChannelMessages(TEAM_GROUP_CHANNEL_ID);
-              flashNotice('Chat cleared for you');
+              clearChannelMessages(activeConversation.id);
+              flashNotice('Messages cleared for you');
             }}
             onUpdateGroup={(updates) => {
-              updateChatGroup(TEAM_GROUP_CHANNEL_ID, updates);
-              flashNotice('Group info updated');
+              if (activeConversation.group) {
+                updateChatGroup(activeConversation.group.id, updates);
+                flashNotice('Group details updated');
+              }
             }}
-            onMentionMember={(empName) => {
-              appendMentionTag(empName);
+            onLeaveGroup={() => {
+              if (activeConversation.group && activeConversation.group.id !== COMPANY_GROUP_ID) {
+                leaveChatGroup(activeConversation.group.id);
+                setActiveChannelId(COMPANY_GROUP_ID);
+                setDrawerMode(null);
+                flashNotice(`Left ${activeConversation.title}`);
+              }
+            }}
+            onOpenDirectChat={(name) => {
+              openDirectChatWith(name);
+              setDrawerMode(null);
+            }}
+            onMentionMember={(name) => {
+              appendMentionTag(name);
               setDrawerMode(null);
             }}
             onJumpToMessage={(msg) => {
               jumpToMessage(msg);
-              if (drawerMode === 'starred') setDrawerMode(null);
+              setDrawerMode(null);
             }}
             onOpenImage={(msg) => setLightboxMessage(msg)}
             onDownloadAttachment={handleDownloadAttachment}
@@ -2180,17 +2848,52 @@ export const ChatPage: React.FC = () => {
         )}
       </Flex>
 
-      {/* ==================== GROUP MODALS ==================== */}
+      {/* ==================== MODALS & CALL OVERLAY ==================== */}
+      <NewDirectChatModal
+        isOpen={showNewDirectModal}
+        onClose={() => setShowNewDirectModal(false)}
+        employees={employees}
+        currentUserName={currentUserName}
+        onlineNames={onlineNames}
+        onSelectEmployee={openDirectChatWith}
+        onOpenNewGroup={() => setShowNewGroupModal(true)}
+      />
+
+      <NewGroupModal
+        isOpen={showNewGroupModal}
+        onClose={() => setShowNewGroupModal(false)}
+        employees={employees}
+        currentUserName={currentUserName}
+        onCreateGroup={handleCreateGroup}
+      />
+
       <CreatePollModal
         isOpen={showPollModal}
         onClose={() => setShowPollModal(false)}
         onCreatePoll={handleSendPoll}
       />
 
+      <ForwardMessageModal
+        isOpen={forwardMsgIds.length > 0}
+        onClose={() => setForwardMsgIds([])}
+        messageCount={forwardMsgIds.length}
+        groups={chatGroups}
+        employees={employees}
+        currentUserName={currentUserName}
+        getDmId={(otherName) => getDirectChannelId(currentUserName, otherName)}
+        onForward={handleForwardConfirm}
+      />
+
       <ImageLightboxModal
         message={lightboxMessage}
         onClose={() => setLightboxMessage(null)}
         onDownload={handleDownloadAttachment}
+      />
+
+      <CallOverlayModal
+        call={activeCall}
+        currentUserName={currentUserName}
+        onEndCall={handleEndCall}
       />
     </Box>
   );

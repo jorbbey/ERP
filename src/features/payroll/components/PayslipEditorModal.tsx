@@ -19,7 +19,8 @@ import {
   Trash2,
   RotateCcw,
   Sliders,
-  AlertCircle
+  AlertCircle,
+  Lock
 } from 'lucide-react';
 import type {
   Payslip,
@@ -29,7 +30,9 @@ import type {
 } from '../../../types';
 import {
   buildBreakdownFromStructure,
+  calculateNigerianPAYE,
   ensurePayslipBreakdown,
+  isPayeTaxItem,
   recalculatePayslipTotals
 } from '../../../services/payrollService';
 
@@ -92,6 +95,17 @@ export const PayslipEditorModal: React.FC<PayslipEditorModalProps> = ({
     });
   }, [basicSalary, items, loanDeduction]);
 
+  const payeDetails = useMemo(() => {
+    const nhfAmt = previewTotals.itemBreakdown
+      .filter(i => i.category === 'deduction' && (i.name.toLowerCase().includes('nhf') || i.name.toLowerCase().includes('housing fund')))
+      .reduce((s, i) => s + i.amount, 0);
+    return calculateNigerianPAYE({
+      monthlyGross: previewTotals.grossPay,
+      monthlyPension: previewTotals.pension,
+      monthlyNhf: nhfAmt
+    });
+  }, [previewTotals]);
+
   if (!payslip) return null;
 
   const runStatus = parentRun?.status || 'Draft';
@@ -149,6 +163,10 @@ export const PayslipEditorModal: React.FC<PayslipEditorModalProps> = ({
     const numericVal = Math.max(0, Number(newCompValue) || 0);
     if (!trimmed) {
       setErrorMsg('Enter a component name before adding.');
+      return;
+    }
+    if (isPayeTaxItem({ itemId: '', name: trimmed })) {
+      setErrorMsg('PAYE Income Tax is automatically calculated using fixed Nigerian statutory PITA brackets and cannot be added or edited manually.');
       return;
     }
     setErrorMsg('');
@@ -211,9 +229,9 @@ export const PayslipEditorModal: React.FC<PayslipEditorModalProps> = ({
     .map((item, index) => ({ item, index }))
     .filter(({ item }) => item.category === 'earning');
 
-  const deductionIndices = items
+  const editableDeductionIndices = items
     .map((item, index) => ({ item, index }))
-    .filter(({ item }) => item.category === 'deduction');
+    .filter(({ item }) => item.category === 'deduction' && !isPayeTaxItem(item));
 
   return (
     <Box
@@ -422,23 +440,82 @@ export const PayslipEditorModal: React.FC<PayslipEditorModalProps> = ({
 
           {/* Statutory & Other Deductions */}
           <Box p={3.5} bg="#fef2f2" borderRadius="10px" border="1px solid #fecaca">
-            <Text fontSize="xs" fontWeight="bold" color="#dc2626" textTransform="uppercase" mb={2.5}>
-              Statutory &amp; Other Deductions ({deductionIndices.length})
-            </Text>
+            <Flex justify="space-between" align="center" mb={2.5} wrap="wrap" gap={2}>
+              <Text fontSize="xs" fontWeight="bold" color="#dc2626" textTransform="uppercase">
+                Statutory &amp; Other Deductions ({editableDeductionIndices.length + 1})
+              </Text>
+              <Badge size="xs" colorPalette="gray" variant="subtle">
+                <Lock size={10} style={{ display: 'inline', marginRight: 3 }} />
+                PAYE Auto-Calculated (NG PITA)
+              </Badge>
+            </Flex>
 
-            {deductionIndices.length === 0 ? (
+            {/* Locked Nigerian Statutory PAYE Income Tax Row */}
+            <Box
+              p={2.5}
+              mb={3}
+              bg="white"
+              borderRadius="8px"
+              border="1px solid #e2e8f0"
+            >
+              <Flex justify="space-between" align="center" gap={2} wrap="wrap">
+                <Flex align="center" gap={2} minW="0" flex="1">
+                  <Flex
+                    w="24px"
+                    h="24px"
+                    borderRadius="6px"
+                    bg="#f1f5f9"
+                    color="#475569"
+                    align="center"
+                    justify="center"
+                    flexShrink={0}
+                  >
+                    <Lock size={12} />
+                  </Flex>
+                  <Box minW="0">
+                    <Flex align="center" gap={1.5} wrap="wrap">
+                      <Text fontSize="xs" fontWeight="bold" color="#0f172a">
+                        PAYE Personal Income Tax
+                      </Text>
+                      <Badge size="xs" colorPalette="blue" variant="subtle" fontSize="9px">
+                        Locked • Statutory NG Rate
+                      </Badge>
+                    </Flex>
+                    <Text fontSize="10px" color="#64748b">
+                      Auto-computed per Nigerian PITA (CRA {currency}{payeDetails.cra.toLocaleString()}/yr, Taxable {currency}{payeDetails.chargeableAnnualIncome.toLocaleString()}/yr, 7%–24% bands)
+                    </Text>
+                  </Box>
+                </Flex>
+                <Flex align="center" gap={3} flexShrink={0}>
+                  <Box textAlign="right">
+                    <Text fontSize="10px" color="#64748b">Eff. Rate</Text>
+                    <Text fontSize="xs" fontWeight="bold" fontFamily="mono" color="#334155">
+                      {payeDetails.effectiveRate.toFixed(2)}%
+                    </Text>
+                  </Box>
+                  <Box textAlign="right" minW="100px">
+                    <Text fontSize="10px" color="#64748b">Monthly PAYE</Text>
+                    <Text fontSize="xs" fontWeight="black" fontFamily="mono" color="#dc2626">
+                      -{currency} {previewTotals.tax.toLocaleString()}
+                    </Text>
+                  </Box>
+                </Flex>
+              </Flex>
+            </Box>
+
+            {editableDeductionIndices.length === 0 ? (
               <Text fontSize="xs" color="#991b1b" py={1}>
-                No statutory or custom deduction lines. Add one below if needed.
+                No additional editable deductions. Add pension, NHF, or custom deductions below if needed.
               </Text>
             ) : (
               <Stack gap={2}>
                 <Flex gap={2} px={1} fontSize="10px" fontWeight="bold" color="#991b1b" textTransform="uppercase">
-                  <Box flex="1">Deduction Name</Box>
+                  <Box flex="1">Editable Deduction Name</Box>
                   <Box w="78px" textAlign="right">Rate %</Box>
                   <Box w="125px" textAlign="right">Amount ({currency})</Box>
                   <Box w="30px" />
                 </Flex>
-                {deductionIndices.map(({ item, index }) => (
+                {editableDeductionIndices.map(({ item, index }) => (
                   <Flex key={`ded-${item.itemId}-${index}`} gap={2} align="center">
                     <Input
                       size="xs"

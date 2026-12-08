@@ -34,8 +34,13 @@ import {
   FileText,
   History,
   Building2,
-  ExternalLink
+  ExternalLink,
+  Eye,
+  HelpCircle,
+  Send,
+  X
 } from 'lucide-react';
+import { loanWorkflowService } from '../../../services/loanWorkflowService';
 import {
   LoanApplicationsSubTab,
   LoanApprovalStagesConfigPanel
@@ -45,7 +50,10 @@ export const AdvancesLoansTab: React.FC = () => {
   const {
     salaryAdvances,
     requestSalaryAdvance,
-    decideSalaryAdvance,
+    approveSalaryAdvanceStage,
+    requestSalaryAdvanceInfo,
+    submitSalaryAdvanceInfoResponse,
+    rejectSalaryAdvance,
     employeeLoans,
     createEmployeeLoan,
     markLoanInstallmentPaid,
@@ -53,10 +61,12 @@ export const AdvancesLoansTab: React.FC = () => {
     recordLoanPayment,
     employees,
     activeCompany,
+    currentUser,
     currentUserName,
     activeRole,
     staffLoanApplications,
-    loanApprovalStages
+    loanApprovalStages,
+    loanRoleAssignments
   } = useERP();
 
   const [activeSubTab, setActiveSubTab] = useState<'applications' | 'config' | 'advances' | 'loans' | 'history'>('applications');
@@ -108,7 +118,21 @@ export const AdvancesLoansTab: React.FC = () => {
     notes: 'Direct recovery payment'
   });
 
-  const canApprove = ['Managing Director', 'HR Manager', 'Finance Manager', 'Super Admin'].includes(activeRole);
+  // Requisition-style Salary Advance Review Modal State
+  const [selectedAdvanceId, setSelectedAdvanceId] = useState<number | null>(null);
+  const [advanceReviewComment, setAdvanceReviewComment] = useState('');
+  const [advanceInfoResponse, setAdvanceInfoResponse] = useState('');
+  const [advanceFeedback, setAdvanceFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const [advanceFilter, setAdvanceFilter] = useState<'all' | 'my_queue' | 'in_review' | 'approved' | 'rejected'>('all');
+
+  const selectedAdvance = salaryAdvances.find(a => a.id === selectedAdvanceId) || null;
+  const myAdvanceQueueCount = salaryAdvances.filter(a =>
+    loanWorkflowService.canUserActOnAdvance(a, {
+      userId: currentUser?.id,
+      role: activeRole,
+      companyId: activeCompany.id
+    })
+  ).length;
 
   const handleRequestAdvance = (e: React.FormEvent) => {
     e.preventDefault();
@@ -174,7 +198,7 @@ export const AdvancesLoansTab: React.FC = () => {
 
   // Metrics
   const totalAdvancesSum = salaryAdvances.reduce((sum, a) => sum + a.amount, 0);
-  const pendingAdvancesCount = salaryAdvances.filter(a => a.status === 'Pending').length;
+  const pendingAdvancesCount = salaryAdvances.filter(a => ['Pending', 'In Review', 'Info Requested'].includes(a.status)).length;
 
   const totalLoansSum = employeeLoans.reduce((sum, l) => sum + l.totalAmount, 0);
   const totalRepaidSum = employeeLoans.reduce((sum, l) => sum + l.repaidAmount, 0);
@@ -315,20 +339,39 @@ export const AdvancesLoansTab: React.FC = () => {
           cursor="pointer"
           onClick={() => setActiveSubTab('config')}
         >
-          Approval Chain Setup ({loanApprovalStages.filter(s => s.isActive).length})
+          Loan Roles &amp; Approval Chain ({loanRoleAssignments.length} roles · {loanApprovalStages.filter(s => s.isActive).length} stages)
         </Box>
       </Flex>
 
       {/* Sub-Tab 0: Staff Loan Applications & Multi-Stage Approval Queue */}
       {activeSubTab === 'applications' && <LoanApplicationsSubTab />}
 
-      {/* Sub-Tab 0B: Configurable Loan Approval Stages */}
+      {/* Sub-Tab 0B: Configurable Loan Approval Stages & Dedicated Roles */}
       {activeSubTab === 'config' && <LoanApprovalStagesConfigPanel />}
 
-      {/* Sub-Tab 1: Salary Advances */}
+      {/* Sub-Tab 1: Salary Advances (Requisition-Style Dedicated Loan Approval Workflow) */}
       {activeSubTab === 'advances' && (
         <Stack gap={4}>
-          <Flex justify="flex-end">
+          <Flex justify="space-between" align="center" wrap="wrap" gap={2}>
+            <Flex gap={1.5} wrap="wrap">
+              {[
+                { id: 'all', label: `All Advances (${salaryAdvances.length})` },
+                { id: 'my_queue', label: `My Approval Queue (${myAdvanceQueueCount})` },
+                { id: 'in_review', label: 'In Review / Pending' },
+                { id: 'approved', label: 'Approved' },
+                { id: 'rejected', label: 'Rejected' }
+              ].map(tab => (
+                <Button
+                  key={tab.id}
+                  size="xs"
+                  variant={advanceFilter === tab.id ? 'solid' : 'outline'}
+                  colorPalette={advanceFilter === tab.id ? 'blue' : 'gray'}
+                  onClick={() => setAdvanceFilter(tab.id as any)}
+                >
+                  {tab.label}
+                </Button>
+              ))}
+            </Flex>
             <Button
               size="sm"
               colorPalette="blue"
@@ -341,67 +384,118 @@ export const AdvancesLoansTab: React.FC = () => {
 
           <Card.Root bg="white" borderRadius="14px" p={5} border="1px solid #e2e8f0" boxShadow="xs" overflow="hidden">
             <Box overflowX="auto" mx={{ base: -5, sm: 0 }} px={{ base: 5, sm: 0 }}>
-              <Table.Root size="sm" variant="outline" minW="750px">
+              <Table.Root size="sm" variant="outline" minW="820px">
                 <Table.Header bg="#f8fafc">
                   <Table.Row>
+                    <Table.ColumnHeader>Ref # &amp; Date</Table.ColumnHeader>
                     <Table.ColumnHeader>Staff Member</Table.ColumnHeader>
-                    <Table.ColumnHeader>Request Date</Table.ColumnHeader>
-                    <Table.ColumnHeader>Requested Amount</Table.ColumnHeader>
-                    <Table.ColumnHeader>Deduction Month</Table.ColumnHeader>
+                    <Table.ColumnHeader>Amount &amp; Recovery</Table.ColumnHeader>
+                    <Table.ColumnHeader>Current Stage / Dedicated Role</Table.ColumnHeader>
                     <Table.ColumnHeader>Reason / Purpose</Table.ColumnHeader>
-                    <Table.ColumnHeader>Approval Status</Table.ColumnHeader>
+                    <Table.ColumnHeader>Status</Table.ColumnHeader>
                     <Table.ColumnHeader textAlign="right">Actions</Table.ColumnHeader>
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
-                  {salaryAdvances.length === 0 ? (
-                    <Table.Row>
-                      <Table.Cell colSpan={7} textAlign="center" py={8} color="#94a3b8">
-                        No salary advance applications on file.
-                      </Table.Cell>
-                    </Table.Row>
-                  ) : (
-                    salaryAdvances.map(adv => (
-                      <Table.Row key={adv.id}>
-                        <Table.Cell fontWeight="bold">{adv.employeeName}</Table.Cell>
-                        <Table.Cell fontSize="xs">{adv.requestDate}</Table.Cell>
-                        <Table.Cell fontWeight="bold" color="#2563eb">
-                          {activeCompany.currency} {adv.amount.toLocaleString()}
-                        </Table.Cell>
-                        <Table.Cell fontSize="xs" fontWeight="semibold">{adv.deductionMonth}</Table.Cell>
-                        <Table.Cell fontSize="xs" maxW="250px" truncate>{adv.reason}</Table.Cell>
-                        <Table.Cell>
-                          <Badge
-                            size="sm"
-                            colorPalette={adv.status === 'Approved' ? 'green' : adv.status === 'Pending' ? 'yellow' : 'red'}
-                          >
-                            {adv.status}
-                          </Badge>
-                        </Table.Cell>
-                        <Table.Cell textAlign="right">
-                          {adv.status === 'Pending' && canApprove && (
-                            <Flex justify="flex-end" gap={1}>
-                              <Button
-                                size="xs"
-                                colorPalette="blue"
-                                onClick={() => decideSalaryAdvance(adv.id, 'Approved')}
-                              >
-                                Approve
-                              </Button>
-                              <Button
-                                size="xs"
-                                colorPalette="red"
-                                variant="outline"
-                                onClick={() => decideSalaryAdvance(adv.id, 'Rejected')}
-                              >
-                                Reject
-                              </Button>
-                            </Flex>
-                          )}
-                        </Table.Cell>
-                      </Table.Row>
-                    ))
-                  )}
+                  {(() => {
+                    const filteredAdvances = salaryAdvances.filter(adv => {
+                      if (advanceFilter === 'my_queue') {
+                        return loanWorkflowService.canUserActOnAdvance(adv, {
+                          userId: currentUser?.id,
+                          role: activeRole,
+                          companyId: activeCompany.id
+                        });
+                      }
+                      if (advanceFilter === 'in_review') return ['Pending', 'In Review', 'Info Requested'].includes(adv.status);
+                      if (advanceFilter === 'approved') return adv.status === 'Approved';
+                      if (advanceFilter === 'rejected') return adv.status === 'Rejected';
+                      return true;
+                    });
+                    if (filteredAdvances.length === 0) {
+                      return (
+                        <Table.Row>
+                          <Table.Cell colSpan={7} textAlign="center" py={8} color="#94a3b8">
+                            No salary advance requests match this filter.
+                          </Table.Cell>
+                        </Table.Row>
+                      );
+                    }
+                    return filteredAdvances.map(adv => {
+                      const canAct = loanWorkflowService.canUserActOnAdvance(adv, {
+                        userId: currentUser?.id,
+                        role: activeRole,
+                        companyId: activeCompany.id
+                      });
+                      const stages = loanWorkflowService.getApplicableStages(adv.amount, adv.companyId || activeCompany.id);
+                      const fallbackStage = stages[0];
+                      return (
+                        <Table.Row key={adv.id} _hover={{ bg: '#f8fafc' }}>
+                          <Table.Cell>
+                            <Text fontFamily="mono" fontWeight="bold" fontSize="xs" color="#2563eb">
+                              {adv.advanceNo || `ADV-${adv.id}`}
+                            </Text>
+                            <Text fontSize="10px" color="#64748b">{adv.requestDate}</Text>
+                          </Table.Cell>
+                          <Table.Cell fontWeight="bold" fontSize="xs">{adv.employeeName}</Table.Cell>
+                          <Table.Cell>
+                            <Text fontWeight="bold" fontSize="xs" color="#0f172a" fontFamily="mono">
+                              {activeCompany.currency} {adv.amount.toLocaleString()}
+                            </Text>
+                            <Text fontSize="10px" color="#64748b">Deduct: {adv.deductionMonth}</Text>
+                          </Table.Cell>
+                          <Table.Cell>
+                            {adv.status === 'Approved' ? (
+                              <Text fontSize="xs" color="#15803d" fontWeight="semibold">Final Approved</Text>
+                            ) : adv.status === 'Rejected' ? (
+                              <Text fontSize="xs" color="#64748b">Closed (Rejected)</Text>
+                            ) : (
+                              <Box>
+                                <Text fontSize="xs" fontWeight="semibold" color="#0f172a">
+                                  Stage {adv.currentStageOrder || 1}/{adv.totalStages || stages.length}: {adv.currentStageName || fallbackStage?.stageName || 'Eligibility Verification'}
+                                </Text>
+                                <Text fontSize="10px" color="#2563eb">
+                                  Pending: {adv.currentApproverRole || fallbackStage?.approverRole || 'Loan Eligibility Reviewer'}
+                                </Text>
+                              </Box>
+                            )}
+                          </Table.Cell>
+                          <Table.Cell fontSize="xs" maxW="210px" truncate>{adv.reason}</Table.Cell>
+                          <Table.Cell>
+                            <Badge
+                              size="xs"
+                              variant="solid"
+                              colorPalette={
+                                adv.status === 'Approved'
+                                  ? 'green'
+                                  : adv.status === 'Rejected'
+                                  ? 'red'
+                                  : adv.status === 'Info Requested'
+                                  ? 'purple'
+                                  : 'blue'
+                              }
+                            >
+                              {adv.status}
+                            </Badge>
+                          </Table.Cell>
+                          <Table.Cell textAlign="right">
+                            <Button
+                              size="xs"
+                              variant={canAct ? 'solid' : 'outline'}
+                              colorPalette={canAct ? 'blue' : 'gray'}
+                              onClick={() => {
+                                setSelectedAdvanceId(adv.id);
+                                setAdvanceReviewComment('');
+                                setAdvanceInfoResponse('');
+                                setAdvanceFeedback(null);
+                              }}
+                            >
+                              <Eye size={13} /> {canAct ? 'Review & Decide' : 'View Trail'}
+                            </Button>
+                          </Table.Cell>
+                        </Table.Row>
+                      );
+                    });
+                  })()}
                 </Table.Body>
               </Table.Root>
             </Box>
@@ -1374,6 +1468,293 @@ export const AdvancesLoansTab: React.FC = () => {
           </Box>
         </Box>
       )}
+
+      {/* Requisition-Style Salary Advance Review & Audit Trail Modal */}
+      {selectedAdvance && (() => {
+        const applicableStages = loanWorkflowService.getApplicableStages(
+          selectedAdvance.amount,
+          selectedAdvance.companyId || activeCompany.id
+        );
+        const currentStageOrder = selectedAdvance.currentStageOrder || applicableStages[0]?.stageOrder || 1;
+        const canAct = loanWorkflowService.canUserActOnAdvance(selectedAdvance, {
+          userId: currentUser?.id,
+          role: activeRole,
+          companyId: activeCompany.id
+        });
+        const isApplicant =
+          (currentUser?.employeeId && Number(selectedAdvance.employeeId) === Number(currentUser.employeeId)) ||
+          (currentUser?.id && selectedAdvance.applicantUserId && Number(selectedAdvance.applicantUserId) === Number(currentUser.id));
+        const canRespond =
+          selectedAdvance.status === 'Info Requested' &&
+          (isApplicant || loanWorkflowService.canManageLoanRoles({ userId: currentUser?.id, role: activeRole, companyId: activeCompany.id }));
+
+        const handleAdvanceDecision = (kind: 'approve' | 'info' | 'reject') => {
+          setAdvanceFeedback(null);
+          if (kind === 'approve') {
+            const res = approveSalaryAdvanceStage(selectedAdvance.id, advanceReviewComment);
+            if (!res.success) {
+              setAdvanceFeedback({ type: 'error', text: res.error || 'Approval failed.' });
+              return;
+            }
+            setAdvanceReviewComment('');
+            setAdvanceFeedback({
+              type: 'success',
+              text: res.isFinalApproval
+                ? 'Final approval granted. Advance is ready for payroll recovery.'
+                : `Stage approved and forwarded to ${res.advance?.currentStageName} (${res.advance?.currentApproverRole}).`
+            });
+          } else if (kind === 'info') {
+            const res = requestSalaryAdvanceInfo(selectedAdvance.id, advanceReviewComment);
+            if (!res.success) {
+              setAdvanceFeedback({ type: 'error', text: res.error || 'Could not request info.' });
+              return;
+            }
+            setAdvanceReviewComment('');
+            setAdvanceFeedback({ type: 'success', text: 'Additional information requested from applicant.' });
+          } else {
+            const res = rejectSalaryAdvance(selectedAdvance.id, advanceReviewComment);
+            if (!res.success) {
+              setAdvanceFeedback({ type: 'error', text: res.error || 'Rejection failed.' });
+              return;
+            }
+            setAdvanceReviewComment('');
+            setAdvanceFeedback({ type: 'success', text: 'Salary advance request rejected.' });
+          }
+        };
+
+        const handleAdvanceClarification = () => {
+          setAdvanceFeedback(null);
+          const res = submitSalaryAdvanceInfoResponse(selectedAdvance.id, advanceInfoResponse);
+          if (!res.success) {
+            setAdvanceFeedback({ type: 'error', text: res.error || 'Failed to submit clarification.' });
+            return;
+          }
+          setAdvanceInfoResponse('');
+          setAdvanceFeedback({ type: 'success', text: 'Clarification submitted and routed back to the active stage approver.' });
+        };
+
+        return (
+          <Flex position="fixed" inset={0} bg="rgba(15, 23, 42, 0.65)" zIndex={1450} align="center" justify="center" p={4}>
+            <Box bg="white" borderRadius="16px" maxW="720px" w="full" maxH="92vh" overflowY="auto" boxShadow="2xl" border="1px solid #e2e8f0">
+              <Flex justify="space-between" align="center" p={5} borderBottom="1px solid #e2e8f0" bg="#f8fafc" borderTopRadius="16px">
+                <Box>
+                  <Flex align="center" gap={2} mb={1}>
+                    <Text fontFamily="mono" fontWeight="bold" fontSize="sm" color="#2563eb">
+                      {selectedAdvance.advanceNo || `ADV-${selectedAdvance.id}`}
+                    </Text>
+                    <Badge
+                      size="sm"
+                      variant="solid"
+                      colorPalette={
+                        selectedAdvance.status === 'Approved'
+                          ? 'green'
+                          : selectedAdvance.status === 'Rejected'
+                          ? 'red'
+                          : selectedAdvance.status === 'Info Requested'
+                          ? 'purple'
+                          : 'blue'
+                      }
+                    >
+                      {selectedAdvance.status}
+                    </Badge>
+                  </Flex>
+                  <Heading size="md" color="#0f172a">{selectedAdvance.employeeName}</Heading>
+                  <Text fontSize="xs" color="#64748b">
+                    Requested on {selectedAdvance.requestDate} · Recovery Month: {selectedAdvance.deductionMonth}
+                  </Text>
+                </Box>
+                <Button size="xs" variant="ghost" onClick={() => setSelectedAdvanceId(null)}>
+                  <X size={18} />
+                </Button>
+              </Flex>
+
+              <Stack gap={4} p={5}>
+                {advanceFeedback && (
+                  <Flex
+                    gap={2}
+                    align="center"
+                    p={3}
+                    bg={advanceFeedback.type === 'error' ? '#fef2f2' : '#eff6ff'}
+                    border={`1px solid ${advanceFeedback.type === 'error' ? '#fecaca' : '#bfdbfe'}`}
+                    borderRadius="10px"
+                    color={advanceFeedback.type === 'error' ? '#b91c1c' : '#1d4ed8'}
+                    fontSize="xs"
+                  >
+                    {advanceFeedback.type === 'error' ? <AlertCircle size={15} /> : <CheckCircle2 size={15} />}
+                    <Text fontWeight="semibold">{advanceFeedback.text}</Text>
+                  </Flex>
+                )}
+
+                <SimpleGrid columns={{ base: 1, sm: 3 }} gap={3}>
+                  <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                    <Text fontSize="10px" color="#64748b" fontWeight="bold">ADVANCE AMOUNT</Text>
+                    <Text fontSize="md" fontWeight="black" color="#0f172a" fontFamily="mono">
+                      {activeCompany.currency}{selectedAdvance.amount.toLocaleString()}
+                    </Text>
+                  </Box>
+                  <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                    <Text fontSize="10px" color="#64748b" fontWeight="bold">DEDUCTION MONTH</Text>
+                    <Text fontSize="sm" fontWeight="bold" color="#0f172a">{selectedAdvance.deductionMonth}</Text>
+                  </Box>
+                  <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                    <Text fontSize="10px" color="#64748b" fontWeight="bold">CURRENT ROLE GATE</Text>
+                    <Text fontSize="xs" fontWeight="bold" color="#2563eb">
+                      {selectedAdvance.status === 'Approved'
+                        ? 'Completed'
+                        : selectedAdvance.status === 'Rejected'
+                        ? 'Closed'
+                        : selectedAdvance.currentApproverRole || applicableStages[0]?.approverRole}
+                    </Text>
+                  </Box>
+                </SimpleGrid>
+
+                <Box p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                  <Text fontSize="10px" fontWeight="bold" color="#475569" mb={1}>REASON / JUSTIFICATION</Text>
+                  <Text fontSize="sm" color="#1e293b">{selectedAdvance.reason}</Text>
+                </Box>
+
+                {/* Stage Stepper */}
+                <Box>
+                  <Text fontSize="xs" fontWeight="bold" color="#334155" mb={2}>APPROVAL CHAIN PROGRESS</Text>
+                  <SimpleGrid columns={{ base: 1, md: Math.min(3, Math.max(1, applicableStages.length)) }} gap={2.5}>
+                    {applicableStages.map(stage => {
+                      const isDone =
+                        selectedAdvance.status === 'Approved' ||
+                        (currentStageOrder > stage.stageOrder && selectedAdvance.status !== 'Pending');
+                      const isCurrent =
+                        ['Pending', 'In Review', 'Info Requested'].includes(selectedAdvance.status) &&
+                        currentStageOrder === stage.stageOrder;
+                      return (
+                        <Box
+                          key={stage.id}
+                          p={3}
+                          borderRadius="10px"
+                          border="1px solid"
+                          borderColor={isDone ? '#86efac' : isCurrent ? '#93c5fd' : '#e2e8f0'}
+                          bg={isDone ? '#f8fafc' : isCurrent ? '#eff6ff' : '#ffffff'}
+                        >
+                          <Flex justify="space-between" align="center" mb={1}>
+                            <Text fontSize="10px" fontWeight="bold" color="#64748b">STAGE {stage.stageOrder}</Text>
+                            <Badge size="xs" colorPalette={isDone ? 'green' : isCurrent ? 'blue' : 'gray'}>
+                              {isDone ? 'Approved' : isCurrent ? selectedAdvance.status : 'Queued'}
+                            </Badge>
+                          </Flex>
+                          <Text fontSize="xs" fontWeight="bold" color="#0f172a">{stage.stageName}</Text>
+                          <Text fontSize="11px" color="#475569" mt={0.5}>{stage.approverName || stage.approverRole}</Text>
+                        </Box>
+                      );
+                    })}
+                  </SimpleGrid>
+                </Box>
+
+                {canRespond && (
+                  <Box p={4} bg="#f8fafc" border="1px solid #bfdbfe" borderRadius="12px">
+                    <Flex align="center" gap={2} mb={2} color="#1d4ed8">
+                      <HelpCircle size={15} />
+                      <Text fontSize="xs" fontWeight="bold">CLARIFICATION REQUESTED</Text>
+                    </Flex>
+                    <Text fontSize="xs" color="#1e3a8a" bg="white" p={2.5} borderRadius="8px" border="1px solid #e2e8f0" mb={2.5}>
+                      "{selectedAdvance.infoRequestNote}"
+                    </Text>
+                    <Textarea
+                      size="sm"
+                      bg="white"
+                      rows={2}
+                      placeholder="Enter your clarification response..."
+                      value={advanceInfoResponse}
+                      onChange={e => setAdvanceInfoResponse(e.target.value)}
+                      mb={2.5}
+                    />
+                    <Flex justify="flex-end">
+                      <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={handleAdvanceClarification}>
+                        <Send size={14} /> Submit Clarification
+                      </Button>
+                    </Flex>
+                  </Box>
+                )}
+
+                {canAct && (
+                  <Box p={4} bg="#eff6ff" border="1px solid #93c5fd" borderRadius="12px">
+                    <Flex align="center" gap={2} mb={2} color="#1e40af">
+                      <ShieldCheck size={16} />
+                      <Text fontSize="xs" fontWeight="bold">
+                        DEDICATED ROLE DECISION — {selectedAdvance.currentStageName || applicableStages[0]?.stageName} ({selectedAdvance.currentApproverRole || applicableStages[0]?.approverRole})
+                      </Text>
+                    </Flex>
+                    <Textarea
+                      size="sm"
+                      bg="white"
+                      rows={2}
+                      placeholder="Enter approval remarks, requested clarification, or rejection reason..."
+                      value={advanceReviewComment}
+                      onChange={e => setAdvanceReviewComment(e.target.value)}
+                      mb={3}
+                    />
+                    <Flex gap={2} wrap="wrap">
+                      <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => handleAdvanceDecision('approve')}>
+                        <CheckCircle2 size={14} />
+                        {currentStageOrder === applicableStages[applicableStages.length - 1]?.stageOrder
+                          ? 'Final Approve Advance'
+                          : 'Approve & Forward Stage'}
+                      </Button>
+                      <Button size="sm" variant="outline" colorPalette="blue" bg="white" onClick={() => handleAdvanceDecision('info')}>
+                        <HelpCircle size={14} /> Request Additional Info
+                      </Button>
+                      <Button size="sm" variant="outline" borderColor="#ef4444" color="#dc2626" bg="white" _hover={{ bg: '#fef2f2' }} onClick={() => handleAdvanceDecision('reject')}>
+                        <XCircle size={14} /> Reject Advance
+                      </Button>
+                    </Flex>
+                  </Box>
+                )}
+
+                {(selectedAdvance.approvalHistory || []).length > 0 && (
+                  <Box>
+                    <Text fontSize="xs" fontWeight="bold" color="#334155" mb={2}>APPROVAL AUDIT TRAIL</Text>
+                    <Stack gap={2}>
+                      {(selectedAdvance.approvalHistory || []).map(entry => (
+                        <Box key={entry.id} p={3} bg="#f8fafc" borderRadius="10px" border="1px solid #e2e8f0">
+                          <Flex justify="space-between" align="center" wrap="wrap" gap={1}>
+                            <Flex align="center" gap={2}>
+                              <Badge
+                                size="xs"
+                                colorPalette={
+                                  entry.action.includes('Approved')
+                                    ? 'green'
+                                    : entry.action === 'Rejected'
+                                    ? 'red'
+                                    : entry.action === 'Info Requested'
+                                    ? 'purple'
+                                    : 'blue'
+                                }
+                              >
+                                {entry.action}
+                              </Badge>
+                              <Text fontSize="xs" fontWeight="bold" color="#0f172a">{entry.stageName}</Text>
+                            </Flex>
+                            <Text fontSize="10px" color="#64748b" fontFamily="mono">{entry.timestamp}</Text>
+                          </Flex>
+                          <Text fontSize="11px" color="#475569" mt={1}>
+                            By <strong>{entry.actorName}</strong> ({entry.actorRole})
+                          </Text>
+                          {entry.comments && (
+                            <Text fontSize="xs" color="#334155" mt={1} bg="white" p={2} borderRadius="6px" border="1px solid #e2e8f0">
+                              {entry.comments}
+                            </Text>
+                          )}
+                        </Box>
+                      ))}
+                    </Stack>
+                  </Box>
+                )}
+
+                <Flex justify="flex-end" pt={2} borderTop="1px solid #e2e8f0">
+                  <Button size="sm" variant="outline" onClick={() => setSelectedAdvanceId(null)}>Close</Button>
+                </Flex>
+              </Stack>
+            </Box>
+          </Flex>
+        );
+      })()}
     </Stack>
   );
 };

@@ -60,7 +60,6 @@ export const PageActionGuide: React.FC<PageActionGuideProps> = ({
     <Card.Root
       bg="#ffffff"
       border="1px solid #e2e8f0"
-      borderLeft="4px solid #2563eb"
       borderRadius="12px"
       p={3.5}
       boxShadow="0 1px 2px 0 rgba(0, 0, 0, 0.04)"

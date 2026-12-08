@@ -9,6 +9,122 @@ import { erpStorage } from './erpStorage';
 
 const round2 = (n: number): number => Math.round((Number(n) || 0) * 100) / 100;
 
+export function isPayeTaxItem(item: Pick<PayslipItemBreakdown, 'itemId' | 'name'>): boolean {
+  const id = (item.itemId || '').toLowerCase();
+  const name = (item.name || '').toLowerCase();
+  return id === 'paye' || name.includes('paye') || name.includes('income tax');
+}
+
+export interface NigerianPayeResult {
+  annualGross: number;
+  cra: number;
+  taxExemptDeductions: number;
+  chargeableAnnualIncome: number;
+  annualTax: number;
+  monthlyTax: number;
+  effectiveRate: number;
+}
+
+/**
+ * Calculates statutory Nigerian Personal Income Tax (PAYE) per PITA & Finance Act progressive brackets:
+ * - Annual Gross = Monthly Gross * 12
+ * - Minimum wage exemption: Annual Gross <= 360,000 => 0 tax
+ * - CRA = max(200,000, 1% of Annual Gross) + 20% of Annual Gross
+ * - Tax-Exempt Reliefs = Annual Pension + Annual NHF
+ * - Chargeable Income = max(0, Annual Gross - CRA - Tax-Exempt Reliefs)
+ * - Bands: 1st 300k @ 7%, Next 300k @ 11%, Next 500k @ 15%, Next 500k @ 19%, Next 1.6M @ 21%, Balance @ 24%
+ * - Minimum tax: 1% of Annual Gross when Annual Gross > 360,000
+ */
+export function calculateNigerianPAYE(params: {
+  monthlyGross: number;
+  monthlyPension?: number;
+  monthlyNhf?: number;
+}): NigerianPayeResult {
+  const monthlyGross = Math.max(0, round2(params.monthlyGross));
+  const annualGross = round2(monthlyGross * 12);
+  const annualPension = Math.max(0, round2((params.monthlyPension || 0) * 12));
+  const annualNhf = Math.max(0, round2((params.monthlyNhf || 0) * 12));
+  const taxExemptDeductions = round2(annualPension + annualNhf);
+
+  if (annualGross <= 0) {
+    return {
+      annualGross: 0,
+      cra: 0,
+      taxExemptDeductions: 0,
+      chargeableAnnualIncome: 0,
+      annualTax: 0,
+      monthlyTax: 0,
+      effectiveRate: 0
+    };
+  }
+
+  // Finance Act minimum wage exemption (<= NGN 30,000/month or 360,000/year)
+  if (annualGross <= 360000) {
+    return {
+      annualGross,
+      cra: round2(Math.max(200000, annualGross * 0.01) + annualGross * 0.2),
+      taxExemptDeductions,
+      chargeableAnnualIncome: 0,
+      annualTax: 0,
+      monthlyTax: 0,
+      effectiveRate: 0
+    };
+  }
+
+  const cra = round2(Math.max(200000, annualGross * 0.01) + annualGross * 0.2);
+  const chargeableAnnualIncome = Math.max(0, round2(annualGross - cra - taxExemptDeductions));
+
+  const bands: Array<{ limit: number; rate: number }> = [
+    { limit: 300000, rate: 0.07 },
+    { limit: 300000, rate: 0.11 },
+    { limit: 500000, rate: 0.15 },
+    { limit: 500000, rate: 0.19 },
+    { limit: 1600000, rate: 0.21 },
+    { limit: Infinity, rate: 0.24 }
+  ];
+
+  let remaining = chargeableAnnualIncome;
+  let progressiveTax = 0;
+
+  for (const band of bands) {
+    if (remaining <= 0) break;
+    const taxableInBand = Math.min(remaining, band.limit);
+    progressiveTax += taxableInBand * band.rate;
+    remaining -= taxableInBand;
+  }
+
+  const minTax = round2(annualGross * 0.01);
+  const annualTax = round2(Math.max(progressiveTax, minTax));
+  const monthlyTax = round2(annualTax / 12);
+  const effectiveRate = monthlyGross > 0 ? round2((monthlyTax / monthlyGross) * 100) : 0;
+
+  return {
+    annualGross,
+    cra,
+    taxExemptDeductions,
+    chargeableAnnualIncome,
+    annualTax,
+    monthlyTax,
+    effectiveRate
+  };
+}
+
+export interface BulkPayslipUpdateOperation {
+  mode:
+    | 'set_basic_salary'
+    | 'adjust_basic_percent'
+    | 'set_loan_deduction'
+    | 'upsert_component'
+    | 'remove_component'
+    | 'set_notes';
+  numericValue?: number;
+  componentName?: string;
+  componentCategory?: 'earning' | 'deduction';
+  componentValueMode?: 'fixed' | 'percent';
+  componentBasedOn?: 'basic' | 'gross';
+  notes?: string;
+}
+
 /**
  * Ensures every payslip has an explicit component breakdown array, even for legacy/imported slips.
  */
@@ -153,12 +269,15 @@ export function recalculatePayslipTotals(params: {
   const allowances = round2(finalizedEarnings.reduce((sum, item) => sum + item.amount, 0));
   const grossPay = round2(basic + allowances);
 
-  // 3. Compute all deductions accurately from either basic or finalized gross pay
-  let tax = 0;
+  // 3. Compute all non-PAYE deductions first so statutory Pension & NHF reliefs feed into Nigerian PAYE
   let pension = 0;
+  let nhf = 0;
   let otherStatutoryDeductions = 0;
 
-  const finalizedDeductions: PayslipItemBreakdown[] = deductionItems.map(item => {
+  const existingPayeItem = deductionItems.find(item => isPayeTaxItem(item));
+  const nonPayeDeductions = deductionItems.filter(item => !isPayeTaxItem(item));
+
+  const finalizedNonPayeDeductions: PayslipItemBreakdown[] = nonPayeDeductions.map(item => {
     const pct = Math.max(0, Number(item.percentage) || 0);
     const baseVal = item.basedOn === 'gross' ? grossPay : basic;
     const amt =
@@ -167,11 +286,12 @@ export function recalculatePayslipTotals(params: {
         : Math.max(0, round2(item.amount));
 
     const lower = (item.name || '').toLowerCase();
-    if (lower.includes('tax') || lower.includes('paye')) {
-      tax = round2(tax + amt);
-    } else if (lower.includes('pension')) {
+    if (lower.includes('pension')) {
       pension = round2(pension + amt);
     } else {
+      if (lower.includes('nhf') || lower.includes('housing fund')) {
+        nhf = round2(nhf + amt);
+      }
       otherStatutoryDeductions = round2(otherStatutoryDeductions + amt);
     }
 
@@ -181,6 +301,28 @@ export function recalculatePayslipTotals(params: {
       amount: amt
     };
   });
+
+  // 4. Auto-calculate Nigerian PITA PAYE Income Tax (always fixed statutory rate — never manually overridden)
+  const payeCalc = calculateNigerianPAYE({
+    monthlyGross: grossPay,
+    monthlyPension: pension,
+    monthlyNhf: nhf
+  });
+  const tax = payeCalc.monthlyTax;
+
+  const finalizedDeductions: PayslipItemBreakdown[] = [];
+  if (grossPay > 0 || existingPayeItem) {
+    finalizedDeductions.push({
+      itemId: 'paye',
+      name: existingPayeItem?.name || 'PAYE Personal Income Tax',
+      category: 'deduction',
+      percentage: payeCalc.effectiveRate,
+      basedOn: 'gross',
+      amount: tax,
+      isFixed: false
+    });
+  }
+  finalizedDeductions.push(...finalizedNonPayeDeductions);
 
   const statutorySum = round2(finalizedDeductions.reduce((sum, item) => sum + item.amount, 0));
   const totalDeductions = round2(statutorySum + loanDeduction);
@@ -481,6 +623,166 @@ export const payrollService = {
       success: true,
       payslip: updatedSlip,
       run: nextRuns.find(r => r.id === target.payrollRunId)
+    };
+  },
+
+  bulkUpdatePayslipComponents: (
+    payslipIds: number[],
+    operation: BulkPayslipUpdateOperation,
+    meta?: { editedBy?: string }
+  ): { success: boolean; updatedCount: number; updatedPayslips?: Payslip[]; error?: string } => {
+    const uniqueIds = Array.from(new Set(payslipIds));
+    if (uniqueIds.length === 0) {
+      return { success: false, updatedCount: 0, error: 'Select at least one payslip to bulk edit.' };
+    }
+
+    if (
+      (operation.mode === 'upsert_component' || operation.mode === 'remove_component') &&
+      operation.componentName &&
+      isPayeTaxItem({ itemId: '', name: operation.componentName })
+    ) {
+      return {
+        success: false,
+        updatedCount: 0,
+        error: 'PAYE Income Tax is automatically calculated under Nigerian PITA statutory rates and cannot be manually modified.'
+      };
+    }
+
+    const slips = erpStorage.getPayslips();
+    let runs = erpStorage.getPayrollRuns();
+    const idSet = new Set(uniqueIds);
+    const touchedRunIds = new Set<number>();
+    const updatedPayslips: Payslip[] = [];
+    const nowIso = new Date().toISOString();
+
+    const nextSlips = slips.map(slip => {
+      if (!idSet.has(slip.id)) return slip;
+
+      let basicSalary = Number(slip.basicSalary) || 0;
+      let loanDeduction = Number(slip.loanDeduction) || 0;
+      let breakdown = ensurePayslipBreakdown(slip).map(it => ({ ...it }));
+      let notes = slip.notes || '';
+      let recomputePercentages = false;
+
+      switch (operation.mode) {
+        case 'set_basic_salary': {
+          basicSalary = Math.max(0, round2(operation.numericValue ?? basicSalary));
+          recomputePercentages = true;
+          break;
+        }
+        case 'adjust_basic_percent': {
+          const pctDelta = Number(operation.numericValue) || 0;
+          basicSalary = Math.max(0, round2(basicSalary * (1 + pctDelta / 100)));
+          recomputePercentages = true;
+          break;
+        }
+        case 'set_loan_deduction': {
+          loanDeduction = Math.max(0, round2(operation.numericValue ?? 0));
+          break;
+        }
+        case 'upsert_component': {
+          const targetName = (operation.componentName || '').trim();
+          if (!targetName) break;
+          const cat = operation.componentCategory || 'earning';
+          const valMode = operation.componentValueMode || 'fixed';
+          const basedOn = operation.componentBasedOn || 'basic';
+          const val = Math.max(0, Number(operation.numericValue) || 0);
+
+          const matchIdx = breakdown.findIndex(
+            it => it.category === cat && it.name.trim().toLowerCase() === targetName.toLowerCase()
+          );
+
+          const baseCalc = recalculatePayslipTotals({
+            basicSalary,
+            itemBreakdown: breakdown,
+            loanDeduction,
+            recomputePercentageItems: false
+          });
+          const computedAmount =
+            valMode === 'percent'
+              ? round2((basedOn === 'gross' ? baseCalc.grossPay : basicSalary) * (val / 100))
+              : round2(val);
+
+          const nextComponent: PayslipItemBreakdown = {
+            itemId: matchIdx >= 0 ? breakdown[matchIdx].itemId : `bulk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: targetName,
+            category: cat,
+            basedOn,
+            percentage: valMode === 'percent' ? val : 0,
+            amount: computedAmount,
+            isCustom: matchIdx >= 0 ? breakdown[matchIdx].isCustom : true,
+            isFixed: valMode === 'fixed'
+          };
+
+          if (matchIdx >= 0) {
+            breakdown[matchIdx] = nextComponent;
+          } else {
+            breakdown.push(nextComponent);
+          }
+          break;
+        }
+        case 'remove_component': {
+          const targetName = (operation.componentName || '').trim().toLowerCase();
+          if (!targetName) break;
+          breakdown = breakdown.filter(it => {
+            if (isPayeTaxItem(it)) return true;
+            return it.name.trim().toLowerCase() !== targetName;
+          });
+          break;
+        }
+        case 'set_notes': {
+          notes = (operation.notes || '').trim();
+          break;
+        }
+      }
+
+      if (operation.mode !== 'set_notes' && operation.notes?.trim()) {
+        notes = operation.notes.trim();
+      }
+
+      const calc = recalculatePayslipTotals({
+        basicSalary,
+        itemBreakdown: breakdown,
+        loanDeduction,
+        recomputePercentageItems: recomputePercentages
+      });
+
+      const updatedSlip: Payslip = {
+        ...slip,
+        basicSalary: calc.basicSalary,
+        allowances: calc.allowances,
+        grossPay: calc.grossPay,
+        tax: calc.tax,
+        pension: calc.pension,
+        loanDeduction: calc.loanDeduction,
+        totalDeductions: calc.totalDeductions,
+        netPay: calc.netPay,
+        itemBreakdown: calc.itemBreakdown,
+        notes: notes || undefined,
+        lastEditedAt: nowIso,
+        lastEditedBy: meta?.editedBy || slip.lastEditedBy
+      };
+
+      touchedRunIds.add(slip.payrollRunId);
+      updatedPayslips.push(updatedSlip);
+      return updatedSlip;
+    });
+
+    if (updatedPayslips.length === 0) {
+      return { success: false, updatedCount: 0, error: 'No matching payslips found.' };
+    }
+
+    touchedRunIds.forEach(runId => {
+      runs = recalculateParentRun(runId, runs, nextSlips);
+    });
+
+    erpStorage.savePayslips(nextSlips);
+    erpStorage.savePayrollRuns(runs);
+
+    return {
+      success: true,
+      updatedCount: updatedPayslips.length,
+      updatedPayslips
     };
   },
 
