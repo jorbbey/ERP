@@ -20,6 +20,7 @@ import { ensurePayslipBreakdown, isPayeTaxItem, BulkPayslipUpdateOperation } fro
 import { PayrollStructureTab } from './components/PayrollStructureTab';
 import { PayslipEditorModal } from './components/PayslipEditorModal';
 import { BulkPayslipEditModal } from './components/BulkPayslipEditModal';
+import { SimplifiedTaxFormulaCard } from './components/SimplifiedTaxFormulaCard';
 import {
   MonthCalendarFilter,
   formatMonthYearKey,
@@ -122,6 +123,7 @@ export const PayrollPage: React.FC = () => {
 
   // Formula & Calculation Configuration Modal State
   const [showFormulaModal, setShowFormulaModal] = useState(false);
+  const [showTaxFormulaModal, setShowTaxFormulaModal] = useState(false);
   const [formulaItems, setFormulaItems] = useState<PayrollCalculationItem[]>(() => payrollStructure?.items || []);
   const [isEditingInRunModal, setIsEditingInRunModal] = useState(false);
   const [saveFormulaForFuture, setSaveFormulaForFuture] = useState(true);
@@ -779,6 +781,9 @@ EMP-004,2026-10,3800,450,850`
           </Box>
 
           <Flex gap={2} align="center" wrap="wrap">
+            <Button size="sm" variant="outline" onClick={() => setShowTaxFormulaModal(true)}>
+              <Info size={14} /> Tax Formula
+            </Button>
             <Flex align="center" gap={0.5}>
               <Button size="sm" variant="outline" onClick={handleDownloadTemplate}>
                 <Download size={14} /> CSV Template
@@ -1779,18 +1784,18 @@ EMP-004,2026-10,3800,450,850`
           justifyContent="center"
           p={{ base: 2, sm: 4 }}
         >
-          <Box bg="white" borderRadius="16px" maxW="640px" w="100%" p={{ base: 4, sm: 6 }} border="1px solid #e2e8f0" boxShadow="2xl" maxH="90vh" overflowY="auto">
+          <Box bg="white" borderRadius="16px" maxW="1120px" w="100%" p={{ base: 4, sm: 6 }} border="1px solid #e2e8f0" boxShadow="2xl" maxH="90vh" overflowY="auto">
             <Flex justify="space-between" align="center" mb={1}>
               <Flex align="center" gap={2}>
                 <Sliders size={18} color="#2563eb" />
-                <Heading size="md" color="#0f172a">Payroll Calculation Formula & Rates</Heading>
+                <Heading size="md" color="#0f172a">Payroll Calculation Formula &amp; Rates</Heading>
               </Flex>
               <Button size="xs" variant="ghost" onClick={() => setShowFormulaModal(false)}>
                 <X size={16} />
               </Button>
             </Flex>
             <Text fontSize="xs" color="#64748b" mb={4}>
-              Input and save the payroll items and respective percentages used when calculating monthly payroll. Saved rates are preserved and reused automatically.
+              Edit payroll allowance and deduction rates below. PAYE tax uses fixed Nigerian statutory bands.
             </Text>
 
             <Box overflowX="auto" mb={4}>
@@ -1900,6 +1905,16 @@ EMP-004,2026-10,3800,450,850`
               </SimpleGrid>
             </Box>
 
+            {/* Simplified PAYE Formula Preview */}
+            <Box mb={4}>
+              <SimplifiedTaxFormulaCard
+                compact
+                currency={activeCompany.currency || '₦'}
+                pensionRatePct={formulaItems.find(i => i.id === 'pension')?.percentage || 8}
+                nhfRatePct={formulaItems.find(i => i.id === 'nhf')?.percentage || 2.5}
+              />
+            </Box>
+
             <Flex justify="space-between" align="center">
               <Button
                 size="sm"
@@ -1913,6 +1928,49 @@ EMP-004,2026-10,3800,450,850`
               </Button>
               <Button size="sm" colorPalette="blue" onClick={handleSaveFormula} fontWeight="bold">
                 <Save size={14} /> Save Formula for Future
+              </Button>
+            </Flex>
+          </Box>
+        </Box>
+      )}
+
+      {/* Standalone Simplified Tax Formula Modal */}
+      {showTaxFormulaModal && (
+        <Box
+          position="fixed"
+          inset="0"
+          zIndex="1460"
+          bg="rgba(15, 23, 42, 0.65)"
+          display="flex"
+          alignItems="center"
+          justifyContent="center"
+          p={{ base: 2, sm: 4 }}
+        >
+          <Box
+            bg="white"
+            borderRadius="16px"
+            maxW="1120px"
+            w="100%"
+            p={{ base: 4, sm: 6 }}
+            border="1px solid #e2e8f0"
+            boxShadow="2xl"
+            maxH="92vh"
+            overflowY="auto"
+          >
+            <Flex justify="space-between" align="center" mb={4}>
+              <Heading size="md" color="#0f172a">Simple Tax Formula</Heading>
+              <Button size="xs" variant="ghost" onClick={() => setShowTaxFormulaModal(false)}>
+                <X size={16} />
+              </Button>
+            </Flex>
+            <SimplifiedTaxFormulaCard
+              currency={activeCompany.currency || '₦'}
+              pensionRatePct={formulaItems.find(i => i.id === 'pension')?.percentage || 8}
+              nhfRatePct={formulaItems.find(i => i.id === 'nhf')?.percentage || 2.5}
+            />
+            <Flex justify="flex-end" mt={4}>
+              <Button size="sm" variant="outline" onClick={() => setShowTaxFormulaModal(false)}>
+                Close
               </Button>
             </Flex>
           </Box>

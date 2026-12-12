@@ -346,6 +346,9 @@ export const erpStorage = {
   getMandatoryRequisitionOffices: () => getStored<string[]>('mandatory_requisition_offices', ['Finance Manager', 'Project Manager']),
   saveMandatoryRequisitionOffices: (offices: string[]) => setStored('mandatory_requisition_offices', offices),
 
+  getMandatoryLoanOffices: () => getStored<string[]>('mandatory_loan_offices', ['HR Manager', 'Finance Manager']),
+  saveMandatoryLoanOffices: (offices: string[]) => setStored('mandatory_loan_offices', offices),
+
   getPurchaseOrders: (): PurchaseOrder[] =>
     getStored<PurchaseOrder[]>('purchase_orders', initialPurchaseOrders).map(po => ({
       ...po,
@@ -600,41 +603,19 @@ export const erpStorage = {
   saveCompanyLeavePolicy: (p: CompanyLeavePolicy) => setStored('company_leave_policy', p),
 
   getLoanApprovalStages: () => {
-    const defaults: LoanApprovalStage[] = [
-      {
-        id: 1,
-        companyId: 1,
-        stageOrder: 1,
-        stageName: 'Eligibility & Tenure Verification',
-        approverRole: 'Loan Eligibility Reviewer',
-        minAmount: 0,
-        isActive: true,
-        requiresComment: false,
-        description: 'Verify employment status, tenure, existing loan/advance obligations, and supporting documentation.'
-      },
-      {
-        id: 2,
-        companyId: 1,
-        stageOrder: 2,
-        stageName: 'Finance & Payroll Affordability Review',
-        approverRole: 'Loan Finance Approver',
-        minAmount: 0,
-        isActive: true,
-        requiresComment: true,
-        description: 'Confirm monthly repayment falls within payroll deduction policy and cashflow budget.'
-      },
-      {
-        id: 3,
-        companyId: 1,
-        stageOrder: 3,
-        stageName: 'Executive Final Approval',
-        approverRole: 'Loan Executive Approver',
-        minAmount: 250000,
-        isActive: true,
-        requiresComment: false,
-        description: 'Final executive sign-off for staff loan and advance requests of 250,000 and above.'
-      }
-    ];
+    const offices = getStored<string[]>('mandatory_loan_offices', ['HR Manager', 'Finance Manager']);
+    const effectiveOffices = offices.length > 0 ? offices : ['HR Manager', 'Finance Manager'];
+    const defaults: LoanApprovalStage[] = effectiveOffices.map((office, idx) => ({
+      id: idx + 1,
+      companyId: 1,
+      stageOrder: idx + 1,
+      stageName: `${office} Review`,
+      approverRole: office,
+      minAmount: 0,
+      isActive: true,
+      requiresComment: false,
+      description: `Compulsory loan & advance sign-off from ${office}.`
+    }));
     return getStored<LoanApprovalStage[]>('loan_approval_stages', defaults);
   },
   saveLoanApprovalStages: (stages: LoanApprovalStage[]) => setStored('loan_approval_stages', stages),

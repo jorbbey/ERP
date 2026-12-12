@@ -3,7 +3,6 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Box, Flex, Text, Button, Badge, Stack, NativeSelect } from '@chakra-ui/react';
 import { useERP } from '../context/ERPContext';
 import { 
-  Building2, 
   LayoutDashboard, 
   HardHat, 
   ClipboardList, 
@@ -28,7 +27,6 @@ import {
   Search,
   Menu,
   X,
-  ExternalLink,
   LogOut,
   Compass,
   BookOpen,
@@ -37,6 +35,7 @@ import {
   Calculator,
   History
 } from 'lucide-react';
+import logoImg from '../assets/Minimalist Blue Architectural Growth Logo.png';
 import { FloatingAIAssistant } from '../features/assistant/components/FloatingAIAssistant';
 import { EnterpriseSearchModal } from '../components/common/EnterpriseSearchModal';
 import { NotificationsPopover } from '../components/common/NotificationsPopover';
@@ -66,9 +65,7 @@ export const AppLayout: React.FC = () => {
   }, [location.pathname, location.search]);
 
   const { 
-    companies, 
     activeCompany,
-    setActiveCompanyId,
     activeRole, 
     currentUser,
     currentUserName,
@@ -91,6 +88,7 @@ export const AppLayout: React.FC = () => {
     currentUser && normalizeRoleName(currentUser.role) === 'Super Admin'
   );
   const safeHomeRoute = getDefaultLandingRoute(activeRole, effectivePermissions);
+  const companyFirstName = (activeCompany?.name || 'Apex').trim().split(/\s+/)[0] || 'Apex';
 
   // Enforce authentication & recovery flow on all protected ERP routes
   useEffect(() => {
@@ -245,18 +243,20 @@ export const AppLayout: React.FC = () => {
     return (
       <Box minH="100vh" display="flex" alignItems="center" justifyContent="center" bg="#f8fafc">
         <Flex direction="column" align="center" gap={3}>
-          <Box 
-            w="48px" 
-            h="48px" 
-            borderRadius="12px" 
-            bg="#2563eb" 
-            color="white" 
-            display="flex" 
-            alignItems="center" 
+          <Box
+            w="48px"
+            h="48px"
+            borderRadius="12px"
+            overflow="hidden"
+            display="flex"
+            alignItems="center"
             justifyContent="center"
-            boxShadow="0 4px 12px rgba(37,99,235,0.25)"
           >
-            <Building2 size={24} />
+            <img
+              src={logoImg}
+              alt={companyFirstName}
+              style={{ width: '48px', height: '48px', objectFit: 'contain', display: 'block' }}
+            />
           </Box>
           <Text fontSize="sm" color="#64748b" fontWeight="medium">
             Verifying account credentials...
@@ -302,54 +302,24 @@ export const AppLayout: React.FC = () => {
               <Menu size={20} />
             </Box>
 
-            <Box 
-              w="36px" 
-              h="36px" 
-              borderRadius="10px" 
-              display="flex" 
-              alignItems="center" 
-              justifyContent="center" 
-              bg="#2563eb"
-              color="white"
-              boxShadow="0 2px 6px rgba(37, 99, 235, 0.2)"
+            <Box
+              display="flex"
+              flexDirection="column"
+              alignItems="center"
+              justifyContent="center"
               flexShrink={0}
               cursor="pointer"
               onClick={() => navigate(safeHomeRoute)}
+              title={`${companyFirstName} Workspace`}
+              px={1}
             >
-              <Building2 size={19} />
-            </Box>
-            <Box minW="0">
-              <Flex align="center" gap={1.5}>
-                <Text fontWeight="bold" fontSize="sm" lineHeight="shorter" color="#0f172a" truncate maxW={{ base: '120px', sm: '180px', md: '260px', lg: 'none' }}>
-                  {activeCompany.name}
-                </Text>
-                <Badge size="xs" colorPalette="blue" variant="subtle" fontSize="10px" flexShrink={0}>
-                  {activeCompany.code}
-                </Badge>
-                {isSuperAdmin && companies.length > 1 && (
-                  <NativeSelect.Root size="xs" ml={1} display={{ base: 'none', lg: 'block' }}>
-                    <NativeSelect.Field
-                      aria-label="Switch Company Workspace"
-                      value={activeCompany.id}
-                      onChange={e => setActiveCompanyId(Number(e.target.value))}
-                      bg="#eff6ff"
-                      color="#1d4ed8"
-                      borderColor="#bfdbfe"
-                      fontSize="11px"
-                      fontWeight="semibold"
-                      maxW="180px"
-                    >
-                      {companies.map(c => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </NativeSelect.Field>
-                  </NativeSelect.Root>
-                )}
-              </Flex>
-              <Text fontSize="11px" color="#64748b" mt="1px" display={{ base: 'none', sm: 'block' }}>
-                {activeRole} Workspace
+              <img
+                src={logoImg}
+                alt={`${companyFirstName} Logo`}
+                style={{ width: '30px', height: '30px', objectFit: 'contain', display: 'block' }}
+              />
+              <Text fontSize="10px" fontWeight="800" color="#0f172a" lineHeight="1" letterSpacing="0.02em" mt="2px">
+                {companyFirstName}
               </Text>
             </Box>
 
@@ -526,21 +496,6 @@ export const AppLayout: React.FC = () => {
               </Box>
             </InfoTooltip>
 
-            {/* Public Landing Site Link */}
-            <InfoTooltip label="Preview the public company landing portal and overview." placement="bottom">
-              <Button
-                size="xs"
-                variant="outline"
-                borderColor="#e2e8f0"
-                color="#475569"
-                _hover={{ color: '#0f172a', bg: '#f1f5f9', borderColor: '#cbd5e1' }}
-                display={{ base: 'none', lg: 'inline-flex' }}
-                onClick={() => navigate('/landing')}
-              >
-                Public Site
-              </Button>
-            </InfoTooltip>
-
             {/* User Profile Capsule */}
             <Flex align="center" gap={2} pl={2} borderLeft="1px solid #e2e8f0">
               <Box 
@@ -566,23 +521,6 @@ export const AppLayout: React.FC = () => {
                   {supabaseUser?.email || activeRole}
                 </Text>
               </Box>
-
-              <Button
-                size="xs"
-                variant="ghost"
-                color="#64748b"
-                _hover={{ bg: '#fef2f2', color: '#b91c1c' }}
-                onClick={async () => {
-                  await signOutWithSupabase();
-                  navigate('/login');
-                }}
-                title="Sign out of ERP account"
-                px={2}
-                h="28px"
-              >
-                <LogOut size={14} style={{ marginRight: '4px' }} />
-                <Text fontSize="11px" display={{ base: 'none', lg: 'inline' }}>Sign Out</Text>
-              </Button>
             </Flex>
           </Flex>
         </Flex>
@@ -713,6 +651,35 @@ export const AppLayout: React.FC = () => {
               ))}
             </Stack>
           </Box>
+
+          {/* Sidebar Bottom: Sign Out */}
+          <Box p={2} borderTop="1px solid #f1f5f9" flexShrink={0}>
+            <Box
+              as="button"
+              onClick={async () => {
+                await signOutWithSupabase();
+                navigate('/login');
+              }}
+              display="flex"
+              alignItems="center"
+              justifyContent={collapsed ? 'center' : 'flex-start'}
+              gap={2.5}
+              w="100%"
+              px={3}
+              py={2}
+              borderRadius="8px"
+              fontSize="xs"
+              fontWeight="semibold"
+              color="#64748b"
+              _hover={{ bg: '#fef2f2', color: '#b91c1c' }}
+              transition="all 0.15s ease"
+              cursor="pointer"
+              title="Sign out of ERP account"
+            >
+              <LogOut size={16} style={{ flexShrink: 0 }} />
+              {!collapsed && <Text>Sign Out</Text>}
+            </Box>
+          </Box>
         </Box>
 
         {/* Mobile Slide-Over Drawer Navigation */}
@@ -740,14 +707,15 @@ export const AppLayout: React.FC = () => {
             >
               {/* Drawer Top */}
               <Flex justify="space-between" align="center" p={4} borderBottom="1px solid #e2e8f0">
-                <Flex align="center" gap={2}>
-                  <Box w="30px" h="30px" borderRadius="8px" bg="#2563eb" color="white" display="flex" alignItems="center" justifyContent="center">
-                    <Building2 size={16} />
-                  </Box>
-                  <Box>
-                    <Text fontSize="xs" fontWeight="bold" color="#0f172a">{activeCompany.name}</Text>
-                    <Text fontSize="10px" color="#64748b">Navigation Menu</Text>
-                  </Box>
+                <Flex direction="column" align="center">
+                  <img
+                    src={logoImg}
+                    alt={`${companyFirstName} Logo`}
+                    style={{ width: '30px', height: '30px', objectFit: 'contain', display: 'block' }}
+                  />
+                  <Text fontSize="10px" fontWeight="800" color="#0f172a" lineHeight="1" mt="2px">
+                    {companyFirstName}
+                  </Text>
                 </Flex>
                 <Box as="button" onClick={() => setMobileNavOpen(false)} p={1} color="#64748b">
                   <X size={18} />
@@ -813,17 +781,21 @@ export const AppLayout: React.FC = () => {
 
               {/* Drawer Bottom */}
               <Box p={3} borderTop="1px solid #e2e8f0" bg="#f8fafc">
-                <Button 
-                  size="xs" 
-                  w="100%" 
-                  variant="outline" 
-                  borderColor="#cbd5e1" 
-                  onClick={() => {
-                    navigate('/landing');
+                <Button
+                  size="xs"
+                  w="100%"
+                  variant="outline"
+                  borderColor="#e2e8f0"
+                  color="#64748b"
+                  _hover={{ bg: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca' }}
+                  onClick={async () => {
                     setMobileNavOpen(false);
+                    await signOutWithSupabase();
+                    navigate('/login');
                   }}
                 >
-                  Visit Public Landing Page <ExternalLink size={12} style={{ marginLeft: '4px' }} />
+                  <LogOut size={14} style={{ marginRight: '6px' }} />
+                  Sign Out
                 </Button>
               </Box>
             </Box>

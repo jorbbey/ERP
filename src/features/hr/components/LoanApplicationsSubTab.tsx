@@ -17,8 +17,6 @@ import {
 } from '@chakra-ui/react';
 import {
   AlertCircle,
-  ArrowDown,
-  ArrowUp,
   CheckCircle2,
   Clock,
   Download,
@@ -29,26 +27,19 @@ import {
   Plus,
   Search,
   Send,
-  Settings,
   ShieldCheck,
-  Trash2,
   Upload,
-  UserCheck,
-  UserPlus,
   X,
   XCircle
 } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
 import {
-  DEDICATED_LOAN_APPROVAL_ROLES,
   isSafeDataOrHttpUrl,
   loanWorkflowService,
   validateSupportingFile
 } from '../../../services/loanWorkflowService';
 import { normalizeRoleName } from '../../../services/rbacService';
 import type {
-  DedicatedLoanApprovalRole,
-  LoanApprovalStage,
   LoanSupportingDocument,
   StaffLoanApplication
 } from '../../../types';
@@ -431,10 +422,21 @@ export const LoanApplicationDetailModal: React.FC<{
 
   const canActAsApprover = loanWorkflowService.canUserActOnApplication(application, {
     userId: currentUser?.id,
+    actorName: currentUserName,
     role: activeRole,
     companyId: activeCompany.id,
     effectivePermissions
   });
+
+  const canReapproveRejected =
+    application.status === 'Rejected' &&
+    loanWorkflowService.canUserApproveApplication(application, {
+      userId: currentUser?.id,
+      actorName: currentUserName,
+      role: activeRole,
+      companyId: activeCompany.id,
+      effectivePermissions
+    });
 
   const isApplicant =
     (currentUser?.employeeId && Number(application.employeeId) === Number(currentUser.employeeId)) ||
@@ -607,6 +609,9 @@ export const LoanApplicationDetailModal: React.FC<{
                 const isDone =
                   application.status === 'Approved' ||
                   (application.currentStageOrder !== undefined && stage.stageOrder < application.currentStageOrder);
+                const isRejectedHere =
+                  application.status === 'Rejected' &&
+                  (application.currentStageOrder ?? applicableStages[0]?.stageOrder) === stage.stageOrder;
                 const isCurrent =
                   ['Submitted', 'In Review', 'Info Requested'].includes(application.status) &&
                   application.currentStageOrder === stage.stageOrder;
@@ -616,13 +621,13 @@ export const LoanApplicationDetailModal: React.FC<{
                     p={3}
                     borderRadius="10px"
                     border="1px solid"
-                    borderColor={isDone ? '#86efac' : isCurrent ? '#93c5fd' : '#e2e8f0'}
-                    bg={isDone ? '#f8fafc' : isCurrent ? '#eff6ff' : '#ffffff'}
+                    borderColor={isDone ? '#86efac' : isRejectedHere ? '#fca5a5' : isCurrent ? '#93c5fd' : '#e2e8f0'}
+                    bg={isDone ? '#f8fafc' : isRejectedHere ? '#fef2f2' : isCurrent ? '#eff6ff' : '#ffffff'}
                   >
                     <Flex justify="space-between" align="center" mb={1}>
                       <Text fontSize="10px" fontWeight="bold" color="#64748b">STAGE {stage.stageOrder}</Text>
-                      <Badge size="xs" colorPalette={isDone ? 'green' : isCurrent ? (application.status === 'Info Requested' ? 'purple' : 'blue') : 'gray'}>
-                        {isDone ? 'Approved' : isCurrent ? application.status : 'Queued'}
+                      <Badge size="xs" colorPalette={isDone ? 'green' : isRejectedHere ? 'red' : isCurrent ? (application.status === 'Info Requested' ? 'purple' : 'blue') : 'gray'}>
+                        {isDone ? 'Approved' : isRejectedHere ? 'Rejected' : isCurrent ? application.status : 'Queued'}
                       </Badge>
                     </Flex>
                     <Text fontSize="xs" fontWeight="bold" color="#0f172a">{stage.stageName}</Text>
@@ -707,20 +712,38 @@ export const LoanApplicationDetailModal: React.FC<{
             </Box>
           )}
 
-          {/* Approver Decision Panel */}
-          {canActAsApprover && (
+          {/* Approver Decision Panel (Active OR Reconsideration of Rejected Loan by Same Approver) */}
+          {(canActAsApprover || canReapproveRejected) && (
             <Box p={4} bg="#eff6ff" border="1px solid #93c5fd" borderRadius="12px">
-              <Flex align="center" gap={2} mb={2} color="#1e40af">
-                <ShieldCheck size={16} />
-                <Text fontSize="xs" fontWeight="bold">
-                  STAGE DECISION — {application.currentStageName} ({application.currentApproverRole})
-                </Text>
+              <Flex align="center" gap={2} mb={2} color="#1e40af" justify="space-between" wrap="wrap">
+                <Flex align="center" gap={2}>
+                  <ShieldCheck size={16} />
+                  <Text fontSize="xs" fontWeight="bold">
+                    {canReapproveRejected
+                      ? `RECONSIDER REJECTED LOAN — ${application.currentStageName || 'Approval Stage'} (${application.currentApproverRole || activeRole})`
+                      : `STAGE DECISION — ${application.currentStageName} (${application.currentApproverRole})`}
+                  </Text>
+                </Flex>
+                {canReapproveRejected && (
+                  <Badge size="xs" colorPalette="blue" variant="subtle">
+                    Re-Approval Enabled
+                  </Badge>
+                )}
               </Flex>
+              {canReapproveRejected && application.rejectionReason && (
+                <Text fontSize="11px" color="#475569" mb={2.5} bg="white" p={2} borderRadius="6px" border="1px solid #e2e8f0">
+                  <strong>Previous Rejection Note{application.rejectedByName ? ` (${application.rejectedByName})` : ''}:</strong> {application.rejectionReason}
+                </Text>
+              )}
               <Textarea
                 size="sm"
                 bg="white"
                 rows={2}
-                placeholder="Enter approval remarks, requested clarification details, or rejection reason..."
+                placeholder={
+                  canReapproveRejected
+                    ? 'Enter reconsideration or re-approval remarks...'
+                    : 'Enter approval remarks, requested clarification details, or rejection reason...'
+                }
                 value={reviewComment}
                 onChange={e => setReviewComment(e.target.value)}
                 mb={3}
@@ -729,15 +752,23 @@ export const LoanApplicationDetailModal: React.FC<{
                 <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => handleAction('approve')}>
                   <CheckCircle2 size={14} />
                   {application.currentStageOrder === applicableStages[applicableStages.length - 1]?.stageOrder
-                    ? 'Final Approve & Activate Loan'
+                    ? canReapproveRejected
+                      ? 'Re-Approve & Activate Loan'
+                      : 'Final Approve & Activate Loan'
+                    : canReapproveRejected
+                    ? 'Re-Approve & Forward Stage'
                     : 'Approve & Forward Stage'}
                 </Button>
-                <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => handleAction('info')}>
-                  <HelpCircle size={14} /> Request Additional Info
-                </Button>
-                <Button size="sm" variant="outline" borderColor="#ef4444" color="#dc2626" _hover={{ bg: '#fef2f2' }} onClick={() => handleAction('reject')}>
-                  <XCircle size={14} /> Reject Application
-                </Button>
+                {!canReapproveRejected && (
+                  <>
+                    <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => handleAction('info')}>
+                      <HelpCircle size={14} /> Request Additional Info
+                    </Button>
+                    <Button size="sm" variant="outline" borderColor="#ef4444" color="#dc2626" _hover={{ bg: '#fef2f2' }} onClick={() => handleAction('reject')}>
+                      <XCircle size={14} /> Reject Application
+                    </Button>
+                  </>
+                )}
               </Flex>
             </Box>
           )}
@@ -796,500 +827,17 @@ export const LoanApplicationDetailModal: React.FC<{
 };
 
 // ---------------------------------------------------------------------------
-// 3. Dedicated Loan Approval Roles & Approval Chain Configuration Panel
-// ---------------------------------------------------------------------------
-export const LoanApprovalStagesConfigPanel: React.FC = () => {
-  const {
-    activeCompany,
-    activeRole,
-    currentUser,
-    effectivePermissions,
-    loanApprovalStages,
-    loanRoleAssignments,
-    assignLoanApprovalRole,
-    revokeLoanApprovalRole,
-    roles,
-    users,
-    saveLoanApprovalStages
-  } = useERP();
-
-  const canManage = loanWorkflowService.canManageLoanRoles({
-    userId: currentUser?.id,
-    role: activeRole,
-    companyId: activeCompany.id
-  });
-  const canConfigure = loanWorkflowService.canConfigureStages(activeRole, effectivePermissions, currentUser?.id, activeCompany.id);
-
-  const [draftStages, setDraftStages] = useState<LoanApprovalStage[]>(() =>
-    [...loanApprovalStages].sort((a, b) => a.stageOrder - b.stageOrder)
-  );
-  const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [roleStatusMsg, setRoleStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  const activeUsers = useMemo(
-    () => users.filter(u => u.status === 'active'),
-    [users]
-  );
-
-  const [selectedUserId, setSelectedUserId] = useState<string>(() => (activeUsers[0] ? String(activeUsers[0].id) : ''));
-  const [selectedLoanRole, setSelectedLoanRole] = useState<DedicatedLoanApprovalRole>('Loan Eligibility Reviewer');
-
-  const legacySystemRoles = useMemo(() => {
-    const names = Array.from(new Set(roles.map(r => normalizeRoleName(r.name))));
-    return names.length > 0
-      ? names
-      : ['HR Manager', 'Finance Manager', 'Accountant', 'Managing Director', 'Project Manager', 'Super Admin'];
-  }, [roles]);
-
-  const countHoldersForRole = (roleName: string) =>
-    loanRoleAssignments.filter(a => a.isActive && a.loanRole === roleName).length;
-
-  const handleAssignRole = (e: React.FormEvent) => {
-    e.preventDefault();
-    setRoleStatusMsg(null);
-    const uid = Number(selectedUserId || activeUsers[0]?.id);
-    if (!uid) {
-      setRoleStatusMsg({ type: 'error', text: 'Please select a staff account.' });
-      return;
-    }
-    const res = assignLoanApprovalRole({ userId: uid, loanRole: selectedLoanRole });
-    if (!res.success) {
-      setRoleStatusMsg({ type: 'error', text: res.error || 'Could not assign role.' });
-      return;
-    }
-    setRoleStatusMsg({
-      type: 'success',
-      text: `Assigned "${selectedLoanRole}" to ${res.assignment?.userName}. They can now act on matching Advance & Loan stages.`
-    });
-  };
-
-  const handleRevokeRole = (assignmentId: number, userName: string, roleName: string) => {
-    setRoleStatusMsg(null);
-    const res = revokeLoanApprovalRole(assignmentId);
-    if (!res.success) {
-      setRoleStatusMsg({ type: 'error', text: res.error || 'Failed to revoke role.' });
-      return;
-    }
-    setRoleStatusMsg({ type: 'success', text: `Revoked "${roleName}" from ${userName}.` });
-  };
-
-  const addStage = () => {
-    setDraftStages(prev => [
-      ...prev,
-      {
-        id: Date.now(),
-        companyId: activeCompany.id,
-        stageOrder: prev.length + 1,
-        stageName: `Approval Stage ${prev.length + 1}`,
-        approverRole: 'Loan Finance Approver',
-        minAmount: 0,
-        isActive: true,
-        requiresComment: false,
-        description: ''
-      }
-    ]);
-  };
-
-  const updateStage = (idx: number, patch: Partial<LoanApprovalStage>) => {
-    setDraftStages(prev => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
-  };
-
-  const moveStage = (idx: number, dir: -1 | 1) => {
-    const target = idx + dir;
-    if (target < 0 || target >= draftStages.length) return;
-    const copy = [...draftStages];
-    const [moved] = copy.splice(idx, 1);
-    copy.splice(target, 0, moved);
-    setDraftStages(copy.map((s, i) => ({ ...s, stageOrder: i + 1 })));
-  };
-
-  const removeStage = (idx: number) => {
-    setDraftStages(prev => prev.filter((_, i) => i !== idx).map((s, i) => ({ ...s, stageOrder: i + 1 })));
-  };
-
-  const handleSave = () => {
-    setStatusMsg(null);
-    const res = saveLoanApprovalStages(draftStages);
-    if (!res.success) {
-      setStatusMsg({ type: 'error', text: res.error || 'Failed to save approval chain.' });
-      return;
-    }
-    if (res.stages) setDraftStages(res.stages);
-    setStatusMsg({ type: 'success', text: 'Advance & Loan approval chain saved and active for all new submissions.' });
-  };
-
-  return (
-    <Stack gap={5}>
-      {/* SECTION A: Dedicated Loan Approval Roles & Delegation */}
-      <Card.Root bg="white" borderRadius="14px" p={5} border="1px solid #e2e8f0">
-        <Flex justify="space-between" align="flex-start" mb={4} wrap="wrap" gap={3}>
-          <Box>
-            <Flex align="center" gap={2}>
-              <ShieldCheck size={18} color="#2563eb" />
-              <Heading size="sm" color="#0f172a">Dedicated Advance &amp; Loan Approval Roles</Heading>
-              <Badge size="xs" colorPalette={canManage ? 'blue' : 'gray'} variant="subtle">
-                {canManage ? 'Authorized to Assign' : 'View Only'}
-              </Badge>
-            </Flex>
-            <Text fontSize="xs" color="#64748b" mt={1}>
-              Advances and Staff Loans follow a dedicated requisition-style approval chain separate from general HR/Finance roles. Only the <strong>Super Admin</strong> and staff appointed as <strong>Loan Approval Administrator</strong> can grant or revoke these roles.
-            </Text>
-          </Box>
-        </Flex>
-
-        {/* Dedicated Role Directory Overview */}
-        <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} gap={3} mb={4}>
-          {DEDICATED_LOAN_APPROVAL_ROLES.map(item => {
-            const holders = countHoldersForRole(item.role);
-            return (
-              <Box
-                key={item.role}
-                p={3}
-                borderRadius="10px"
-                border="1px solid"
-                borderColor={item.isDelegationAdmin ? '#bfdbfe' : '#e2e8f0'}
-                bg={item.isDelegationAdmin ? '#eff6ff' : '#f8fafc'}
-              >
-                <Flex justify="space-between" align="center" mb={1}>
-                  <Text fontSize="xs" fontWeight="bold" color="#0f172a">{item.role}</Text>
-                  <Badge size="xs" colorPalette={holders > 0 ? 'blue' : 'gray'} variant="solid">
-                    {holders} staff
-                  </Badge>
-                </Flex>
-                <Text fontSize="11px" color="#475569" lineHeight="1.35">{item.description}</Text>
-              </Box>
-            );
-          })}
-        </SimpleGrid>
-
-        {!canManage && (
-          <Box p={3} mb={4} bg="#f8fafc" border="1px solid #e2e8f0" borderRadius="10px" fontSize="xs" color="#334155">
-            Only the <strong>Super Admin</strong> or a staff member appointed as <strong>Loan Approval Administrator</strong> can assign or revoke dedicated loan approval roles.
-          </Box>
-        )}
-
-        {roleStatusMsg && (
-          <Box
-            p={3}
-            mb={4}
-            bg={roleStatusMsg.type === 'error' ? '#fef2f2' : '#eff6ff'}
-            border={`1px solid ${roleStatusMsg.type === 'error' ? '#fecaca' : '#bfdbfe'}`}
-            borderRadius="10px"
-            fontSize="xs"
-            color={roleStatusMsg.type === 'error' ? '#b91c1c' : '#1d4ed8'}
-            fontWeight="semibold"
-          >
-            {roleStatusMsg.text}
-          </Box>
-        )}
-
-        {canManage && (
-          <form onSubmit={handleAssignRole}>
-            <Flex
-              gap={3}
-              align="flex-end"
-              wrap="wrap"
-              p={3.5}
-              mb={4}
-              bg="#f8fafc"
-              borderRadius="12px"
-              border="1px solid #e2e8f0"
-            >
-              <Box flex="1" minW="220px">
-                <Text fontSize="11px" fontWeight="bold" color="#475569" mb={1}>Select Staff Account</Text>
-                <NativeSelect.Root size="sm">
-                  <NativeSelect.Field
-                    value={selectedUserId || (activeUsers[0] ? String(activeUsers[0].id) : '')}
-                    onChange={e => setSelectedUserId(e.target.value)}
-                  >
-                    {activeUsers.map(u => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.role}) — {u.email}
-                      </option>
-                    ))}
-                  </NativeSelect.Field>
-                </NativeSelect.Root>
-              </Box>
-              <Box flex="1" minW="230px">
-                <Text fontSize="11px" fontWeight="bold" color="#475569" mb={1}>Dedicated Loan Approval Role</Text>
-                <NativeSelect.Root size="sm">
-                  <NativeSelect.Field
-                    value={selectedLoanRole}
-                    onChange={e => setSelectedLoanRole(e.target.value as DedicatedLoanApprovalRole)}
-                  >
-                    {DEDICATED_LOAN_APPROVAL_ROLES.map(r => (
-                      <option key={r.role} value={r.role}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </NativeSelect.Field>
-                </NativeSelect.Root>
-              </Box>
-              <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} type="submit" fontWeight="bold">
-                <UserPlus size={14} /> Grant Dedicated Role
-              </Button>
-            </Flex>
-          </form>
-        )}
-
-        {/* Active Role Assignments Table */}
-        <Box overflowX="auto">
-          <Table.Root size="sm" variant="outline">
-            <Table.Header bg="#f8fafc">
-              <Table.Row>
-                <Table.ColumnHeader fontSize="11px">Appointed Staff</Table.ColumnHeader>
-                <Table.ColumnHeader fontSize="11px">System Role</Table.ColumnHeader>
-                <Table.ColumnHeader fontSize="11px">Dedicated Loan Role</Table.ColumnHeader>
-                <Table.ColumnHeader fontSize="11px">Appointed By</Table.ColumnHeader>
-                <Table.ColumnHeader fontSize="11px">Assigned On</Table.ColumnHeader>
-                {canManage && <Table.ColumnHeader fontSize="11px" textAlign="right">Action</Table.ColumnHeader>}
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {loanRoleAssignments.length === 0 ? (
-                <Table.Row>
-                  <Table.Cell colSpan={canManage ? 6 : 5} textAlign="center" py={6} color="#64748b" fontSize="xs">
-                    No staff have been assigned dedicated loan approval roles yet. Super Admin can still approve any stage or appoint staff above.
-                  </Table.Cell>
-                </Table.Row>
-              ) : (
-                loanRoleAssignments.map(assignment => (
-                  <Table.Row key={assignment.id} _hover={{ bg: '#f8fafc' }}>
-                    <Table.Cell>
-                      <Text fontSize="xs" fontWeight="bold" color="#0f172a">{assignment.userName}</Text>
-                      {assignment.userEmail && (
-                        <Text fontSize="10px" color="#64748b">{assignment.userEmail}</Text>
-                      )}
-                    </Table.Cell>
-                    <Table.Cell fontSize="xs" color="#475569">{assignment.userSystemRole || 'Staff'}</Table.Cell>
-                    <Table.Cell>
-                      <Badge
-                        size="xs"
-                        colorPalette={assignment.loanRole === 'Loan Approval Administrator' ? 'blue' : 'gray'}
-                        variant={assignment.loanRole === 'Loan Approval Administrator' ? 'solid' : 'subtle'}
-                      >
-                        <UserCheck size={11} style={{ marginRight: 4 }} />
-                        {assignment.loanRole}
-                      </Badge>
-                    </Table.Cell>
-                    <Table.Cell fontSize="xs" color="#334155">{assignment.assignedBy}</Table.Cell>
-                    <Table.Cell fontSize="11px" color="#64748b" fontFamily="mono">{assignment.assignedAt.slice(0, 16)}</Table.Cell>
-                    {canManage && (
-                      <Table.Cell textAlign="right">
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          color="#dc2626"
-                          _hover={{ bg: '#fef2f2' }}
-                          onClick={() => handleRevokeRole(assignment.id, assignment.userName, assignment.loanRole)}
-                        >
-                          <Trash2 size={13} /> Revoke
-                        </Button>
-                      </Table.Cell>
-                    )}
-                  </Table.Row>
-                ))
-              )}
-            </Table.Body>
-          </Table.Root>
-        </Box>
-      </Card.Root>
-
-      {/* SECTION B: Requisition-Style Approval Stages Configuration */}
-      <Card.Root bg="white" borderRadius="14px" p={5} border="1px solid #e2e8f0">
-        <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={2}>
-          <Box>
-            <Flex align="center" gap={2}>
-              <Settings size={18} color="#2563eb" />
-              <Heading size="sm" color="#0f172a">Advance &amp; Loan Approval Chain Stages</Heading>
-            </Flex>
-            <Text fontSize="xs" color="#64748b" mt={0.5}>
-              Configure the sequential requisition-style stages that all Staff Loan Applications and Salary Advances pass through.
-            </Text>
-          </Box>
-          {canConfigure && (
-            <HStack gap={2}>
-              <Button size="xs" variant="outline" colorPalette="blue" onClick={addStage}>
-                <Plus size={14} /> Add Stage
-              </Button>
-              <Button size="xs" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={handleSave}>
-                Save Approval Chain
-              </Button>
-            </HStack>
-          )}
-        </Flex>
-
-        {!canConfigure && (
-          <Box p={3} mb={4} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="10px" fontSize="xs" color="#0f172a">
-            View-only mode: Only the <strong>Super Admin</strong> or an appointed <strong>Loan Approval Administrator</strong> can modify approval stages.
-          </Box>
-        )}
-
-        {statusMsg && (
-          <Box
-            p={3}
-            mb={4}
-            bg={statusMsg.type === 'error' ? '#fef2f2' : '#eff6ff'}
-            border={`1px solid ${statusMsg.type === 'error' ? '#fecaca' : '#bfdbfe'}`}
-            borderRadius="10px"
-            fontSize="xs"
-            color={statusMsg.type === 'error' ? '#b91c1c' : '#1d4ed8'}
-            fontWeight="semibold"
-          >
-            {statusMsg.text}
-          </Box>
-        )}
-
-        <Stack gap={3}>
-          {draftStages.map((stage, idx) => {
-            const holdersCount = countHoldersForRole(stage.approverRole);
-            const isDedicated = DEDICATED_LOAN_APPROVAL_ROLES.some(r => r.role === stage.approverRole);
-            return (
-              <Box
-                key={stage.id}
-                p={4}
-                borderRadius="12px"
-                border="1px solid"
-                borderColor={stage.isActive ? '#cbd5e1' : '#e2e8f0'}
-                bg={stage.isActive ? '#ffffff' : '#f8fafc'}
-                opacity={stage.isActive ? 1 : 0.7}
-              >
-                <Flex justify="space-between" align="center" mb={3} wrap="wrap" gap={2}>
-                  <HStack gap={2}>
-                    <Badge colorPalette="blue" variant="solid">Stage {idx + 1}</Badge>
-                    <Badge colorPalette={stage.isActive ? 'green' : 'gray'} variant="subtle">
-                      {stage.isActive ? 'Active' : 'Disabled'}
-                    </Badge>
-                    {isDedicated && (
-                      <Badge colorPalette={holdersCount > 0 ? 'blue' : 'yellow'} variant="subtle">
-                        {holdersCount > 0 ? `${holdersCount} appointed approver${holdersCount > 1 ? 's' : ''}` : 'No staff appointed yet (Super Admin fallback)'}
-                      </Badge>
-                    )}
-                  </HStack>
-                  {canConfigure && (
-                    <HStack gap={1}>
-                      <Button size="xs" variant="ghost" onClick={() => moveStage(idx, -1)} disabled={idx === 0} title="Move Up">
-                        <ArrowUp size={13} />
-                      </Button>
-                      <Button size="xs" variant="ghost" onClick={() => moveStage(idx, 1)} disabled={idx === draftStages.length - 1} title="Move Down">
-                        <ArrowDown size={13} />
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() => updateStage(idx, { isActive: !stage.isActive })}
-                      >
-                        {stage.isActive ? 'Disable' : 'Enable'}
-                      </Button>
-                      <Button size="xs" variant="ghost" color="#dc2626" onClick={() => removeStage(idx)} disabled={draftStages.length <= 1}>
-                        <Trash2 size={13} />
-                      </Button>
-                    </HStack>
-                  )}
-                </Flex>
-
-                <SimpleGrid columns={{ base: 1, md: 4 }} gap={3}>
-                  <Box>
-                    <Text fontSize="11px" fontWeight="bold" color="#475569" mb={1}>Stage Name</Text>
-                    <Input
-                      size="sm"
-                      disabled={!canConfigure}
-                      value={stage.stageName}
-                      onChange={e => updateStage(idx, { stageName: e.target.value })}
-                    />
-                  </Box>
-                  <Box>
-                    <Text fontSize="11px" fontWeight="bold" color="#475569" mb={1}>Dedicated Approver Role</Text>
-                    <NativeSelect.Root size="sm" disabled={!canConfigure}>
-                      <NativeSelect.Field
-                        value={stage.approverRole}
-                        onChange={e => updateStage(idx, { approverRole: e.target.value })}
-                      >
-                        <optgroup label="Dedicated Loan Approval Roles">
-                          {DEDICATED_LOAN_APPROVAL_ROLES.filter(r => !r.isDelegationAdmin).map(r => (
-                            <option key={r.role} value={r.role}>{r.role}</option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="System Roles (Legacy)">
-                          {legacySystemRoles.map(r => (
-                            <option key={r} value={r}>{r}</option>
-                          ))}
-                        </optgroup>
-                      </NativeSelect.Field>
-                    </NativeSelect.Root>
-                  </Box>
-                  <Box>
-                    <Text fontSize="11px" fontWeight="bold" color="#475569" mb={1}>Specific Approver (Optional)</Text>
-                    <NativeSelect.Root size="sm" disabled={!canConfigure}>
-                      <NativeSelect.Field
-                        value={stage.approverUserId ? String(stage.approverUserId) : ''}
-                        onChange={e => {
-                          const uid = e.target.value ? Number(e.target.value) : undefined;
-                          const found = activeUsers.find(u => u.id === uid);
-                          updateStage(idx, { approverUserId: uid, approverName: found?.name });
-                        }}
-                      >
-                        <option value="">Any Appointed Staff with Role</option>
-                        {activeUsers.map(u => (
-                          <option key={u.id} value={u.id}>{u.name} ({u.role})</option>
-                        ))}
-                      </NativeSelect.Field>
-                    </NativeSelect.Root>
-                  </Box>
-                  <Box>
-                    <Text fontSize="11px" fontWeight="bold" color="#475569" mb={1}>
-                      Min Amount Threshold ({activeCompany.currency})
-                    </Text>
-                    <Input
-                      size="sm"
-                      type="number"
-                      min={0}
-                      disabled={!canConfigure}
-                      value={stage.minAmount ?? 0}
-                      onChange={e => updateStage(idx, { minAmount: Number(e.target.value) || 0 })}
-                    />
-                  </Box>
-                </SimpleGrid>
-
-                <Flex mt={2.5} gap={4} align="center" wrap="wrap">
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#475569', cursor: canConfigure ? 'pointer' : 'default' }}>
-                    <input
-                      type="checkbox"
-                      disabled={!canConfigure}
-                      checked={Boolean(stage.requiresComment)}
-                      onChange={e => updateStage(idx, { requiresComment: e.target.checked })}
-                    />
-                    Require written review comment before approval
-                  </label>
-                  <Input
-                    size="xs"
-                    flex="1"
-                    minW="220px"
-                    disabled={!canConfigure}
-                    placeholder="Stage guidance / verification checklist..."
-                    value={stage.description || ''}
-                    onChange={e => updateStage(idx, { description: e.target.value })}
-                  />
-                </Flex>
-              </Box>
-            );
-          })}
-        </Stack>
-      </Card.Root>
-    </Stack>
-  );
-};
-
-// ---------------------------------------------------------------------------
-// 4. Main Loan Applications Queue & Tracking Sub-Tab (Inside HR Module)
+// 3. Main Loan Applications Queue & Tracking Sub-Tab (Inside HR Module)
 // ---------------------------------------------------------------------------
 export const LoanApplicationsSubTab: React.FC = () => {
   const {
     activeCompany,
     activeRole,
     currentUser,
+    currentUserName,
     effectivePermissions,
     staffLoanApplications,
+    mandatoryLoanOffices,
     canPerform
   } = useERP();
 
@@ -1356,7 +904,7 @@ export const LoanApplicationsSubTab: React.FC = () => {
 
   return (
     <Stack gap={4}>
-      {/* Active User's Dedicated Loan Approval Authority Banner */}
+      {/* Active Mandatory Loan Approver Offices Policy Banner */}
       <Flex
         justify="space-between"
         align="center"
@@ -1370,16 +918,19 @@ export const LoanApplicationsSubTab: React.FC = () => {
       >
         <Flex align="center" gap={2} wrap="wrap">
           <ShieldCheck size={15} color="#2563eb" />
-          <Text fontSize="xs" fontWeight="bold" color="#0f172a">Your Dedicated Loan Approval Authority:</Text>
+          <Text fontSize="xs" fontWeight="bold" color="#0f172a">Mandatory Loan Approver Offices:</Text>
+          {(mandatoryLoanOffices && mandatoryLoanOffices.length > 0 ? mandatoryLoanOffices : ['HR Manager', 'Finance Manager']).map(office => (
+            <Badge key={office} size="xs" colorPalette={normalizeRoleName(activeRole) === normalizeRoleName(office) ? 'blue' : 'gray'} variant="subtle">
+              {office}
+            </Badge>
+          ))}
           {normalizeRoleName(activeRole) === 'Super Admin' ? (
-            <Badge size="xs" colorPalette="blue" variant="solid">Super Admin (Full Approval &amp; Role Delegation)</Badge>
+            <Badge size="xs" colorPalette="blue" variant="solid">Super Admin Access</Badge>
           ) : myLoanRoles.length > 0 ? (
             myLoanRoles.map(r => (
               <Badge key={r} size="xs" colorPalette="blue" variant="subtle">{r}</Badge>
             ))
-          ) : (
-            <Text fontSize="xs" color="#64748b">Standard Applicant (No dedicated loan approval role assigned)</Text>
-          )}
+          ) : null}
         </Flex>
       </Flex>
 
@@ -1476,10 +1027,20 @@ export const LoanApplicationsSubTab: React.FC = () => {
               filteredApps.map(app => {
                 const canAct = loanWorkflowService.canUserActOnApplication(app, {
                   userId: currentUser?.id,
+                  actorName: currentUserName,
                   role: activeRole,
                   companyId: activeCompany.id,
                   effectivePermissions
                 });
+                const canReapprove =
+                  app.status === 'Rejected' &&
+                  loanWorkflowService.canUserApproveApplication(app, {
+                    userId: currentUser?.id,
+                    actorName: currentUserName,
+                    role: activeRole,
+                    companyId: activeCompany.id,
+                    effectivePermissions
+                  });
                 return (
                   <Table.Row key={app.id} _hover={{ bg: '#f8fafc' }}>
                     <Table.Cell>
@@ -1503,7 +1064,16 @@ export const LoanApplicationsSubTab: React.FC = () => {
                         <Text fontSize="xs" color="#15803d" fontWeight="semibold">
                           Completed • Loan #{app.linkedLoanId}
                         </Text>
-                      ) : app.status === 'Rejected' || app.status === 'Cancelled' ? (
+                      ) : app.status === 'Rejected' ? (
+                        <Box>
+                          <Text fontSize="xs" color="#dc2626" fontWeight="semibold">
+                            Rejected{app.currentStageName ? ` at ${app.currentStageName}` : ''}
+                          </Text>
+                          {canReapprove && (
+                            <Text fontSize="10px" color="#2563eb">Can be re-approved by you</Text>
+                          )}
+                        </Box>
+                      ) : app.status === 'Cancelled' ? (
                         <Text fontSize="xs" color="#64748b">Closed</Text>
                       ) : (
                         <Box>
@@ -1529,11 +1099,11 @@ export const LoanApplicationsSubTab: React.FC = () => {
                     <Table.Cell textAlign="right">
                       <Button
                         size="xs"
-                        variant={canAct ? 'solid' : 'outline'}
-                        colorPalette={canAct ? 'blue' : 'gray'}
+                        variant={canAct || canReapprove ? 'solid' : 'outline'}
+                        colorPalette={canAct || canReapprove ? 'blue' : 'gray'}
                         onClick={() => setSelectedAppId(app.id)}
                       >
-                        <Eye size={13} /> {canAct ? 'Review & Decide' : 'View Details'}
+                        <Eye size={13} /> {canAct ? 'Review & Decide' : canReapprove ? 'Re-Approve' : 'View Details'}
                       </Button>
                     </Table.Cell>
                   </Table.Row>

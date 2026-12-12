@@ -31,7 +31,6 @@ import {
   Wrench,
   HelpCircle,
   ShieldCheck,
-  Sliders,
   CheckCircle2,
   UserCheck
 } from 'lucide-react';
@@ -68,8 +67,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
     activeCompany,
     currentUserName,
     activeRole,
-    mandatoryRequisitionOffices,
-    updateMandatoryRequisitionOffices
+    mandatoryRequisitionOffices
   } = useERP();
 
   const [projectId, setProjectId] = useState<number>(defaultProjectId || projects[0]?.id || 1);
@@ -143,13 +141,6 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
 
   const [approverSearch, setApproverSearch] = useState('');
   const [approverError, setApproverError] = useState('');
-  const [showManageOfficesModal, setShowManageOfficesModal] = useState(false);
-  const [editingMandatoryOffices, setEditingMandatoryOffices] = useState<string[]>(
-    () => mandatoryRequisitionOffices || ['Finance Manager', 'Project Manager']
-  );
-  const [newCustomOffice, setNewCustomOffice] = useState('');
-
-  const canManageMandatory = ['Super Admin', 'Managing Director'].includes(activeRole);
 
   // Missing mandatory offices verification
   const missingMandatoryOffices = (mandatoryRequisitionOffices || []).filter(office => {
@@ -597,16 +588,6 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                   </Heading>
                 </Flex>
                 <Flex align="center" gap={2}>
-                  {canManageMandatory && (
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      colorPalette="blue"
-                      onClick={() => setShowManageOfficesModal(true)}
-                    >
-                      <Sliders size={12} /> Mandated Offices Policy
-                    </Button>
-                  )}
                   <Badge size="xs" colorPalette="blue">
                     {selectedApproverIds.length} Staff Tagged
                   </Badge>
@@ -1159,123 +1140,6 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
           </Stack>
         </form>
       </Box>
-
-      {/* Mandatory Offices Configuration Dialog */}
-      {showManageOfficesModal && (
-        <Box
-          position="fixed"
-          inset="0"
-          zIndex="1500"
-          bg="rgba(15, 23, 42, 0.7)"
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          p={{ base: 2, sm: 4 }}
-        >
-          <Box bg="white" borderRadius="16px" maxW="480px" w="100%" p={{ base: 4, sm: 6 }} border="1px solid #e2e8f0" boxShadow="2xl">
-            <Flex justify="space-between" align="center" mb={1}>
-              <Flex align="center" gap={2}>
-                <ShieldCheck size={18} color="#2563eb" />
-                <Heading size="md" color="#0f172a">Mandatory Approver Offices Policy</Heading>
-              </Flex>
-              <Button size="xs" variant="ghost" onClick={() => setShowManageOfficesModal(false)}>
-                <X size={16} />
-              </Button>
-            </Flex>
-            <Text fontSize="xs" color="#64748b" mb={4}>
-              Select the compulsory offices that must be tagged and review any requisition raised across the company.
-            </Text>
-
-            <Stack gap={2.5} mb={4}>
-              {[
-                'Finance Manager',
-                'Project Manager',
-                'Managing Director',
-                'Department Head',
-                'Site Quantity Surveyor',
-                'Procurement Officer',
-                ...editingMandatoryOffices.filter(o => ![
-                  'Finance Manager',
-                  'Project Manager',
-                  'Managing Director',
-                  'Department Head',
-                  'Site Quantity Surveyor',
-                  'Procurement Officer'
-                ].includes(o))
-              ].map(office => {
-                const isMandatory = editingMandatoryOffices.includes(office);
-                return (
-                  <Flex
-                    key={office}
-                    justify="space-between"
-                    align="center"
-                    p={2.5}
-                    borderRadius="8px"
-                    border={`1.5px solid ${isMandatory ? '#2563eb' : '#e2e8f0'}`}
-                    bg={isMandatory ? '#eff6ff' : 'white'}
-                    cursor="pointer"
-                    onClick={() => {
-                      if (isMandatory) {
-                        setEditingMandatoryOffices(prev => prev.filter(o => o !== office));
-                      } else {
-                        setEditingMandatoryOffices(prev => [...prev, office]);
-                      }
-                    }}
-                  >
-                    <Box>
-                      <Text fontSize="xs" fontWeight="bold" color="#0f172a">{office}</Text>
-                      <Text fontSize="10px" color="#64748b">
-                        {isMandatory ? 'Compulsory Review Gate' : 'Optional Approver'}
-                      </Text>
-                    </Box>
-                    <Badge colorPalette={isMandatory ? 'blue' : 'gray'} size="xs">
-                      {isMandatory ? 'Mandatory' : 'Optional'}
-                    </Badge>
-                  </Flex>
-                );
-              })}
-            </Stack>
-
-            {/* Custom Office Input */}
-            <Flex gap={2} mb={4}>
-              <Input
-                size="xs"
-                placeholder="Add custom office (e.g. Internal Auditor, QA/QC Lead)"
-                value={newCustomOffice}
-                onChange={e => setNewCustomOffice(e.target.value)}
-              />
-              <Button
-                size="xs"
-                colorPalette="blue"
-                onClick={() => {
-                  if (newCustomOffice.trim() && !editingMandatoryOffices.includes(newCustomOffice.trim())) {
-                    setEditingMandatoryOffices(prev => [...prev, newCustomOffice.trim()]);
-                    setNewCustomOffice('');
-                  }
-                }}
-              >
-                + Add
-              </Button>
-            </Flex>
-
-            <Flex justify="flex-end" gap={2}>
-              <Button size="sm" variant="outline" onClick={() => setShowManageOfficesModal(false)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                colorPalette="blue"
-                onClick={() => {
-                  updateMandatoryRequisitionOffices(editingMandatoryOffices);
-                  setShowManageOfficesModal(false);
-                }}
-              >
-                Save Approver Policy
-              </Button>
-            </Flex>
-          </Box>
-        </Box>
-      )}
     </Box>
   );
 };

@@ -103,34 +103,23 @@ export const DEFAULT_LOAN_APPROVAL_STAGES: LoanApprovalStage[] = [
     id: 1,
     companyId: 1,
     stageOrder: 1,
-    stageName: 'Eligibility & Tenure Verification',
-    approverRole: 'Loan Eligibility Reviewer',
+    stageName: 'HR Manager Review',
+    approverRole: 'HR Manager',
     minAmount: 0,
     isActive: true,
     requiresComment: false,
-    description: 'Verify employment status, tenure, existing staff loan/advance obligations, and supporting documentation.'
+    description: 'Compulsory loan & advance sign-off from HR Manager.'
   },
   {
     id: 2,
     companyId: 1,
     stageOrder: 2,
-    stageName: 'Finance & Payroll Affordability Review',
-    approverRole: 'Loan Finance Approver',
+    stageName: 'Finance Manager Review',
+    approverRole: 'Finance Manager',
     minAmount: 0,
     isActive: true,
-    requiresComment: true,
-    description: 'Confirm monthly repayment fits within payroll deduction limits and company cashflow.'
-  },
-  {
-    id: 3,
-    companyId: 1,
-    stageOrder: 3,
-    stageName: 'Executive Final Approval',
-    approverRole: 'Loan Executive Approver',
-    minAmount: 250000,
-    isActive: true,
     requiresComment: false,
-    description: 'Final executive sign-off for staff loan and advance requests of 250,000 and above.'
+    description: 'Compulsory loan & advance sign-off from Finance Manager.'
   }
 ];
 
@@ -354,25 +343,104 @@ export const loanWorkflowService = {
       return userLoanRoles.includes(requiredRole as DedicatedLoanApprovalRole);
     }
 
-    // Fallback for legacy stages configured with standard ERP roles
+    // Fallback for stages configured with corporate roles or mandatory approver offices
     if (requiredRole && normalizeRoleName(requiredRole) === normRole) {
       return true;
+    }
+
+    // Also match employee position/role/department against custom mandatory loan approver offices
+    if (requiredRole && actor.userId) {
+      const userRecord = erpStorage.getUsers().find(u => Number(u.id) === Number(actor.userId));
+      const empRecord = erpStorage.getEmployees().find(
+        e =>
+          (userRecord?.employeeId && Number(e.id) === Number(userRecord.employeeId)) ||
+          (userRecord?.email && e.email?.toLowerCase() === userRecord.email.toLowerCase())
+      );
+      if (empRecord) {
+        const reqLower = requiredRole.toLowerCase();
+        const empPos = (empRecord.position || '').toLowerCase();
+        const empRole = (empRecord.role || '').toLowerCase();
+        const empDept = (empRecord.department || '').toLowerCase();
+        if (
+          empPos === reqLower ||
+          empRole === reqLower ||
+          empPos.includes(reqLower) ||
+          empRole.includes(reqLower) ||
+          empDept === reqLower
+        ) {
+          return true;
+        }
+      }
     }
 
     return false;
   },
 
+  canReapproveRejected(
+    record: {
+      status?: string;
+      companyId?: number;
+      currentApproverRole?: string;
+      currentApproverUserId?: number;
+      rejectedByUserId?: number;
+      rejectedByName?: string;
+      approvalHistory?: LoanApprovalHistoryEntry[];
+    },
+    actor: {
+      userId?: number;
+      actorName?: string;
+      role: string;
+      companyId?: number;
+      effectivePermissions?: Record<string, ModuleActionPermissions>;
+    }
+  ): boolean {
+    if (!record || record.status !== 'Rejected') return false;
+    if (normalizeRoleName(actor.role) === 'Super Admin') return true;
+
+    const history = record.approvalHistory || [];
+    let lastRejectedEntry: LoanApprovalHistoryEntry | undefined;
+    for (let i = history.length - 1; i >= 0; i--) {
+      if (history[i].action === 'Rejected') {
+        lastRejectedEntry = history[i];
+        break;
+      }
+    }
+
+    const rejectorUserId = record.rejectedByUserId ?? lastRejectedEntry?.actorUserId;
+    const rejectorName = record.rejectedByName ?? lastRejectedEntry?.actorName;
+
+    if (rejectorUserId && actor.userId) {
+      return Number(rejectorUserId) === Number(actor.userId);
+    }
+    if (rejectorName && actor.actorName) {
+      return rejectorName.trim().toLowerCase() === actor.actorName.trim().toLowerCase();
+    }
+
+    return this.canActorActOnStage(record, actor);
+  },
+
   canUserActOnApplication(
     app: StaffLoanApplication,
-    actor: { userId?: number; role: string; companyId?: number; effectivePermissions?: Record<string, ModuleActionPermissions> }
+    actor: { userId?: number; actorName?: string; role: string; companyId?: number; effectivePermissions?: Record<string, ModuleActionPermissions> }
   ): boolean {
     if (!app || !['Submitted', 'In Review'].includes(app.status)) return false;
     return this.canActorActOnStage(app, actor);
   },
 
+  canUserApproveApplication(
+    app: StaffLoanApplication,
+    actor: { userId?: number; actorName?: string; role: string; companyId?: number; effectivePermissions?: Record<string, ModuleActionPermissions> }
+  ): boolean {
+    if (!app) return false;
+    if (app.status === 'Rejected') {
+      return this.canReapproveRejected(app, actor);
+    }
+    return this.canUserActOnApplication(app, actor);
+  },
+
   canUserActOnAdvance(
     adv: SalaryAdvance,
-    actor: { userId?: number; role: string; companyId?: number; effectivePermissions?: Record<string, ModuleActionPermissions> }
+    actor: { userId?: number; actorName?: string; role: string; companyId?: number; effectivePermissions?: Record<string, ModuleActionPermissions> }
   ): boolean {
     if (!adv || !['Pending', 'In Review'].includes(adv.status)) return false;
 
@@ -390,6 +458,17 @@ export const loanWorkflowService = {
     }
 
     return this.canActorActOnStage(adv, actor);
+  },
+
+  canUserApproveAdvance(
+    adv: SalaryAdvance,
+    actor: { userId?: number; actorName?: string; role: string; companyId?: number; effectivePermissions?: Record<string, ModuleActionPermissions> }
+  ): boolean {
+    if (!adv) return false;
+    if (adv.status === 'Rejected') {
+      return this.canReapproveRejected(adv, actor);
+    }
+    return this.canUserActOnAdvance(adv, actor);
   },
 
   // -------------------------------------------------------------------------
@@ -517,14 +596,25 @@ export const loanWorkflowService = {
     if (idx === -1) return { success: false, error: 'Loan application not found.' };
 
     const app = apps[idx];
-    if (!['Submitted', 'In Review'].includes(app.status)) {
+    const wasRejected = app.status === 'Rejected';
+    if (!['Submitted', 'In Review', 'Rejected'].includes(app.status)) {
       return { success: false, error: `Cannot approve an application in "${app.status}" status.` };
     }
 
-    if (!this.canUserActOnApplication(app, { userId: params.actorUserId, role: params.actorRole, companyId: app.companyId, effectivePermissions: params.effectivePermissions })) {
+    if (
+      !this.canUserApproveApplication(app, {
+        userId: params.actorUserId,
+        actorName: params.actorName,
+        role: params.actorRole,
+        companyId: app.companyId,
+        effectivePermissions: params.effectivePermissions
+      })
+    ) {
       return {
         success: false,
-        error: `Unauthorized: This stage requires the dedicated role "${app.currentApproverRole || 'Assigned Approver'}". Ask Super Admin or an appointed Loan Approval Administrator to assign this role.`
+        error: wasRejected
+          ? 'Only the person who rejected this loan application (or Super Admin) can reconsider and approve it again.'
+          : `Unauthorized: This stage requires the dedicated role "${app.currentApproverRole || 'Assigned Approver'}". Ask Super Admin or an appointed Loan Approval Administrator to assign this role.`
       };
     }
 
@@ -552,13 +642,20 @@ export const loanWorkflowService = {
         actorUserId: params.actorUserId,
         actorName: params.actorName,
         actorRole: actorLoanRoleLabel,
-        comments: (params.comments || '').trim() || `Approved and forwarded to ${nextStage.stageName} (${nextStage.approverRole}).`,
+        comments:
+          (params.comments || '').trim() ||
+          (wasRejected
+            ? `Previously rejected application reconsidered and approved; forwarded to ${nextStage.stageName} (${nextStage.approverRole}).`
+            : `Approved and forwarded to ${nextStage.stageName} (${nextStage.approverRole}).`),
         timestamp: ts
       };
 
       const updatedApp: StaffLoanApplication = {
         ...app,
         status: 'In Review',
+        rejectionReason: undefined,
+        rejectedByUserId: undefined,
+        rejectedByName: undefined,
         currentStageOrder: nextStage.stageOrder,
         currentStageName: nextStage.stageName,
         currentApproverRole: nextStage.approverRole,
@@ -612,13 +709,20 @@ export const loanWorkflowService = {
       actorUserId: params.actorUserId,
       actorName: params.actorName,
       actorRole: actorLoanRoleLabel,
-      comments: (params.comments || '').trim() || `Final approval granted. Active staff loan #${createdLoan.id} created and scheduled for payroll deductions.`,
+      comments:
+        (params.comments || '').trim() ||
+        (wasRejected
+          ? `Previously rejected application reconsidered and granted final approval. Active staff loan #${createdLoan.id} created and scheduled for payroll deductions.`
+          : `Final approval granted. Active staff loan #${createdLoan.id} created and scheduled for payroll deductions.`),
       timestamp: ts
     };
 
     const updatedApp: StaffLoanApplication = {
       ...app,
       status: 'Approved',
+      rejectionReason: undefined,
+      rejectedByUserId: undefined,
+      rejectedByName: undefined,
       currentStageOrder: undefined,
       currentStageName: 'Completed',
       currentApproverRole: undefined,
@@ -782,6 +886,8 @@ export const loanWorkflowService = {
       ...app,
       status: 'Rejected',
       rejectionReason: reason,
+      rejectedByUserId: params.actorUserId,
+      rejectedByName: params.actorName,
       approvalHistory: [...(app.approvalHistory || []), historyEntry],
       updatedAt: ts
     };
@@ -929,17 +1035,27 @@ export const loanWorkflowService = {
     if (idx === -1) return { success: false, error: 'Salary advance request not found.' };
 
     const adv = advances[idx];
-    if (!['Pending', 'In Review'].includes(adv.status)) {
+    const wasRejected = adv.status === 'Rejected';
+    if (!['Pending', 'In Review', 'Rejected'].includes(adv.status)) {
       return { success: false, error: `Cannot approve an advance in "${adv.status}" status.` };
     }
 
     const companyId = adv.companyId || params.companyId;
-    if (!this.canUserActOnAdvance(adv, { userId: params.actorUserId, role: params.actorRole, companyId })) {
+    if (
+      !this.canUserApproveAdvance(adv, {
+        userId: params.actorUserId,
+        actorName: params.actorName,
+        role: params.actorRole,
+        companyId
+      })
+    ) {
       const expectedRole =
         adv.currentApproverRole || this.getApplicableStages(adv.amount, companyId)[0]?.approverRole || 'Loan Eligibility Reviewer';
       return {
         success: false,
-        error: `Unauthorized: This stage requires the dedicated role "${expectedRole}".`
+        error: wasRejected
+          ? 'Only the person who rejected this salary advance (or Super Admin) can reconsider and approve it again.'
+          : `Unauthorized: This stage requires the dedicated role "${expectedRole}".`
       };
     }
 
@@ -969,13 +1085,20 @@ export const loanWorkflowService = {
         actorUserId: params.actorUserId,
         actorName: params.actorName,
         actorRole: actorLoanRoleLabel,
-        comments: (params.comments || '').trim() || `Approved and forwarded to ${nextStage.stageName} (${nextStage.approverRole}).`,
+        comments:
+          (params.comments || '').trim() ||
+          (wasRejected
+            ? `Previously rejected advance reconsidered and approved; forwarded to ${nextStage.stageName} (${nextStage.approverRole}).`
+            : `Approved and forwarded to ${nextStage.stageName} (${nextStage.approverRole}).`),
         timestamp: ts
       };
 
       const updatedAdv: SalaryAdvance = {
         ...adv,
         status: 'In Review',
+        rejectionReason: undefined,
+        rejectedByUserId: undefined,
+        rejectedByName: undefined,
         currentStageOrder: nextStage.stageOrder,
         currentStageName: nextStage.stageName,
         currentApproverRole: nextStage.approverRole,
@@ -997,13 +1120,20 @@ export const loanWorkflowService = {
       actorUserId: params.actorUserId,
       actorName: params.actorName,
       actorRole: actorLoanRoleLabel,
-      comments: (params.comments || '').trim() || `Final approval granted. Salary advance queued for payroll recovery in ${adv.deductionMonth}.`,
+      comments:
+        (params.comments || '').trim() ||
+        (wasRejected
+          ? `Previously rejected advance reconsidered and granted final approval. Queued for payroll recovery in ${adv.deductionMonth}.`
+          : `Final approval granted. Salary advance queued for payroll recovery in ${adv.deductionMonth}.`),
       timestamp: ts
     };
 
     const updatedAdv: SalaryAdvance = {
       ...adv,
       status: 'Approved',
+      rejectionReason: undefined,
+      rejectedByUserId: undefined,
+      rejectedByName: undefined,
       currentStageOrder: undefined,
       currentStageName: 'Completed',
       currentApproverRole: undefined,
@@ -1153,21 +1283,32 @@ export const loanWorkflowService = {
       return { success: false, error: 'Unauthorized: You do not hold the dedicated loan approval role required for this stage.' };
     }
 
+    const applicableStages = this.getApplicableStages(adv.amount, companyId);
+    const currentStageOrder = adv.currentStageOrder || applicableStages[0]?.stageOrder || 1;
+    const currentStageName = adv.currentStageName || applicableStages[0]?.stageName || 'Review Stage';
+    const currentApproverRole = adv.currentApproverRole || applicableStages[0]?.approverRole;
+
     const ts = nowTimestamp();
     const updatedAdv: SalaryAdvance = {
       ...adv,
       status: 'Rejected',
+      currentStageOrder,
+      currentStageName,
+      currentApproverRole,
+      totalStages: adv.totalStages || applicableStages.length,
       rejectionReason: reason,
+      rejectedByUserId: params.actorUserId,
+      rejectedByName: params.actorName,
       approvalHistory: [
         ...(adv.approvalHistory || []),
         {
           id: Date.now(),
-          stageOrder: adv.currentStageOrder || 1,
-          stageName: adv.currentStageName || 'Review Stage',
+          stageOrder: currentStageOrder,
+          stageName: currentStageName,
           action: 'Rejected',
           actorUserId: params.actorUserId,
           actorName: params.actorName,
-          actorRole: adv.currentApproverRole || normalizeRoleName(params.actorRole),
+          actorRole: currentApproverRole || normalizeRoleName(params.actorRole),
           comments: reason,
           timestamp: ts
         }

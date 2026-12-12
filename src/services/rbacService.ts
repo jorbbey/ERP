@@ -535,7 +535,7 @@ export function resolveRolePermissions(
 
   const result: Record<string, ModuleActionPermissions> = {};
   const allowedKeys = new Set<string>(
-    dbDef && Array.isArray(dbDef.moduleKeys) && dbDef.moduleKeys.length > 0
+    dbDef && Array.isArray(dbDef.moduleKeys)
       ? dbDef.moduleKeys
       : defaultDef.moduleKeys
   );
@@ -652,6 +652,20 @@ export function canPerformAction(
   if (!perm) return false;
   if (perm.manage) return true;
   return Boolean(perm[action]);
+}
+
+export function canEditRoleMatrix(
+  actorRole: UserRole | string,
+  effectivePermissions: Record<string, ModuleActionPermissions>
+): boolean {
+  const actor = normalizeRoleName(actorRole);
+  if (actor === 'Super Admin' || actor === 'Managing Director') return true;
+  return (
+    canPerformAction(actor, effectivePermissions, 'roles', 'edit') ||
+    canPerformAction(actor, effectivePermissions, 'roles', 'manage') ||
+    canPerformAction(actor, effectivePermissions, 'users', 'edit') ||
+    canPerformAction(actor, effectivePermissions, 'settings', 'edit')
+  );
 }
 
 export function canAssignRole(actorRole: UserRole | string, targetRole: UserRole | string): boolean {

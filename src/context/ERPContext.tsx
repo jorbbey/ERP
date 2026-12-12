@@ -121,6 +121,7 @@ import {
   resolveEffectivePermissions,
   hasModuleAccess,
   canPerformAction,
+  canEditRoleMatrix,
   canAssignRole,
   canManageUserRecord,
   filterRecordsByCompany
@@ -352,6 +353,8 @@ interface ERPContextType {
   addRequisitionMessage: (requisitionId: number, message: string) => void;
   mandatoryRequisitionOffices: string[];
   updateMandatoryRequisitionOffices: (offices: string[]) => void;
+  mandatoryLoanOffices: string[];
+  updateMandatoryLoanOffices: (offices: string[]) => void;
   dispatchRequests: RequisitionDispatchRequest[];
   createDispatchRequest: (data: Omit<RequisitionDispatchRequest, 'id' | 'requestedAt' | 'status'>) => void;
   executeDispatch: (params: {
@@ -782,6 +785,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [goodsReceivedNotes, setGoodsReceivedNotes] = useState<GoodsReceivedNote[]>(() => erpStorage.getGoodsReceivedNotes());
   const [requisitions, setRequisitions] = useState<Requisition[]>(() => erpStorage.getRequisitions());
   const [mandatoryRequisitionOffices, setMandatoryRequisitionOfficesState] = useState<string[]>(() => erpStorage.getMandatoryRequisitionOffices());
+  const [mandatoryLoanOffices, setMandatoryLoanOfficesState] = useState<string[]>(() => erpStorage.getMandatoryLoanOffices());
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(() => erpStorage.getPurchaseOrders());
 
   const [salaryAdvances, setSalaryAdvances] = useState<SalaryAdvance[]>(() => erpStorage.getSalaryAdvances());
@@ -2050,8 +2054,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     roleId: number,
     updates: { permissions?: Record<string, ModuleActionPermissions>; moduleKeys?: string[]; description?: string }
   ): { success: boolean; error?: string } => {
-    if (!isRealSuperAdmin) {
-      return { success: false, error: 'Only the Super Admin can modify platform role templates.' };
+    const canEdit = isRealSuperAdmin || canEditRoleMatrix(realUserRole, effectivePermissions);
+    if (!canEdit) {
+      return { success: false, error: 'Only authorized administrators can modify role access templates.' };
     }
     const targetRole = roles.find(r => r.id === roleId);
     if (!targetRole) return { success: false, error: 'Role template not found.' };
@@ -2059,13 +2064,24 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, error: 'Super Admin role retains irrevocable platform-wide access.' };
     }
 
+    const sanitizedKeys = updates.moduleKeys
+      ? updates.moduleKeys.filter(k => isRealSuperAdmin || (k !== 'portals' && k !== 'roles'))
+      : targetRole.moduleKeys;
+
+    let sanitizedPerms = updates.permissions ?? targetRole.permissions;
+    if (!isRealSuperAdmin && sanitizedPerms) {
+      sanitizedPerms = { ...sanitizedPerms };
+      delete sanitizedPerms.portals;
+      delete sanitizedPerms.roles;
+    }
+
     const updatedRoles = roles.map(r =>
       r.id === roleId
         ? {
             ...r,
             description: updates.description ?? r.description,
-            moduleKeys: updates.moduleKeys ?? r.moduleKeys,
-            permissions: updates.permissions ?? r.permissions
+            moduleKeys: sanitizedKeys,
+            permissions: sanitizedPerms
           }
         : r
     );
@@ -2079,7 +2095,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       userRole: activeRole,
       module: 'Access Control',
       action: 'Role Template Updated',
-      details: `Updated platform role template "${targetRole.name}" (${(updates.moduleKeys ?? targetRole.moduleKeys).length} modules enabled).`
+      details: `Updated role access template "${targetRole.name}" (${sanitizedKeys.length} modules enabled).`
     });
     return { success: true };
   };
@@ -5219,6 +5235,50 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  // Loan Mandatory Approver Offices Policy
+  const updateMandatoryLoanOffices = (offices: string[]) => {
+    if (
+      !canPerform('settings', 'edit') &&
+      !canPerform('hr', 'manage') &&
+      activeRole !== 'Super Admin' &&
+      activeRole !== 'Managing Director'
+    ) {
+      return;
+    }
+    setMandatoryLoanOfficesState(offices);
+    erpStorage.saveMandatoryLoanOffices(offices);
+
+    const effectiveOffices = offices.length > 0 ? offices : ['HR Manager'];
+    const syncedStages: LoanApprovalStage[] = effectiveOffices.map((office, idx) => ({
+      id: Date.now() + idx + 1,
+      companyId: tenantCompanyId,
+      stageOrder: idx + 1,
+      stageName: `${office} Review`,
+      approverRole: office,
+      minAmount: 0,
+      isActive: true,
+      requiresComment: false,
+      description: `Compulsory loan & advance sign-off from ${office}.`
+    }));
+    const existingStages = erpStorage.getLoanApprovalStages();
+    const otherCompanyStages = existingStages.filter(
+      s => s.companyId && Number(s.companyId) !== Number(tenantCompanyId)
+    );
+    const mergedStages = [...otherCompanyStages, ...syncedStages];
+    erpStorage.saveLoanApprovalStages(mergedStages);
+    setLoanApprovalStages(mergedStages);
+
+    addAuditLog({
+      companyId: tenantCompanyId,
+      userId: currentUser?.id,
+      userName: currentUserName,
+      userRole: activeRole,
+      module: 'Settings',
+      action: 'Loan Approver Policy Updated',
+      details: `Updated mandatory loan approver offices (${offices.length} offices configured: ${offices.join(', ') || 'None'}).`
+    });
+  };
+
   // Payroll Structure & Calculation
   const updatePayrollStructure = (structure: PayrollCalculationStructure) => {
     if (!canPerform('payroll', 'manage') && !canPerform('payroll', 'edit')) return;
@@ -6515,7 +6575,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         payrollStructure,
         updatePayrollStructure,
         mandatoryRequisitionOffices,
-        updateMandatoryRequisitionOffices
+        updateMandatoryRequisitionOffices,
+        mandatoryLoanOffices,
+        updateMandatoryLoanOffices
       }}
     >
       {children}

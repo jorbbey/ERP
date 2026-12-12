@@ -948,6 +948,8 @@ export interface SalaryAdvance {
   infoRequestNote?: string;
   infoResponseNote?: string;
   rejectionReason?: string;
+  rejectedByUserId?: number;
+  rejectedByName?: string;
   finalApprovedBy?: string;
   finalApprovedAt?: string;
   approvalHistory?: LoanApprovalHistoryEntry[];
@@ -1066,6 +1068,8 @@ export interface StaffLoanApplication {
   finalApprovedBy?: string;
   finalApprovedAt?: string;
   rejectionReason?: string;
+  rejectedByUserId?: number;
+  rejectedByName?: string;
   createdAt: string;
   updatedAt?: string;
 }

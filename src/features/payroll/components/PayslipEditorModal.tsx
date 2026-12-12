@@ -35,6 +35,7 @@ import {
   isPayeTaxItem,
   recalculatePayslipTotals
 } from '../../../services/payrollService';
+import { SimplifiedTaxFormulaCard } from './SimplifiedTaxFormulaCard';
 
 interface PayslipEditorModalProps {
   payslip: Payslip | null;
@@ -66,6 +67,7 @@ export const PayslipEditorModal: React.FC<PayslipEditorModalProps> = ({
   const [items, setItems] = useState<PayslipItemBreakdown[]>([]);
   const [notes, setNotes] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [showPayeFormula, setShowPayeFormula] = useState<boolean>(false);
 
   // Quick-add custom line state
   const [newCompName, setNewCompName] = useState('');
@@ -81,6 +83,7 @@ export const PayslipEditorModal: React.FC<PayslipEditorModalProps> = ({
     setItems(ensurePayslipBreakdown(payslip).map((it) => ({ ...it })));
     setNotes(payslip.notes || '');
     setErrorMsg('');
+    setShowPayeFormula(false);
     setNewCompName('');
     setNewCompValue('');
     setNewCompMode('fixed');
@@ -248,7 +251,7 @@ export const PayslipEditorModal: React.FC<PayslipEditorModalProps> = ({
       <Box
         bg="white"
         borderRadius="16px"
-        maxW="760px"
+        maxW={showPayeFormula ? '1060px' : '780px'}
         w="100%"
         p={{ base: 4, sm: 6 }}
         border="1px solid #e2e8f0"
@@ -487,6 +490,14 @@ export const PayslipEditorModal: React.FC<PayslipEditorModalProps> = ({
                   </Box>
                 </Flex>
                 <Flex align="center" gap={3} flexShrink={0}>
+                  <Button
+                    size="2xs"
+                    variant="outline"
+                    colorPalette="blue"
+                    onClick={() => setShowPayeFormula(prev => !prev)}
+                  >
+                    {showPayeFormula ? 'Hide Formula' : 'View Formula'}
+                  </Button>
                   <Box textAlign="right">
                     <Text fontSize="10px" color="#64748b">Eff. Rate</Text>
                     <Text fontSize="xs" fontWeight="bold" fontFamily="mono" color="#334155">
@@ -501,6 +512,15 @@ export const PayslipEditorModal: React.FC<PayslipEditorModalProps> = ({
                   </Box>
                 </Flex>
               </Flex>
+              {showPayeFormula && (
+                <Box mt={3}>
+                  <SimplifiedTaxFormulaCard
+                    compact
+                    currency={currency}
+                    defaultMonthlyGross={Math.round(previewTotals.grossPay)}
+                  />
+                </Box>
+              )}
             </Box>
 
             {editableDeductionIndices.length === 0 ? (

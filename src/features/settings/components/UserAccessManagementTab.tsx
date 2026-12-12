@@ -39,7 +39,9 @@ import { useERP } from '../../../context/ERPContext';
 import {
   ERP_MODULES,
   ALL_USER_ROLES,
+  DEFAULT_ROLE_DEFINITIONS,
   canAssignRole,
+  canEditRoleMatrix,
   canManageUserRecord,
   normalizeRoleName,
   resolveRolePermissions,
@@ -71,6 +73,7 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
     activeCompany,
     roles,
     modulePermissions,
+    effectivePermissions,
     currentUser,
     activeRole,
     canPerform,
@@ -86,6 +89,7 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
 
   const realRole = currentUser ? normalizeRoleName(currentUser.role) : activeRole;
   const isSuperAdmin = realRole === 'Super Admin';
+  const canEditRoles = isSuperAdmin || canEditRoleMatrix(realRole, effectivePermissions);
   const canCreateUsers = isSuperAdmin || canPerform('users', 'create');
   const canEditUsers = isSuperAdmin || canPerform('users', 'edit');
 
@@ -424,7 +428,8 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
   );
 
   const toggleRoleTemplateAction = (modKey: ModuleKey, actionKey: keyof ModuleActionPermissions) => {
-    if (!isSuperAdmin || !selectedRoleTemplate || normalizeRoleName(selectedRoleTemplate.name) === 'Super Admin') return;
+    if (!canEditRoles || !selectedRoleTemplate || normalizeRoleName(selectedRoleTemplate.name) === 'Super Admin') return;
+    if (!isSuperAdmin && (modKey === 'portals' || modKey === 'roles')) return;
     const current = selectedRolePerms[modKey] || { view: false };
     const nextVal = !current[actionKey];
     const nextActions: ModuleActionPermissions = { ...current, [actionKey]: nextVal };
@@ -436,6 +441,14 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
       nextActions.approve = false;
       nextActions.export = false;
       nextActions.manage = false;
+    }
+    if (actionKey === 'manage' && nextVal) {
+      nextActions.view = true;
+      nextActions.create = true;
+      nextActions.edit = true;
+      nextActions.delete = true;
+      nextActions.approve = true;
+      nextActions.export = true;
     }
 
     const updatedPermissions = { ...selectedRolePerms, [modKey]: nextActions };
@@ -449,6 +462,32 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
     });
     if (!res.success) {
       notify({ title: 'Role Update Rejected', description: res.error, type: 'error' });
+    } else {
+      notify({
+        title: 'Role Access Updated',
+        description: `Updated ${selectedRoleTemplate.name} permissions immediately.`,
+        type: 'success',
+      });
+    }
+  };
+
+  const handleResetSelectedRoleDefaults = () => {
+    if (!canEditRoles || !selectedRoleTemplate || normalizeRoleName(selectedRoleTemplate.name) === 'Super Admin') return;
+    const normalized = normalizeRoleName(selectedRoleTemplate.name);
+    const defaultDef = DEFAULT_ROLE_DEFINITIONS.find(r => r.name === normalized);
+    if (!defaultDef) return;
+    const res = updateRoleDefinition(selectedRoleTemplate.id, {
+      moduleKeys: [...defaultDef.moduleKeys],
+      permissions: JSON.parse(JSON.stringify(defaultDef.permissions)),
+    });
+    if (!res.success) {
+      notify({ title: 'Reset Failed', description: res.error, type: 'error' });
+    } else {
+      notify({
+        title: 'Role Reset to Defaults',
+        description: `${selectedRoleTemplate.name} restored to baseline policy permissions.`,
+        type: 'info',
+      });
     }
   };
 
@@ -829,31 +868,38 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
                 Role Baseline Permission Templates
               </Heading>
               <Text fontSize="xs" color="slate.500">
-                {isSuperAdmin
-                  ? 'Select a role to view or customize default module permissions across the platform.'
-                  : 'Inspect the modules assigned to each role. Only Super Admin can alter platform role templates.'}
+                {canEditRoles
+                  ? 'Select a role to view or customize default module permissions across the workspace.'
+                  : 'Inspect the modules assigned to each role.'}
               </Text>
             </Box>
 
-            <select
-              aria-label="Select Role Template"
-              value={selectedRoleTemplate?.id || ''}
-              onChange={e => setSelectedRoleId(Number(e.target.value))}
-              style={{
-                fontSize: '13px',
-                padding: '7px 12px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                background: '#f8fafc',
-                fontWeight: 600,
-              }}
-            >
-              {roles.map(r => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+            <HStack gap={2} wrap="wrap">
+              <select
+                aria-label="Select Role Template"
+                value={selectedRoleTemplate?.id || ''}
+                onChange={e => setSelectedRoleId(Number(e.target.value))}
+                style={{
+                  fontSize: '13px',
+                  padding: '7px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  background: '#f8fafc',
+                  fontWeight: 600,
+                }}
+              >
+                {roles.map(r => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              {canEditRoles && selectedRoleTemplate && normalizeRoleName(selectedRoleTemplate.name) !== 'Super Admin' && (
+                <Button size="xs" variant="outline" onClick={handleResetSelectedRoleDefaults}>
+                  <RotateCcw size={13} /> Reset Defaults
+                </Button>
+              )}
+            </HStack>
           </Flex>
 
           {selectedRoleTemplate && (
@@ -872,7 +918,7 @@ export const UserAccessManagementTab: React.FC<UserAccessManagementTabProps> = (
                 <tbody>
                   {ERP_MODULES.filter(m => isSuperAdmin || !m.superAdminOnly).map(mod => {
                     const p = selectedRolePerms[mod.key] || {};
-                    const editable = isSuperAdmin && normalizeRoleName(selectedRoleTemplate.name) !== 'Super Admin';
+                    const editable = canEditRoles && normalizeRoleName(selectedRoleTemplate.name) !== 'Super Admin';
                     return (
                       <tr key={mod.key} style={{ borderBottom: '1px solid #f1f5f9' }}>
                         <td style={{ padding: '10px', fontWeight: 600, color: '#0f172a' }}>

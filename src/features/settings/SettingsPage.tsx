@@ -66,6 +66,8 @@ export const SettingsPage: React.FC = () => {
     canPerform,
     mandatoryRequisitionOffices,
     updateMandatoryRequisitionOffices,
+    mandatoryLoanOffices,
+    updateMandatoryLoanOffices,
     companyLeavePolicy,
     updateCompanyLeavePolicy
   } = useERP();
@@ -140,6 +142,13 @@ export const SettingsPage: React.FC = () => {
   const [newOfficeInput, setNewOfficeInput] = useState('');
   const [policySavedToast, setPolicySavedToast] = useState(false);
 
+  // Business Policies: Mandatory Loan Approver Offices
+  const [selectedLoanOffices, setSelectedLoanOffices] = useState<string[]>(
+    () => mandatoryLoanOffices || ['HR Manager', 'Finance Manager']
+  );
+  const [newLoanOfficeInput, setNewLoanOfficeInput] = useState('');
+  const [loanPolicySavedToast, setLoanPolicySavedToast] = useState(false);
+
   // Business Policies: Leave Policy
   const [leaveDays, setLeaveDays] = useState<number>(companyLeavePolicy?.defaultAnnualDays ?? 21);
   const [leaveUnit, setLeaveUnit] = useState<'working_days' | 'calendar_days'>(
@@ -155,6 +164,12 @@ export const SettingsPage: React.FC = () => {
       setSelectedOffices(mandatoryRequisitionOffices);
     }
   }, [mandatoryRequisitionOffices]);
+
+  useEffect(() => {
+    if (mandatoryLoanOffices) {
+      setSelectedLoanOffices(mandatoryLoanOffices);
+    }
+  }, [mandatoryLoanOffices]);
 
   useEffect(() => {
     if (companyLeavePolicy) {
@@ -194,6 +209,12 @@ export const SettingsPage: React.FC = () => {
     updateMandatoryRequisitionOffices(selectedOffices);
     setPolicySavedToast(true);
     setTimeout(() => setPolicySavedToast(false), 3500);
+  };
+
+  const handleSaveLoanOfficesPolicy = () => {
+    updateMandatoryLoanOffices(selectedLoanOffices);
+    setLoanPolicySavedToast(true);
+    setTimeout(() => setLoanPolicySavedToast(false), 3500);
   };
 
   const handleSaveLeavePolicy = () => {
@@ -784,6 +805,119 @@ export const SettingsPage: React.FC = () => {
                   ml="auto"
                 >
                   <Save size={14} /> Save Approver Policy
+                </Button>
+              </Flex>
+            )}
+          </Card.Root>
+
+          {/* Company Operational Governance: Mandatory Loan Approver Offices */}
+          <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={6}>
+            <Flex justify="space-between" align={{ sm: 'center' }} direction={{ base: 'column', sm: 'row' }} gap={2} mb={2}>
+              <Flex align="center" gap={2}>
+                <Box p={2} bg="#eff6ff" color="#2563eb" borderRadius="8px">
+                  <ShieldCheck size={20} />
+                </Box>
+                <Box>
+                  <Heading size="sm" color="#0f172a">
+                    Mandatory Loan Approver Offices
+                  </Heading>
+                  <Text fontSize="xs" color="#64748b">
+                    Designate compulsory company offices that must sign off every staff loan and salary advance request across {activeCompany.name}.
+                  </Text>
+                </Box>
+              </Flex>
+              <Badge colorPalette="blue" size="sm">Loan Approval Policy</Badge>
+            </Flex>
+
+            {loanPolicySavedToast && (
+              <Box p={3} mb={4} borderRadius="8px" bg="#f1f5f9" border="1px solid #e2e8f0" color="#0f172a" fontSize="xs" display="flex" alignItems="center" gap={2}>
+                <CheckCircle2 size={16} />
+                <Text fontWeight="medium">Mandatory loan approver offices updated for {activeCompany.name}.</Text>
+              </Box>
+            )}
+
+            <SimpleGrid columns={{ base: 1, sm: 2, lg: 3 }} gap={3} my={4}>
+              {[
+                'HR Manager',
+                'Finance Manager',
+                'Managing Director',
+                'Accountant',
+                'Department Head',
+                'Internal Auditor',
+                ...selectedLoanOffices.filter(o => ![
+                  'HR Manager',
+                  'Finance Manager',
+                  'Managing Director',
+                  'Accountant',
+                  'Department Head',
+                  'Internal Auditor'
+                ].includes(o))
+              ].map(office => {
+                const isMandatory = selectedLoanOffices.includes(office);
+                return (
+                  <Box
+                    key={office}
+                    p={3}
+                    borderRadius="10px"
+                    border={`1.5px solid ${isMandatory ? '#2563eb' : '#e2e8f0'}`}
+                    bg={isMandatory ? '#eff6ff' : '#f8fafc'}
+                    display="flex"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    cursor={canManagePolicy ? 'pointer' : 'default'}
+                    onClick={() => {
+                      if (!canManagePolicy) return;
+                      if (isMandatory) {
+                        setSelectedLoanOffices(prev => prev.filter(o => o !== office));
+                      } else {
+                        setSelectedLoanOffices(prev => [...prev, office]);
+                      }
+                    }}
+                    transition="all 0.15s"
+                  >
+                    <Box>
+                      <Text fontSize="xs" fontWeight="bold" color="#0f172a">{office}</Text>
+                      <Text fontSize="10px" color="#64748b">
+                        {isMandatory ? 'Compulsory Review Gate' : 'Optional Approver'}
+                      </Text>
+                    </Box>
+                    <Badge colorPalette={isMandatory ? 'blue' : 'gray'} size="xs">
+                      {isMandatory ? 'Mandatory' : 'Optional'}
+                    </Badge>
+                  </Box>
+                );
+              })}
+            </SimpleGrid>
+
+            {canManagePolicy && (
+              <Flex gap={2} align="center" wrap="wrap" pt={2} borderTop="1px solid #f1f5f9">
+                <Input
+                  size="sm"
+                  maxW="300px"
+                  placeholder="Add custom office (e.g. Payroll Officer, Credit Lead)"
+                  value={newLoanOfficeInput}
+                  onChange={e => setNewLoanOfficeInput(e.target.value)}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (newLoanOfficeInput.trim() && !selectedLoanOffices.includes(newLoanOfficeInput.trim())) {
+                      setSelectedLoanOffices(prev => [...prev, newLoanOfficeInput.trim()]);
+                      setNewLoanOfficeInput('');
+                    }
+                  }}
+                >
+                  <Plus size={14} /> Add Office
+                </Button>
+                <Button
+                  size="sm"
+                  colorPalette="blue"
+                  onClick={handleSaveLoanOfficesPolicy}
+                  fontWeight="bold"
+                  ml="auto"
+                >
+                  <Save size={14} /> Save Loan Approver Policy
                 </Button>
               </Flex>
             )}

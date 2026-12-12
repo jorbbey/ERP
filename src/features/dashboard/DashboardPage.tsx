@@ -24,7 +24,6 @@ import {
   PlusCircle,
   CheckCircle2,
   Users,
-  Building2,
   Activity,
   Bot,
   Check,
@@ -38,6 +37,7 @@ import {
   CalendarDays,
   MessageSquare
 } from 'lucide-react';
+import logoImg from '../../assets/Minimalist Blue Architectural Growth Logo.png';
 import { HelpTip } from '../../components/common/InfoTooltip';
 import { normalizeRoleName } from '../../services/rbacService';
 import { ensurePayslipBreakdown } from '../../services/payrollService';
@@ -85,6 +85,7 @@ export const DashboardPage: React.FC = () => {
   const normalizedRole = normalizeRoleName(activeRole);
   const isSuperAdmin = normalizeRoleName(currentUser?.role) === 'Super Admin';
   const currency = activeCompany?.currency || '₦';
+  const companyFirstName = (activeCompany?.name || 'Apex').trim().split(/\s+/)[0] || 'Apex';
 
   // Permission gates for dynamic visibility
   const showProjects = canAccessModule('projects');
@@ -143,7 +144,8 @@ export const DashboardPage: React.FC = () => {
     if (!linkedEmployee) return [];
     return payslips
       .filter(s => s.employeeId === linkedEmployee.id && s.sentToPortal)
-      .slice(0, 4);
+      .sort((a, b) => (b.id || 0) - (a.id || 0))
+      .slice(0, 3);
   }, [payslips, linkedEmployee]);
 
   const myLeaveBalance = useMemo(() => {
@@ -153,27 +155,87 @@ export const DashboardPage: React.FC = () => {
 
   const myLoanApplications = useMemo(() => {
     if (!linkedEmployee && !currentUser) return [];
-    return staffLoanApplications.filter(
-      a =>
-        (linkedEmployee && Number(a.employeeId) === Number(linkedEmployee.id)) ||
-        (currentUser?.id && a.applicantUserId && Number(a.applicantUserId) === Number(currentUser.id))
-    );
+    return staffLoanApplications
+      .filter(
+        a =>
+          (linkedEmployee && Number(a.employeeId) === Number(linkedEmployee.id)) ||
+          (currentUser?.id && a.applicantUserId && Number(a.applicantUserId) === Number(currentUser.id))
+      )
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || (b.id || 0) - (a.id || 0))
+      .slice(0, 3);
   }, [staffLoanApplications, linkedEmployee, currentUser]);
 
   const myLoanApprovalsQueue = useMemo(() => {
-    return staffLoanApplications.filter(a =>
-      loanWorkflowService.canUserActOnApplication(a, {
-        userId: currentUser?.id,
-        role: activeRole,
-        effectivePermissions
-      })
-    );
+    return staffLoanApplications
+      .filter(a =>
+        loanWorkflowService.canUserActOnApplication(a, {
+          userId: currentUser?.id,
+          role: activeRole,
+          effectivePermissions
+        })
+      )
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || (b.id || 0) - (a.id || 0))
+      .slice(0, 3);
   }, [staffLoanApplications, currentUser?.id, activeRole, effectivePermissions]);
 
   const myActiveLoans = useMemo(() => {
     if (!linkedEmployee) return [];
-    return employeeLoans.filter(l => Number(l.employeeId) === Number(linkedEmployee.id) && l.status === 'Active');
+    return employeeLoans
+      .filter(l => Number(l.employeeId) === Number(linkedEmployee.id) && l.status === 'Active')
+      .sort((a, b) => (b.id || 0) - (a.id || 0))
+      .slice(0, 3);
   }, [employeeLoans, linkedEmployee]);
+
+  const recentProjects = useMemo(
+    () =>
+      [...projects]
+        .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')) || (b.id || 0) - (a.id || 0))
+        .slice(0, 3),
+    [projects]
+  );
+
+  const recentPendingReqs = useMemo(
+    () =>
+      [...pendingReqs]
+        .sort((a, b) => String(b.requisitionDate || '').localeCompare(String(a.requisitionDate || '')) || (b.id || 0) - (a.id || 0))
+        .slice(0, 3),
+    [pendingReqs]
+  );
+
+  const recentHrApprovals = useMemo(() => {
+    const items = [
+      ...pendingLeaves.map(lv => ({
+        kind: 'leave' as const,
+        id: `lv-${lv.id}`,
+        sortDate: lv.startDate || '',
+        numericId: lv.id || 0,
+        leave: lv
+      })),
+      ...pendingAdvances.map(adv => ({
+        kind: 'advance' as const,
+        id: `adv-${adv.id}`,
+        sortDate: adv.requestDate || '',
+        numericId: adv.id || 0,
+        advance: adv
+      }))
+    ];
+    return items
+      .sort((a, b) => String(b.sortDate).localeCompare(String(a.sortDate)) || b.numericId - a.numericId)
+      .slice(0, 3);
+  }, [pendingLeaves, pendingAdvances]);
+
+  const recentLowStockItems = useMemo(
+    () => [...lowStockItems].sort((a, b) => (b.id || 0) - (a.id || 0)).slice(0, 3),
+    [lowStockItems]
+  );
+
+  const recentBatchRecords = useMemo(
+    () =>
+      [...batchRecords]
+        .sort((a, b) => String(b.batchTime || '').localeCompare(String(a.batchTime || '')) || (b.id || 0) - (a.id || 0))
+        .slice(0, 3),
+    [batchRecords]
+  );
 
   const viewingLoanApp = useMemo(
     () => staffLoanApplications.find(a => a.id === viewingLoanAppId) || null,
@@ -227,7 +289,7 @@ export const DashboardPage: React.FC = () => {
 
     return items
       .sort((a, b) => String(b.time).localeCompare(String(a.time)))
-      .slice(0, 6);
+      .slice(0, 3);
   }, [
     auditLogs,
     projectActivities,
@@ -464,9 +526,16 @@ export const DashboardPage: React.FC = () => {
         <Flex direction={{ base: 'column', lg: 'row' }} justify="space-between" align={{ lg: 'center' }} gap={4}>
           <Box>
             <Flex align="center" gap={2.5} mb={1} wrap="wrap">
-              <Box p={1.5} bg="#eff6ff" color="#2563eb" borderRadius="8px">
-                <Building2 size={20} />
-              </Box>
+              <Flex direction="column" align="center" justify="center" flexShrink={0}>
+                <img
+                  src={logoImg}
+                  alt={`${companyFirstName} Logo`}
+                  style={{ width: '32px', height: '32px', objectFit: 'contain', display: 'block' }}
+                />
+                <Text fontSize="10px" fontWeight="800" color="#0f172a" lineHeight="1" mt="2px">
+                  {companyFirstName}
+                </Text>
+              </Flex>
               <Heading size="lg" color="#0f172a" fontWeight="bold" display="flex" alignItems="center" gap={2}>
                 Dashboard
                 <HelpTip label="Your personalized ERP Dashboard dynamically adapts KPIs, action queues, and activity logs to match your role and granted module permissions." />
@@ -642,12 +711,12 @@ export const DashboardPage: React.FC = () => {
               </Flex>
 
               <Stack gap={3}>
-                {projects.length === 0 ? (
+                {recentProjects.length === 0 ? (
                   <Box py={8} textAlign="center" color="#64748b" fontSize="xs">
                     No active projects registered for {activeCompany.name} yet.
                   </Box>
                 ) : (
-                  projects.slice(0, 4).map(project => (
+                  recentProjects.map(project => (
                     <Box
                       key={project.id}
                       p={3.5}
@@ -710,13 +779,13 @@ export const DashboardPage: React.FC = () => {
                 </Flex>
 
                 <Stack gap={3} mt={3}>
-                  {pendingReqs.length === 0 ? (
+                  {recentPendingReqs.length === 0 ? (
                     <Box py={8} textAlign="center" color="#64748b" fontSize="xs">
                       <CheckCircle2 size={28} color="#2563eb" style={{ margin: '0 auto 8px' }} />
                       All material requests are up to date.
                     </Box>
                   ) : (
-                    pendingReqs.slice(0, 3).map(req => (
+                    recentPendingReqs.map(req => (
                       <Box key={req.id} p={3} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                         <Flex justify="space-between" align="center">
                           <Text fontSize="xs" fontWeight="bold" color="#0f172a" fontFamily="mono">{req.requisitionNo}</Text>
@@ -830,34 +899,35 @@ export const DashboardPage: React.FC = () => {
               </Button>
             </Flex>
             <Stack gap={2.5} mt={3}>
-              {pendingLeaves.length === 0 && pendingAdvances.length === 0 ? (
+              {recentHrApprovals.length === 0 ? (
                 <Box py={6} textAlign="center" color="#64748b" fontSize="xs">
                   <CheckCircle2 size={24} color="#2563eb" style={{ margin: '0 auto 6px' }} />
                   No pending leave or salary advance approvals.
                 </Box>
               ) : (
-                <>
-                  {pendingLeaves.slice(0, 2).map(lv => (
-                    <Box key={lv.id} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
+                recentHrApprovals.map(item =>
+                  item.kind === 'leave' ? (
+                    <Box key={item.id} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                       <Flex justify="space-between" align="center">
-                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">{lv.employeeName}</Text>
-                        <Badge size="xs" colorPalette="blue">{lv.leaveType} Leave</Badge>
+                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">{item.leave.employeeName}</Text>
+                        <Badge size="xs" colorPalette="blue">{item.leave.leaveType} Leave</Badge>
                       </Flex>
-                      <Text fontSize="11px" color="#64748b">{lv.startDate} to {lv.endDate} ({lv.daysCount} days)</Text>
+                      <Text fontSize="11px" color="#64748b">
+                        {item.leave.startDate} to {item.leave.endDate} ({item.leave.daysCount} days)
+                      </Text>
                     </Box>
-                  ))}
-                  {pendingAdvances.slice(0, 2).map(adv => (
-                    <Box key={adv.id} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
+                  ) : (
+                    <Box key={item.id} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                       <Flex justify="space-between" align="center">
-                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">{adv.employeeName}</Text>
+                        <Text fontSize="xs" fontWeight="bold" color="#0f172a">{item.advance.employeeName}</Text>
                         <Badge size="xs" colorPalette="gray">Advance</Badge>
                       </Flex>
                       <Text fontSize="11px" color="#64748b">
-                        {currency}{adv.amount.toLocaleString()} • {adv.reason}
+                        {currency}{item.advance.amount.toLocaleString()} • {item.advance.reason}
                       </Text>
                     </Box>
-                  ))}
-                </>
+                  )
+                )
               )}
             </Stack>
           </Card.Root>
@@ -876,13 +946,13 @@ export const DashboardPage: React.FC = () => {
               </Button>
             </Flex>
             <Stack gap={2.5} mt={3}>
-              {lowStockItems.length === 0 ? (
+              {recentLowStockItems.length === 0 ? (
                 <Box py={6} textAlign="center" color="#64748b" fontSize="xs">
                   <CheckCircle2 size={24} color="#0f172a" style={{ margin: '0 auto 6px' }} />
                   All stock levels are above minimum safety thresholds.
                 </Box>
               ) : (
-                lowStockItems.slice(0, 3).map(item => (
+                recentLowStockItems.map(item => (
                   <Box key={item.id} p={2.5} bg="#fef2f2" borderRadius="10px" border="1px solid #fee2e2">
                     <Flex justify="space-between" align="center">
                       <Box>
@@ -914,7 +984,7 @@ export const DashboardPage: React.FC = () => {
               </Button>
             </Flex>
             <Stack gap={2.5} mt={3}>
-              {batchRecords.slice(0, 3).map(batch => (
+              {recentBatchRecords.map(batch => (
                 <Box key={batch.id} p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                   <Flex justify="space-between" align="center">
                     <Box>
@@ -1007,7 +1077,7 @@ export const DashboardPage: React.FC = () => {
             {myActiveLoans.length > 0 && (
               <Box p={2.5} bg="#f1f5f9" borderRadius="10px" border="1px solid #e2e8f0">
                 <Text fontSize="10px" fontWeight="bold" color="#475569" mb={1}>MY ACTIVE PAYROLL LOANS ({myActiveLoans.length})</Text>
-                {myActiveLoans.slice(0, 2).map(loan => (
+                {myActiveLoans.map(loan => (
                   <Flex key={loan.id} justify="space-between" align="center" fontSize="xs" py={0.5}>
                     <Text color="#0f172a" fontWeight="semibold">{loan.applicationNo || `Loan #${loan.id}`}</Text>
                     <Text color="#0f172a" fontFamily="mono" fontWeight="bold">
@@ -1023,7 +1093,7 @@ export const DashboardPage: React.FC = () => {
                 Submit a staff loan request directly from your account and track approval progress in real time.
               </Text>
             ) : (
-              myLoanApplications.slice(0, 3).map(app => (
+              myLoanApplications.map(app => (
                 <Flex
                   key={app.id}
                   p={2.5}

@@ -41,10 +41,7 @@ import {
   X
 } from 'lucide-react';
 import { loanWorkflowService } from '../../../services/loanWorkflowService';
-import {
-  LoanApplicationsSubTab,
-  LoanApprovalStagesConfigPanel
-} from './LoanApplicationsSubTab';
+import { LoanApplicationsSubTab } from './LoanApplicationsSubTab';
 
 export const AdvancesLoansTab: React.FC = () => {
   const {
@@ -64,12 +61,10 @@ export const AdvancesLoansTab: React.FC = () => {
     currentUser,
     currentUserName,
     activeRole,
-    staffLoanApplications,
-    loanApprovalStages,
-    loanRoleAssignments
+    staffLoanApplications
   } = useERP();
 
-  const [activeSubTab, setActiveSubTab] = useState<'applications' | 'config' | 'advances' | 'loans' | 'history'>('applications');
+  const [activeSubTab, setActiveSubTab] = useState<'applications' | 'advances' | 'loans' | 'history'>('applications');
 
   // Advances Form
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
@@ -327,27 +322,10 @@ export const AdvancesLoansTab: React.FC = () => {
         >
           Payment &amp; Repayment History ({loanPayments.length})
         </Box>
-        <Box
-          as="button"
-          pb={3}
-          fontSize="sm"
-          fontWeight="bold"
-          whiteSpace="nowrap"
-          color={activeSubTab === 'config' ? '#2563eb' : '#64748b'}
-          borderBottom={activeSubTab === 'config' ? '2px solid #2563eb' : 'none'}
-          mb="-2px"
-          cursor="pointer"
-          onClick={() => setActiveSubTab('config')}
-        >
-          Loan Roles &amp; Approval Chain ({loanRoleAssignments.length} roles · {loanApprovalStages.filter(s => s.isActive).length} stages)
-        </Box>
       </Flex>
 
       {/* Sub-Tab 0: Staff Loan Applications & Multi-Stage Approval Queue */}
       {activeSubTab === 'applications' && <LoanApplicationsSubTab />}
-
-      {/* Sub-Tab 0B: Configurable Loan Approval Stages & Dedicated Roles */}
-      {activeSubTab === 'config' && <LoanApprovalStagesConfigPanel />}
 
       {/* Sub-Tab 1: Salary Advances (Requisition-Style Dedicated Loan Approval Workflow) */}
       {activeSubTab === 'advances' && (
@@ -423,9 +401,18 @@ export const AdvancesLoansTab: React.FC = () => {
                     return filteredAdvances.map(adv => {
                       const canAct = loanWorkflowService.canUserActOnAdvance(adv, {
                         userId: currentUser?.id,
+                        actorName: currentUserName,
                         role: activeRole,
                         companyId: activeCompany.id
                       });
+                      const canReapprove =
+                        adv.status === 'Rejected' &&
+                        loanWorkflowService.canUserApproveAdvance(adv, {
+                          userId: currentUser?.id,
+                          actorName: currentUserName,
+                          role: activeRole,
+                          companyId: activeCompany.id
+                        });
                       const stages = loanWorkflowService.getApplicableStages(adv.amount, adv.companyId || activeCompany.id);
                       const fallbackStage = stages[0];
                       return (
@@ -447,7 +434,12 @@ export const AdvancesLoansTab: React.FC = () => {
                             {adv.status === 'Approved' ? (
                               <Text fontSize="xs" color="#15803d" fontWeight="semibold">Final Approved</Text>
                             ) : adv.status === 'Rejected' ? (
-                              <Text fontSize="xs" color="#64748b">Closed (Rejected)</Text>
+                              <Box>
+                                <Text fontSize="xs" color="#dc2626" fontWeight="semibold">Rejected</Text>
+                                {canReapprove && (
+                                  <Text fontSize="10px" color="#2563eb">Can be re-approved by you</Text>
+                                )}
+                              </Box>
                             ) : (
                               <Box>
                                 <Text fontSize="xs" fontWeight="semibold" color="#0f172a">
@@ -480,8 +472,8 @@ export const AdvancesLoansTab: React.FC = () => {
                           <Table.Cell textAlign="right">
                             <Button
                               size="xs"
-                              variant={canAct ? 'solid' : 'outline'}
-                              colorPalette={canAct ? 'blue' : 'gray'}
+                              variant={canAct || canReapprove ? 'solid' : 'outline'}
+                              colorPalette={canAct || canReapprove ? 'blue' : 'gray'}
                               onClick={() => {
                                 setSelectedAdvanceId(adv.id);
                                 setAdvanceReviewComment('');
@@ -489,7 +481,7 @@ export const AdvancesLoansTab: React.FC = () => {
                                 setAdvanceFeedback(null);
                               }}
                             >
-                              <Eye size={13} /> {canAct ? 'Review & Decide' : 'View Trail'}
+                              <Eye size={13} /> {canAct ? 'Review & Decide' : canReapprove ? 'Re-Approve' : 'View Trail'}
                             </Button>
                           </Table.Cell>
                         </Table.Row>
@@ -1478,9 +1470,18 @@ export const AdvancesLoansTab: React.FC = () => {
         const currentStageOrder = selectedAdvance.currentStageOrder || applicableStages[0]?.stageOrder || 1;
         const canAct = loanWorkflowService.canUserActOnAdvance(selectedAdvance, {
           userId: currentUser?.id,
+          actorName: currentUserName,
           role: activeRole,
           companyId: activeCompany.id
         });
+        const canReapproveAdvance =
+          selectedAdvance.status === 'Rejected' &&
+          loanWorkflowService.canUserApproveAdvance(selectedAdvance, {
+            userId: currentUser?.id,
+            actorName: currentUserName,
+            role: activeRole,
+            companyId: activeCompany.id
+          });
         const isApplicant =
           (currentUser?.employeeId && Number(selectedAdvance.employeeId) === Number(currentUser.employeeId)) ||
           (currentUser?.id && selectedAdvance.applicantUserId && Number(selectedAdvance.applicantUserId) === Number(currentUser.id));
@@ -1673,19 +1674,37 @@ export const AdvancesLoansTab: React.FC = () => {
                   </Box>
                 )}
 
-                {canAct && (
+                {(canAct || canReapproveAdvance) && (
                   <Box p={4} bg="#eff6ff" border="1px solid #93c5fd" borderRadius="12px">
-                    <Flex align="center" gap={2} mb={2} color="#1e40af">
-                      <ShieldCheck size={16} />
-                      <Text fontSize="xs" fontWeight="bold">
-                        DEDICATED ROLE DECISION — {selectedAdvance.currentStageName || applicableStages[0]?.stageName} ({selectedAdvance.currentApproverRole || applicableStages[0]?.approverRole})
-                      </Text>
+                    <Flex align="center" gap={2} mb={2} color="#1e40af" justify="space-between" wrap="wrap">
+                      <Flex align="center" gap={2}>
+                        <ShieldCheck size={16} />
+                        <Text fontSize="xs" fontWeight="bold">
+                          {canReapproveAdvance
+                            ? `RECONSIDER REJECTED ADVANCE — ${selectedAdvance.currentStageName || applicableStages[0]?.stageName} (${selectedAdvance.currentApproverRole || activeRole})`
+                            : `DEDICATED ROLE DECISION — ${selectedAdvance.currentStageName || applicableStages[0]?.stageName} (${selectedAdvance.currentApproverRole || applicableStages[0]?.approverRole})`}
+                        </Text>
+                      </Flex>
+                      {canReapproveAdvance && (
+                        <Badge size="xs" colorPalette="blue" variant="subtle">
+                          Re-Approval Enabled
+                        </Badge>
+                      )}
                     </Flex>
+                    {canReapproveAdvance && selectedAdvance.rejectionReason && (
+                      <Text fontSize="11px" color="#475569" mb={2.5} bg="white" p={2} borderRadius="6px" border="1px solid #e2e8f0">
+                        <strong>Previous Rejection Note{selectedAdvance.rejectedByName ? ` (${selectedAdvance.rejectedByName})` : ''}:</strong> {selectedAdvance.rejectionReason}
+                      </Text>
+                    )}
                     <Textarea
                       size="sm"
                       bg="white"
                       rows={2}
-                      placeholder="Enter approval remarks, requested clarification, or rejection reason..."
+                      placeholder={
+                        canReapproveAdvance
+                          ? 'Enter reconsideration or re-approval remarks...'
+                          : 'Enter approval remarks, requested clarification, or rejection reason...'
+                      }
                       value={advanceReviewComment}
                       onChange={e => setAdvanceReviewComment(e.target.value)}
                       mb={3}
@@ -1694,15 +1713,23 @@ export const AdvancesLoansTab: React.FC = () => {
                       <Button size="sm" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} onClick={() => handleAdvanceDecision('approve')}>
                         <CheckCircle2 size={14} />
                         {currentStageOrder === applicableStages[applicableStages.length - 1]?.stageOrder
-                          ? 'Final Approve Advance'
+                          ? canReapproveAdvance
+                            ? 'Re-Approve Advance'
+                            : 'Final Approve Advance'
+                          : canReapproveAdvance
+                          ? 'Re-Approve & Forward Stage'
                           : 'Approve & Forward Stage'}
                       </Button>
-                      <Button size="sm" variant="outline" colorPalette="blue" bg="white" onClick={() => handleAdvanceDecision('info')}>
-                        <HelpCircle size={14} /> Request Additional Info
-                      </Button>
-                      <Button size="sm" variant="outline" borderColor="#ef4444" color="#dc2626" bg="white" _hover={{ bg: '#fef2f2' }} onClick={() => handleAdvanceDecision('reject')}>
-                        <XCircle size={14} /> Reject Advance
-                      </Button>
+                      {!canReapproveAdvance && (
+                        <>
+                          <Button size="sm" variant="outline" colorPalette="blue" bg="white" onClick={() => handleAdvanceDecision('info')}>
+                            <HelpCircle size={14} /> Request Additional Info
+                          </Button>
+                          <Button size="sm" variant="outline" borderColor="#ef4444" color="#dc2626" bg="white" _hover={{ bg: '#fef2f2' }} onClick={() => handleAdvanceDecision('reject')}>
+                            <XCircle size={14} /> Reject Advance
+                          </Button>
+                        </>
+                      )}
                     </Flex>
                   </Box>
                 )}
