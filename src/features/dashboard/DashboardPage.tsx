@@ -52,7 +52,6 @@ export const DashboardPage: React.FC = () => {
     companies,
     users,
     currentUser,
-    currentUserName,
     activeRole,
     canAccessModule,
     canPerform,
@@ -306,30 +305,6 @@ export const DashboardPage: React.FC = () => {
     canAccessModule
   ]);
 
-  // Dynamic role description
-  const roleHeadline = useMemo(() => {
-    if (isSuperAdmin) return 'Platform-wide governance, multi-company operations, and live security oversight.';
-    switch (normalizedRole) {
-      case 'Managing Director':
-        return 'Executive KPIs, project delivery progress, approval queues, and financial health.';
-      case 'Finance Manager':
-      case 'Accountant':
-        return 'Payroll runs, budget utilization, pending requisition sign-offs, and ledger activity.';
-      case 'HR Manager':
-        return 'Workforce overview, pending leave & salary advance requests, and payroll readiness.';
-      case 'Procurement Officer':
-        return 'Open purchase orders, low-stock alerts, and material requisition fulfillment.';
-      case 'Storekeeper':
-        return 'Warehouse stock levels, low-stock reorder alerts, and pending material dispatches.';
-      case 'Project Manager':
-      case 'Site Engineer':
-      case 'Site Quantity Surveyor':
-        return 'Active construction sites, BOQ/progress tracking, material requisitions, and concrete batching.';
-      default:
-        return 'Your personalized workspace showing permitted modules, recent activity, and personal records.';
-    }
-  }, [isSuperAdmin, normalizedRole]);
-
   // Build role-appropriate KPI cards
   const kpiCards = useMemo(() => {
     const cards: Array<{
@@ -525,7 +500,7 @@ export const DashboardPage: React.FC = () => {
       <Card.Root bg="#ffffff" borderRadius="16px" boxShadow="0 1px 3px 0 rgba(0, 0, 0, 0.05)" border="1px solid #e2e8f0" p={{ base: 4, md: 6 }}>
         <Flex direction={{ base: 'column', lg: 'row' }} justify="space-between" align={{ lg: 'center' }} gap={4}>
           <Box>
-            <Flex align="center" gap={2.5} mb={1} wrap="wrap">
+            <Flex align="center" gap={2.5} wrap="wrap">
               <Flex direction="column" align="center" justify="center" flexShrink={0}>
                 <img
                   src={logoImg}
@@ -547,9 +522,6 @@ export const DashboardPage: React.FC = () => {
                 {normalizedRole}
               </Badge>
             </Flex>
-            <Text fontSize="xs" color="#64748b" maxW="740px">
-              Welcome back{currentUserName ? `, ${currentUserName}` : ''}. {roleHeadline}
-            </Text>
           </Box>
 
           {/* Dynamic Quick Action Launchpad (Permission-Gated) */}
