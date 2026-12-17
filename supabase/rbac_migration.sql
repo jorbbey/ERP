@@ -88,7 +88,7 @@ BEGIN
     SELECT id INTO default_cid FROM public.companies ORDER BY id LIMIT 1;
     IF default_cid IS NULL THEN
         INSERT INTO public.companies (id, name, code, currency, address, is_active)
-        VALUES (1, 'Apex Construction & Civil Works Ltd', 'APEX-CIVIL', '₦', 'Victoria Island, Lagos, Nigeria', true)
+        VALUES (1, 'Civanta Construction & Civil Works Ltd', 'CIVANTA-CIVIL', '₦', 'Victoria Island, Lagos, Nigeria', true)
         ON CONFLICT (id) DO NOTHING;
         default_cid := 1;
     END IF;
@@ -383,22 +383,22 @@ ON CONFLICT (name) DO UPDATE SET
 
 -- Seed initial ERP user profiles for seeded companies (if not already present)
 INSERT INTO public.users (company_id, employee_id, name, email, phone, role, status)
-SELECT 1, NULL, 'System Super Admin', 'admin@apexconstruction.ng', '+234 800 000 0001', 'Super Admin', 'active'
-WHERE NOT EXISTS (SELECT 1 FROM public.users WHERE lower(email) = 'admin@apexconstruction.ng');
+SELECT 1, NULL, 'System Super Admin', 'admin@civantaconstruction.ng', '+234 800 000 0001', 'Super Admin', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM public.users WHERE lower(email) = 'admin@civantaconstruction.ng');
 
 INSERT INTO public.users (company_id, employee_id, name, email, phone, role, status)
 SELECT e.company_id, e.id, e.name, lower(e.email), e.phone, e.role, 'active'
 FROM public.employees e
 WHERE e.company_id = 1
   AND lower(e.email) IN (
-    'j.adebayo@apexconstruction.ng',
-    'c.okon@apexconstruction.ng',
-    'b.sanusi@apexconstruction.ng',
-    'i.musa@apexconstruction.ng',
-    'z.abubakar@apexconstruction.ng',
-    'a.okafor@apexconstruction.ng',
-    'f.umar@apexconstruction.ng',
-    'f.oladipo@apexconstruction.ng'
+    'j.adebayo@civantaconstruction.ng',
+    'c.okon@civantaconstruction.ng',
+    'b.sanusi@civantaconstruction.ng',
+    'i.musa@civantaconstruction.ng',
+    'z.abubakar@civantaconstruction.ng',
+    'a.okafor@civantaconstruction.ng',
+    'f.umar@civantaconstruction.ng',
+    'f.oladipo@civantaconstruction.ng'
   )
   AND NOT EXISTS (SELECT 1 FROM public.users u WHERE lower(u.email) = lower(e.email));
 

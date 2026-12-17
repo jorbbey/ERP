@@ -1,5 +1,5 @@
 import { getSupabase, getSupabaseConfig } from './supabaseClient';
-import { erpStorage } from './erpStorage';
+import { erpStorage, normalizeBrandCompany } from './erpStorage';
 import { canPerformAction, normalizeRoleName } from './rbacService';
 import type { ModuleActionPermissions, ModuleKey } from '../types';
 
@@ -1837,7 +1837,7 @@ export const supabaseService = {
         needsCompanyOnboarding: Boolean(data.needs_company_onboarding),
         user: data.user ? mapRowFromDb(data.user) : undefined,
         employee: data.employee ? mapRowFromDb(data.employee) : undefined,
-        company: data.company ? mapRowFromDb(data.company) : undefined,
+        company: data.company ? normalizeBrandCompany(mapRowFromDb(data.company)) : undefined,
         roleDefinition: data.role_definition ? mapRowFromDb(data.role_definition) : undefined,
         modulePermissions: mappedPerms,
         permissions: mappedPerms
@@ -1945,7 +1945,28 @@ export const supabaseService = {
         console.warn(`Supabase fetch failed for "${tableName}":`, error.message);
         return null;
       }
-      const rows = ((data || []) as Record<string, any>[]).map((row) => mapRowFromDb<T>(row));
+      const mappedRows = ((data || []) as Record<string, any>[]).map((row) => mapRowFromDb<T>(row));
+      const rows = tableName === 'companies'
+        ? mappedRows.map((row: any) => {
+            const normalized = normalizeBrandCompany(row);
+            if (
+              activeAuthContext?.hasRealSession &&
+              isWritePermittedForStorageKey('companies') &&
+              (normalized.name !== row.name || normalized.code !== row.code)
+            ) {
+              void supabase
+                .from('companies')
+                .update({
+                  name: normalized.name,
+                  code: normalized.code,
+                  email: normalized.email,
+                  website: normalized.website
+                })
+                .eq('id', row.id);
+            }
+            return normalized as T;
+          })
+        : mappedRows;
       const ids = new Set<string | number>(
         (data || []).map((row: any) => row[pkField]).filter((id: any) => id !== undefined && id !== null)
       );

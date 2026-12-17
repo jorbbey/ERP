@@ -184,7 +184,7 @@ export const PreviewPublicPage: React.FC = () => {
               <Flex justify="space-between" align="center" mb={6} pb={4} borderBottom="1px solid #f1f5f9">
                 <Box>
                   <Heading size="md" color="#0f172a" fontWeight="bold">Executive Group Performance Dashboard</Heading>
-                  <Text fontSize="xs" color="#64748b">Active Entity: {activeCompany?.name || 'Apex Construction'} • 4 Active Heavy Sites</Text>
+                  <Text fontSize="xs" color="#64748b">Active Entity: {activeCompany?.name || 'Civanta Construction'} • 4 Active Heavy Sites</Text>
                 </Box>
                 <Button size="xs" bg="#2563eb" color="white" onClick={() => navigate('/login?mode=signup')} h="32px" px={3}>
                   Launch Software <ExternalLink size={12} />

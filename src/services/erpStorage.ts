@@ -146,7 +146,7 @@ import {
   initialModulePermissions
 } from '../mock/initialData';
 
-const STORAGE_VERSION = 'v4_safe_sync';
+const STORAGE_VERSION = 'v5_civanta_brand';
 
 function getStored<T>(key: string, defaultVal: T): T {
   try {
@@ -191,9 +191,27 @@ function setStored<T>(key: string, val: T): void {
   }
 }
 
+export function normalizeBrandCompany<T extends Partial<Company>>(company: T): T {
+  if (!company || typeof company !== 'object') return company;
+  const next = { ...company };
+  if (typeof next.name === 'string' && /\bapex\b/i.test(next.name)) {
+    next.name = next.name.replace(/\bapex\b/gi, 'Civanta');
+  }
+  if (typeof next.code === 'string' && next.code.toUpperCase() === 'APEX-CIVIL') {
+    next.code = 'CIVANTA-CIVIL';
+  }
+  if (typeof next.email === 'string' && /apexconstruction\.ng/i.test(next.email)) {
+    next.email = next.email.replace(/apexconstruction\.ng/gi, 'civantaconstruction.ng');
+  }
+  if (typeof next.website === 'string' && /apexconstruction\.ng/i.test(next.website)) {
+    next.website = next.website.replace(/apexconstruction\.ng/gi, 'civantaconstruction.ng');
+  }
+  return next;
+}
+
 export const erpStorage = {
-  getCompanies: () => getStored<Company[]>('companies', initialCompanies),
-  saveCompanies: (c: Company[]) => setStored('companies', c),
+  getCompanies: () => getStored<Company[]>('companies', initialCompanies).map(normalizeBrandCompany),
+  saveCompanies: (c: Company[]) => setStored('companies', c.map(normalizeBrandCompany)),
 
   getActiveCompanyId: () => getStored<number>('active_company_id', initialCompanies[0].id),
   saveActiveCompanyId: (id: number) => setStored('active_company_id', id),

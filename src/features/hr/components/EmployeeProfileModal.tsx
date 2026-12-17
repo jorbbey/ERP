@@ -321,7 +321,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     </Flex>
                     <Flex justify="space-between" py={1} borderBottom="1px solid #f1f5f9">
                       <Text color="#64748b">Pension Fund (PFA):</Text>
-                      <Text fontWeight="semibold" color="#0f172a">{employee.pfa || 'Apex Pension Trust'}</Text>
+                      <Text fontWeight="semibold" color="#0f172a">{employee.pfa || 'Civanta Pension Trust'}</Text>
                     </Flex>
                     <Flex justify="space-between" py={1}>
                       <Text color="#64748b">Emergency Contact:</Text>

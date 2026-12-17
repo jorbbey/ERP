@@ -153,7 +153,7 @@ export default function App() {
             <Route path="/signup" element={<LoginPage />} />
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<ModuleGuard moduleKey="dashboard" moduleName="Dashboard"><DashboardPage /></ModuleGuard>} />
-              <Route path="/assistant" element={<ModuleGuard moduleKey="assistant" moduleName="ERP Assistant"><AIAssistantPage /></ModuleGuard>} />
+              <Route path="/assistant" element={<ModuleGuard moduleKey="assistant" moduleName="Civanta Assistant"><AIAssistantPage /></ModuleGuard>} />
               <Route path="/projects" element={<ModuleGuard moduleKey="projects" moduleName="Projects & Sites"><ProjectsPage /></ModuleGuard>} />
               <Route path="/projects/new" element={<ModuleGuard moduleKey="projects" moduleName="Create Project"><ProjectCreatePage /></ModuleGuard>} />
               <Route path="/projects/:id" element={<ModuleGuard moduleKey="projects" moduleName="Project Management"><ProjectDetailPage /></ModuleGuard>} />
@@ -171,7 +171,7 @@ export default function App() {
               <Route path="/workflow" element={<ModuleGuard moduleKey="workflow" moduleName="Approval Workflows"><WorkflowPage /></ModuleGuard>} />
               <Route path="/portals" element={<ModuleGuard moduleKey="portals" moduleName="Role Portals Hub"><PortalsPage /></ModuleGuard>} />
               <Route path="/audit-logs" element={<ModuleGuard moduleKey={['audit_logs', 'settings']} moduleName="Audit Logs"><AuditLogsPage /></ModuleGuard>} />
-              <Route path="/settings" element={<ModuleGuard moduleKey={['settings', 'users', 'roles']} moduleName="ERP Settings & Access Control"><SettingsPage /></ModuleGuard>} />
+              <Route path="/settings" element={<ModuleGuard moduleKey={['settings', 'users', 'roles']} moduleName="Civanta Settings & Access Control"><SettingsPage /></ModuleGuard>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

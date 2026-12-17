@@ -1489,21 +1489,21 @@ CREATE INDEX IF NOT EXISTS idx_fuel_consumptions_project ON public.fuel_consumpt
 
 INSERT INTO public.companies (id, name, code, currency, theme_color, address, tax_number, phone, email, is_active)
 VALUES 
-(1, 'Apex Construction & Civil Works Ltd', 'APEX-CIVIL', '₦', '#0284c7', 'Plot 14 Victoria Island Commercial Corridor, Lagos, Nigeria', 'TIN-8849201-NG', '+234 803 234 8900', 'info@apexconstruction.ng', true),
+(1, 'Civanta Construction & Civil Works Ltd', 'CIVANTA-CIVIL', '₦', '#0284c7', 'Plot 14 Victoria Island Commercial Corridor, Lagos, Nigeria', 'TIN-8849201-NG', '+234 803 234 8900', 'info@civantaconstruction.ng', true),
 (2, 'BuildCraft Infrastructure Nigeria Ltd', 'BC-INFRA', '₦', '#059669', 'Plot 12 Central Business District, Abuja, Nigeria', 'TIN-9920144-NG', '+234 802 794 6091', 'contact@buildcraft-infra.ng', true),
 (3, 'Metro Ready-Mix Concrete & Materials Ltd', 'METRO-RMC', '₦', '#d97706', 'Batching Plant Yard 7, Ibeju-Lekki Expressway, Lagos, Nigeria', 'TIN-3301982-NG', '+234 805 891 4455', 'dispatch@metrormc.ng', true)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.employees (id, company_id, code, first_name, last_name, name, email, phone, department, position, role, salary, hire_date, status, bank_name, account_number)
 VALUES
-(1, 1, 'EMP-001', 'John', 'Adebayo', 'John Adebayo', 'j.adebayo@apexconstruction.ng', '+234 803 291 2831', 'Executive Directorate', 'Managing Director', 'Managing Director', 1250000.00, '2021-03-15', 'Active', 'First Bank of Nigeria', '1098234812'),
-(2, 1, 'EMP-002', 'Chioma', 'Okon', 'Chioma Okon', 'c.okon@apexconstruction.ng', '+234 802 419 8821', 'Civil Engineering & Construction', 'Senior Site Engineer', 'Site Engineer', 680000.00, '2022-06-01', 'Active', 'Zenith Bank PLC', '4481920381'),
-(3, 1, 'EMP-003', 'Babajide', 'Sanusi', 'Babajide Sanusi', 'b.sanusi@apexconstruction.ng', '+234 812 619 4412', 'Commercial & Cost Management', 'Lead Quantity Surveyor', 'Site Quantity Surveyor', 620000.00, '2022-09-12', 'Active', 'Guaranty Trust Bank (GTBank)', '5581920391'),
-(4, 1, 'EMP-004', 'Ibrahim', 'Musa', 'Ibrahim Musa', 'i.musa@apexconstruction.ng', '+234 814 319 9134', 'Procurement & Stores', 'Chief Procurement Officer', 'Procurement Officer', 540000.00, '2023-01-10', 'Active', 'Access Bank PLC', '3391820394'),
-(5, 1, 'EMP-005', 'Zainab', 'Abubakar', 'Zainab Abubakar', 'z.abubakar@apexconstruction.ng', '+234 809 819 3382', 'Finance & Accounts', 'Head of Finance & Accounts', 'Finance Manager', 890000.00, '2021-08-20', 'Active', 'Standard Chartered Nigeria', '9981293810'),
-(6, 1, 'EMP-006', 'Amara', 'Okafor', 'Amara Okafor', 'a.okafor@apexconstruction.ng', '+234 818 519 7711', 'Human Resources & Admin', 'HR & Personnel Manager', 'HR Manager', 710000.00, '2022-02-14', 'Active', 'United Bank for Africa (UBA)', '8819203912'),
-(7, 1, 'EMP-007', 'Farouk', 'Umar', 'Farouk Umar', 'f.umar@apexconstruction.ng', '+234 807 419 5567', 'Finance & Accounts', 'Senior Project Accountant', 'Accountant', 580000.00, '2023-04-18', 'Active', 'Fidelity Bank Nigeria', '1192837465'),
-(8, 1, 'EMP-008', 'Femi', 'Oladipo', 'Femi Oladipo', 'f.oladipo@apexconstruction.ng', '+234 813 919 6632', 'Civil Engineering & Construction', 'Field Works Coordinator', 'Staff', 380000.00, '2023-08-01', 'Active', 'First Bank of Nigeria', '7781920381')
+(1, 1, 'EMP-001', 'John', 'Adebayo', 'John Adebayo', 'j.adebayo@civantaconstruction.ng', '+234 803 291 2831', 'Executive Directorate', 'Managing Director', 'Managing Director', 1250000.00, '2021-03-15', 'Active', 'First Bank of Nigeria', '1098234812'),
+(2, 1, 'EMP-002', 'Chioma', 'Okon', 'Chioma Okon', 'c.okon@civantaconstruction.ng', '+234 802 419 8821', 'Civil Engineering & Construction', 'Senior Site Engineer', 'Site Engineer', 680000.00, '2022-06-01', 'Active', 'Zenith Bank PLC', '4481920381'),
+(3, 1, 'EMP-003', 'Babajide', 'Sanusi', 'Babajide Sanusi', 'b.sanusi@civantaconstruction.ng', '+234 812 619 4412', 'Commercial & Cost Management', 'Lead Quantity Surveyor', 'Site Quantity Surveyor', 620000.00, '2022-09-12', 'Active', 'Guaranty Trust Bank (GTBank)', '5581920391'),
+(4, 1, 'EMP-004', 'Ibrahim', 'Musa', 'Ibrahim Musa', 'i.musa@civantaconstruction.ng', '+234 814 319 9134', 'Procurement & Stores', 'Chief Procurement Officer', 'Procurement Officer', 540000.00, '2023-01-10', 'Active', 'Access Bank PLC', '3391820394'),
+(5, 1, 'EMP-005', 'Zainab', 'Abubakar', 'Zainab Abubakar', 'z.abubakar@civantaconstruction.ng', '+234 809 819 3382', 'Finance & Accounts', 'Head of Finance & Accounts', 'Finance Manager', 890000.00, '2021-08-20', 'Active', 'Standard Chartered Nigeria', '9981293810'),
+(6, 1, 'EMP-006', 'Amara', 'Okafor', 'Amara Okafor', 'a.okafor@civantaconstruction.ng', '+234 818 519 7711', 'Human Resources & Admin', 'HR & Personnel Manager', 'HR Manager', 710000.00, '2022-02-14', 'Active', 'United Bank for Africa (UBA)', '8819203912'),
+(7, 1, 'EMP-007', 'Farouk', 'Umar', 'Farouk Umar', 'f.umar@civantaconstruction.ng', '+234 807 419 5567', 'Finance & Accounts', 'Senior Project Accountant', 'Accountant', 580000.00, '2023-04-18', 'Active', 'Fidelity Bank Nigeria', '1192837465'),
+(8, 1, 'EMP-008', 'Femi', 'Oladipo', 'Femi Oladipo', 'f.oladipo@civantaconstruction.ng', '+234 813 919 6632', 'Civil Engineering & Construction', 'Field Works Coordinator', 'Staff', 380000.00, '2023-08-01', 'Active', 'First Bank of Nigeria', '7781920381')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.customers (id, customer_code, company_name, contact_person, email, phone, address, balance, status)

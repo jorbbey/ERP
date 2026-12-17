@@ -187,7 +187,7 @@ export const WorkflowPublicPage: React.FC = () => {
               Rigorous Civil Workflows. Zero Approvals Slipping Through The Cracks.
             </Heading>
             <Text fontSize={{ base: 'md', md: 'lg' }} color="#cbd5e1" mt={4} lineHeight="relaxed">
-              Eliminate corruption, material leakage, and uncertified expenses. Apex Construct automates the end-to-end lifecycle from initial site request to final corporate financial disbursement.
+              Eliminate corruption, material leakage, and uncertified expenses. Civanta automates the end-to-end lifecycle from initial site request to final corporate financial disbursement.
             </Text>
 
             <Flex gap={3.5} wrap="wrap" justify="center" mt={7}>

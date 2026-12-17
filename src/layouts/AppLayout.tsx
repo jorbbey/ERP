@@ -88,7 +88,8 @@ export const AppLayout: React.FC = () => {
     currentUser && normalizeRoleName(currentUser.role) === 'Super Admin'
   );
   const safeHomeRoute = getDefaultLandingRoute(activeRole, effectivePermissions);
-  const companyFirstName = (activeCompany?.name || 'Apex').trim().split(/\s+/)[0] || 'Apex';
+  const companyFirstName = (activeCompany?.name || 'Civanta').trim().split(/\s+/)[0] || 'Civanta';
+  const companyLogoSrc = activeCompany?.logoPath || logoImg;
 
   // Enforce authentication & recovery flow on all protected ERP routes
   useEffect(() => {
@@ -147,9 +148,9 @@ export const AppLayout: React.FC = () => {
         { 
           path: '/assistant', 
           moduleKey: 'assistant',
-          label: 'ERP Assistant', 
+          label: 'Civanta Assistant', 
           subtitle: 'Ask questions in plain English',
-          tip: 'Query project financials, requisitions, staff rosters, and stock metrics across your ERP workspace.',
+          tip: 'Query project financials, requisitions, staff rosters, and stock metrics across your Civanta workspace.',
           icon: Bot,
           badge: 'AI',
           badgeColor: 'blue'
@@ -216,7 +217,7 @@ export const AppLayout: React.FC = () => {
         { path: '/chat', moduleKey: 'chat', label: 'Team Live Chat', subtitle: 'Internal office & site chat', tip: 'Real-time project channels and direct messaging between site engineers, QS, and head office.', icon: MessageSquare },
         { path: '/portals', moduleKey: 'portals', label: 'Role Portals Hub', subtitle: 'Engineer & storekeeper views', tip: 'Quick-action workspaces tailored for Site Engineers, Storekeepers, HR Managers, and Accountants.', icon: Compass },
         { path: '/audit-logs', moduleKey: ['audit_logs', 'settings'], label: 'Audit Logs', subtitle: 'Compliance & activity trail', tip: 'Dedicated compliance audit trail capturing business transactions, approvals, payroll edits, and access changes.', icon: History },
-        { path: '/settings', moduleKey: ['settings', 'users', 'roles'], label: 'ERP Settings', subtitle: 'Company config, users & access', tip: 'Central company properties, business policies, staff access management, and platform controls.', icon: Sliders }
+        { path: '/settings', moduleKey: ['settings', 'users', 'roles'], label: 'Civanta Settings', subtitle: 'Company config, users & access', tip: 'Central company properties, business policies, staff access management, and platform controls.', icon: Sliders }
       ]
     }
   ];
@@ -253,8 +254,12 @@ export const AppLayout: React.FC = () => {
             justifyContent="center"
           >
             <img
-              src={logoImg}
+              src={companyLogoSrc}
               alt={companyFirstName}
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                if (e.currentTarget.src !== logoImg) e.currentTarget.src = logoImg;
+              }}
               style={{ width: '48px', height: '48px', objectFit: 'contain', display: 'block' }}
             />
           </Box>
@@ -314,8 +319,12 @@ export const AppLayout: React.FC = () => {
               px={1}
             >
               <img
-                src={logoImg}
+                src={companyLogoSrc}
                 alt={`${companyFirstName} Logo`}
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  if (e.currentTarget.src !== logoImg) e.currentTarget.src = logoImg;
+                }}
                 style={{ width: '30px', height: '30px', objectFit: 'contain', display: 'block' }}
               />
               <Text fontSize="10px" fontWeight="800" color="#0f172a" lineHeight="1" letterSpacing="0.02em" mt="2px">
@@ -378,7 +387,7 @@ export const AppLayout: React.FC = () => {
             >
               <Flex align="center" gap={2}>
                 <Search size={14} color="#64748b" />
-                <Text fontSize="xs" fontWeight="normal">Quick Search ERP...</Text>
+                <Text fontSize="xs" fontWeight="normal">Quick Search Civanta...</Text>
               </Flex>
               <Badge size="xs" variant="subtle" color="#64748b" fontSize="10px" px={1.5} py={0.5} borderRadius="4px">
                 Ctrl+K
@@ -398,7 +407,7 @@ export const AppLayout: React.FC = () => {
               color="#64748b"
               _hover={{ bg: '#f1f5f9', color: '#0f172a' }}
               onClick={() => setSearchModalOpen(true)}
-              aria-label="Search ERP"
+              aria-label="Search Civanta"
             >
               <Search size={18} />
             </Box>
@@ -438,7 +447,7 @@ export const AppLayout: React.FC = () => {
 
             {/* ERP Assistant Topbar Trigger (moved out of bottom-right to avoid obstructing content) */}
             {canAccessModule('assistant') && (
-              <InfoTooltip label="Open the ERP Assistant to query projects, stock, requisitions, and payroll." placement="bottom">
+              <InfoTooltip label="Open the Civanta Assistant to query projects, stock, requisitions, and payroll." placement="bottom">
                 <Button
                   size="xs"
                   variant={assistantOpen ? 'solid' : 'outline'}
@@ -454,7 +463,7 @@ export const AppLayout: React.FC = () => {
                 >
                   <Bot size={14} />
                   <Text fontSize="11px" fontWeight="semibold" display={{ base: 'none', sm: 'inline' }}>
-                    ERP Assistant
+                    Civanta Assistant
                   </Text>
                 </Button>
               </InfoTooltip>
@@ -674,7 +683,7 @@ export const AppLayout: React.FC = () => {
               _hover={{ bg: '#fef2f2', color: '#b91c1c' }}
               transition="all 0.15s ease"
               cursor="pointer"
-              title="Sign out of ERP account"
+              title="Sign out of Civanta account"
             >
               <LogOut size={16} style={{ flexShrink: 0 }} />
               {!collapsed && <Text>Sign Out</Text>}
@@ -709,8 +718,12 @@ export const AppLayout: React.FC = () => {
               <Flex justify="space-between" align="center" p={4} borderBottom="1px solid #e2e8f0">
                 <Flex direction="column" align="center">
                   <img
-                    src={logoImg}
+                    src={companyLogoSrc}
                     alt={`${companyFirstName} Logo`}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      if (e.currentTarget.src !== logoImg) e.currentTarget.src = logoImg;
+                    }}
                     style={{ width: '30px', height: '30px', objectFit: 'contain', display: 'block' }}
                   />
                   <Text fontSize="10px" fontWeight="800" color="#0f172a" lineHeight="1" mt="2px">
@@ -810,7 +823,7 @@ export const AppLayout: React.FC = () => {
               <Flex align="center" gap={2} fontSize="xs" color="#64748b" flexWrap="wrap">
                 <Box as="button" onClick={() => navigate(safeHomeRoute)} display="flex" alignItems="center" _hover={{ color: '#0f172a' }}>
                   <Home size={14} style={{ marginRight: '4px' }} />
-                  ERP
+                  Civanta
                 </Box>
                 <Text color="#cbd5e1">/</Text>
                 <Text color="#0f172a" fontWeight="semibold">

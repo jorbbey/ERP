@@ -33,11 +33,15 @@ import {
   Briefcase,
   Globe,
   Power,
-  Ban
+  Ban,
+  Upload,
+  Trash2,
+  Image as ImageIcon
 } from 'lucide-react';
 import { UserAccessManagementTab } from './components/UserAccessManagementTab';
 import { HelpTip } from '../../components/common/InfoTooltip';
 import { normalizeRoleName } from '../../services/rbacService';
+import logoImg from '../../assets/Minimalist Blue Architectural Growth Logo.png';
 
 type SettingsTabKey =
   | 'company'
@@ -123,6 +127,7 @@ export const SettingsPage: React.FC = () => {
     code: activeCompany.code || '',
     currency: activeCompany.currency || '₦',
     themeColor: activeCompany.themeColor || '#2563eb',
+    logoPath: activeCompany.logoPath || '',
     address: activeCompany.address || '',
     taxNumber: activeCompany.taxNumber || '',
     phone: activeCompany.phone || '',
@@ -134,6 +139,9 @@ export const SettingsPage: React.FC = () => {
   });
 
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [logoError, setLogoError] = useState('');
+  const [logoSavedNote, setLogoSavedNote] = useState('');
+  const logoFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   // Business Policies: Mandatory Requisition Offices
   const [selectedOffices, setSelectedOffices] = useState<string[]>(
@@ -185,6 +193,7 @@ export const SettingsPage: React.FC = () => {
       code: activeCompany.code || '',
       currency: activeCompany.currency || '₦',
       themeColor: activeCompany.themeColor || '#2563eb',
+      logoPath: activeCompany.logoPath || '',
       address: activeCompany.address || '',
       taxNumber: activeCompany.taxNumber || '',
       phone: activeCompany.phone || '',
@@ -194,15 +203,89 @@ export const SettingsPage: React.FC = () => {
       country: activeCompany.country || 'Nigeria',
       industry: activeCompany.industry || 'Construction & Civil Engineering'
     });
-  }, [activeCompany]);
+    setLogoError('');
+  }, [activeCompany.id]);
+
+  useEffect(() => {
+    setFormData(prev => ({
+      ...prev,
+      logoPath: activeCompany.logoPath || ''
+    }));
+  }, [activeCompany.logoPath]);
 
   const canManagePolicy = isSuperAdmin || activeRole === 'Managing Director' || canPerform('settings', 'edit');
 
   const handleSaveCompany = (e: React.FormEvent) => {
     e.preventDefault();
-    updateCompany(activeCompany.id, formData);
+    const trimmedLogo = (formData.logoPath || '').trim();
+    if (trimmedLogo && !/^(data:image\/|https?:\/\/|\/)/i.test(trimmedLogo)) {
+      setLogoError('Logo URL must start with https://, http://, /, or be an uploaded image.');
+      return;
+    }
+    setLogoError('');
+    updateCompany(activeCompany.id, { ...formData, logoPath: trimmedLogo });
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 3000);
+  };
+
+  const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setLogoError('');
+    if (!file.type.startsWith('image/')) {
+      setLogoError('Please select a valid image file (PNG, JPG, WebP, or SVG).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setLogoError('Logo image must be smaller than 5 MB.');
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const maxDim = 360;
+        const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+        const width = Math.max(1, Math.round((img.width || maxDim) * scale));
+        const height = Math.max(1, Math.round((img.height || maxDim) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setLogoError('Unable to process logo image in this browser.');
+          URL.revokeObjectURL(objectUrl);
+          return;
+        }
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/png');
+        setFormData(prev => ({ ...prev, logoPath: dataUrl }));
+        updateCompany(activeCompany.id, { logoPath: dataUrl });
+        setLogoSavedNote('Company logo updated and applied across the workspace.');
+        setTimeout(() => setLogoSavedNote(''), 3500);
+      } catch {
+        setLogoError('Failed to process the selected image. Try another PNG or JPG file.');
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setLogoError('Could not read the selected image file.');
+    };
+    img.src = objectUrl;
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoError('');
+    setFormData(prev => ({ ...prev, logoPath: '' }));
+    updateCompany(activeCompany.id, { logoPath: '' });
+    setLogoSavedNote('Custom logo removed. Default emblem restored.');
+    setTimeout(() => setLogoSavedNote(''), 3500);
   };
 
   const handleSaveOfficesPolicy = () => {
@@ -417,29 +500,168 @@ export const SettingsPage: React.FC = () => {
               <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={6}>
                 <Flex align="center" gap={3} pb={4} borderBottom="1px solid #e2e8f0" mb={4}>
                   <Box
-                    w="42px"
-                    h="42px"
+                    w="44px"
+                    h="44px"
                     borderRadius="10px"
-                    bg={formData.themeColor}
+                    bg={formData.logoPath ? '#ffffff' : formData.themeColor}
+                    border={formData.logoPath ? '1px solid #e2e8f0' : 'none'}
                     color="white"
                     display="flex"
                     alignItems="center"
                     justifyContent="center"
+                    overflow="hidden"
+                    flexShrink={0}
+                    p={formData.logoPath ? 1 : 0}
                   >
-                    <Building2 size={22} />
+                    {formData.logoPath ? (
+                      <img
+                        src={formData.logoPath}
+                        alt={`${formData.name || 'Company'} Logo`}
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          e.currentTarget.src = logoImg;
+                        }}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                      />
+                    ) : (
+                      <Building2 size={22} />
+                    )}
                   </Box>
                   <Box>
                     <Heading size="md" color="#0f172a">
                       Company Properties & Branding
                     </Heading>
                     <Text fontSize="xs" color="#64748b">
-                      Legal identity, financial currency, tax credentials, and official contact metadata for {activeCompany.name}.
+                      Legal identity, company logo, financial currency, tax credentials, and contact metadata for {activeCompany.name}.
                     </Text>
                   </Box>
                 </Flex>
 
+                {saveSuccess && (
+                  <Box p={3} mb={4} borderRadius="8px" bg="#f1f5f9" border="1px solid #e2e8f0" color="#0f172a" fontSize="xs" display="flex" alignItems="center" gap={2}>
+                    <CheckCircle2 size={16} color="#16a34a" />
+                    <Text fontWeight="medium">Company properties saved for {activeCompany.name}.</Text>
+                  </Box>
+                )}
+
                 <form onSubmit={handleSaveCompany}>
                   <Stack gap={4}>
+                    {/* Company Logo Upload & Branding */}
+                    <Box p={4} bg="#f8fafc" border="1px solid #e2e8f0" borderRadius="12px">
+                      <Flex
+                        direction={{ base: 'column', sm: 'row' }}
+                        align={{ base: 'flex-start', sm: 'center' }}
+                        justify="space-between"
+                        gap={4}
+                      >
+                        <Flex align="center" gap={3.5}>
+                          <Box
+                            w="64px"
+                            h="64px"
+                            borderRadius="12px"
+                            bg="#ffffff"
+                            border="1px solid #cbd5e1"
+                            display="flex"
+                            alignItems="center"
+                            justifyContent="center"
+                            overflow="hidden"
+                            flexShrink={0}
+                            p={1.5}
+                          >
+                            {formData.logoPath ? (
+                              <img
+                                src={formData.logoPath}
+                                alt={`${formData.name || 'Company'} Logo Preview`}
+                                referrerPolicy="no-referrer"
+                                onError={() => setLogoError('The current logo URL could not be loaded.')}
+                                style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                              />
+                            ) : (
+                              <ImageIcon size={24} color="#94a3b8" />
+                            )}
+                          </Box>
+                          <Box>
+                            <Text fontSize="xs" fontWeight="bold" color="#0f172a">
+                              Company Logo
+                            </Text>
+                            <Text fontSize="11px" color="#64748b" mt={0.5}>
+                              Displayed in the workspace header, dashboard, purchase orders, and staff payslips.
+                            </Text>
+                            <Text fontSize="11px" color="#64748b" mt={0.5}>
+                              PNG, JPG, WebP, or SVG · Max 5 MB
+                            </Text>
+                          </Box>
+                        </Flex>
+
+                        {canEditCompany && (
+                          <Flex gap={2} wrap="wrap" flexShrink={0}>
+                            <input
+                              ref={logoFileInputRef}
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+                              onChange={handleLogoFileChange}
+                              style={{ display: 'none' }}
+                            />
+                            <Button
+                              type="button"
+                              size="xs"
+                              bg="#2563eb"
+                              color="white"
+                              _hover={{ bg: '#1d4ed8' }}
+                              onClick={() => logoFileInputRef.current?.click()}
+                              px={3}
+                            >
+                              <Upload size={13} />
+                              {formData.logoPath ? 'Replace Logo' : 'Upload Logo'}
+                            </Button>
+                            {formData.logoPath && (
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                borderColor="#cbd5e1"
+                                bg="#ffffff"
+                                color="#475569"
+                                _hover={{ bg: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca' }}
+                                onClick={handleRemoveLogo}
+                                px={3}
+                              >
+                                <Trash2 size={13} />
+                                Remove
+                              </Button>
+                            )}
+                          </Flex>
+                        )}
+                      </Flex>
+
+                      <Box mt={3} pt={3} borderTop="1px solid #e2e8f0">
+                        <Text fontSize="11px" fontWeight="semibold" color="#475569" mb={1}>
+                          Or paste a hosted logo URL
+                        </Text>
+                        <Input
+                          size="xs"
+                          bg="#ffffff"
+                          value={formData.logoPath.startsWith('data:') ? '' : formData.logoPath}
+                          onChange={(e) => {
+                            setLogoError('');
+                            setFormData({ ...formData, logoPath: e.target.value });
+                          }}
+                          placeholder={formData.logoPath.startsWith('data:') ? 'Uploaded image stored (paste an https:// URL to replace)' : 'https://your-company.com/logo.png'}
+                          disabled={!canEditCompany}
+                        />
+                      </Box>
+
+                      {logoError && (
+                        <Text fontSize="xs" color="#dc2626" mt={2} fontWeight="medium">
+                          {logoError}
+                        </Text>
+                      )}
+                      {logoSavedNote && (
+                        <Text fontSize="xs" color="#16a34a" mt={2} fontWeight="medium">
+                          {logoSavedNote}
+                        </Text>
+                      )}
+                    </Box>
                     <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
                       <Box>
                         <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Company Legal Name *</Text>
@@ -1046,18 +1268,34 @@ export const SettingsPage: React.FC = () => {
                   <Flex justify="space-between" align="flex-start" gap={3}>
                     <Flex align="center" gap={3}>
                       <Box
-                        w="38px"
-                        h="38px"
+                        w="40px"
+                        h="40px"
                         borderRadius="10px"
-                        bg={c.themeColor || '#2563eb'}
+                        bg={c.logoPath ? '#ffffff' : (c.themeColor || '#2563eb')}
+                        border={c.logoPath ? '1px solid #e2e8f0' : 'none'}
                         color="white"
                         display="flex"
                         alignItems="center"
                         justifyContent="center"
                         fontSize="xs"
                         fontWeight="bold"
+                        overflow="hidden"
+                        flexShrink={0}
+                        p={c.logoPath ? 1 : 0}
                       >
-                        {(c.code || 'CO').slice(0, 3)}
+                        {c.logoPath ? (
+                          <img
+                            src={c.logoPath}
+                            alt={`${c.name} Logo`}
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              e.currentTarget.src = logoImg;
+                            }}
+                            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                          />
+                        ) : (
+                          (c.code || 'CO').slice(0, 3)
+                        )}
                       </Box>
                       <Box>
                         <HStack gap={2}>

@@ -1,13 +1,22 @@
-import { 
-  Project, 
-  InventoryItem, 
-  Requisition, 
-  PurchaseOrder, 
-  Employee, 
+import {
+  Project,
+  InventoryItem,
+  Requisition,
+  PurchaseOrder,
+  Employee,
   UserRole,
   Company,
   PayrollRun,
-  AccountLedgerEntry
+  AccountLedgerEntry,
+  SalaryAdvance,
+  StaffLoanApplication,
+  LeaveRequest,
+  Supplier,
+  Equipment,
+  Vehicle,
+  RmcBatchRecord,
+  Waybill,
+  PaymentVoucher,
 } from '../../types';
 
 export type MessageRole = 'user' | 'assistant' | 'system';
@@ -85,14 +94,14 @@ export interface MetricCardData {
 }
 
 export interface StructuredResponseData {
-  type: 
-    | 'projects' 
-    | 'inventory' 
-    | 'requisitions' 
-    | 'purchaseOrders' 
-    | 'employees' 
-    | 'payroll' 
-    | 'metrics' 
+  type:
+    | 'projects'
+    | 'inventory'
+    | 'requisitions'
+    | 'purchaseOrders'
+    | 'employees'
+    | 'payroll'
+    | 'metrics'
     | 'general';
   title?: string;
   projects?: ProjectCardData[];
@@ -128,12 +137,14 @@ export interface ChatMessage {
   suggestedFollowUps?: string[];
   actions?: ToolAction[];
   isError?: boolean;
+  retryQuery?: string;
 }
 
 export interface ERPContextData {
   activeCompany: Company;
   activeRole: UserRole;
   currentUserName: string;
+  permittedModules?: string[];
   projects: Project[];
   inventory: InventoryItem[];
   requisitions: Requisition[];
@@ -141,6 +152,15 @@ export interface ERPContextData {
   employees: Employee[];
   payrollRuns: PayrollRun[];
   accountsLedger: AccountLedgerEntry[];
+  salaryAdvances?: SalaryAdvance[];
+  staffLoanApplications?: StaffLoanApplication[];
+  leaves?: LeaveRequest[];
+  suppliers?: Supplier[];
+  equipment?: Equipment[];
+  vehicles?: Vehicle[];
+  batchRecords?: RmcBatchRecord[];
+  waybills?: Waybill[];
+  paymentVouchers?: PaymentVoucher[];
 }
 
 export interface ChatRequest {

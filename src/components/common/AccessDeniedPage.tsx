@@ -11,7 +11,7 @@ interface AccessDeniedPageProps {
 }
 
 export const AccessDeniedPage: React.FC<AccessDeniedPageProps> = ({
-  moduleName = 'This ERP Module',
+  moduleName = 'This Civanta Module',
   requiredAction = 'view',
 }) => {
   const navigate = useNavigate();

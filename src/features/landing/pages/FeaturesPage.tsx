@@ -172,7 +172,7 @@ export const FeaturesPage: React.FC = () => {
               Comprehensive Civil ERP Capabilities Engineered for Mission-Critical Job Sites.
             </Heading>
             <Text fontSize={{ base: 'md', md: 'lg' }} color="#cbd5e1" mt={4} lineHeight="relaxed">
-              Generic software fails on the construction site. Apex Construct integrates civil engineering Bill of Quantities, batching logistics, heavy equipment telematics, and FIDIC financial governance into one unified platform.
+              Generic software fails on the construction site. Civanta integrates civil engineering Bill of Quantities, batching logistics, heavy equipment telematics, and FIDIC financial governance into one unified platform.
             </Text>
 
             <Flex gap={3.5} wrap="wrap" justify="center" mt={7}>
@@ -327,7 +327,7 @@ export const FeaturesPage: React.FC = () => {
               Why Generic ERPs and Spreadsheets Fall Short in Construction.
             </Heading>
             <Text fontSize="sm" color="#64748b" mt={2}>
-              See how Apex Construct compares with standard generic software suites when deployed in heavy civil environments.
+              See how Civanta compares with standard generic software suites when deployed in heavy civil environments.
             </Text>
           </Box>
 
@@ -336,7 +336,7 @@ export const FeaturesPage: React.FC = () => {
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                   <th style={{ padding: '16px 20px', fontWeight: '700', color: '#0f172a' }}>Capability / Civil Requirement</th>
-                  <th style={{ padding: '16px 20px', fontWeight: '700', color: '#2563eb', backgroundColor: '#eff6ff' }}>Apex Construct Civil ERP</th>
+                  <th style={{ padding: '16px 20px', fontWeight: '700', color: '#2563eb', backgroundColor: '#eff6ff' }}>Civanta Civil ERP</th>
                   <th style={{ padding: '16px 20px', fontWeight: '600', color: '#64748b' }}>Generic Corporate ERPs</th>
                   <th style={{ padding: '16px 20px', fontWeight: '600', color: '#64748b' }}>Excel Spreadsheets</th>
                 </tr>
@@ -345,31 +345,31 @@ export const FeaturesPage: React.FC = () => {
                 {[
                   {
                     title: '5-Tier Bill of Quantities (BOQ) Linking',
-                    apex: 'Native hierarchical BOQ with live draw valuation',
+                    civanta: 'Native hierarchical BOQ with live draw valuation',
                     generic: 'Requires ₦2.5M+ custom software consulting',
                     spreadsheets: 'Disconnected tabs prone to formula corruption'
                   },
                   {
                     title: 'Ready-Mix Concrete Moisture & Batching',
-                    apex: 'Automated batch telemetry & cube break logs',
+                    civanta: 'Automated batch telemetry & cube break logs',
                     generic: 'No native ready-mix concrete capabilities',
                     spreadsheets: 'Manual logbooks with zero sensor verification'
                   },
                   {
                     title: 'Heavy Fleet Diesel Dispenser Telematics',
-                    apex: 'Direct flowmeter sync & hours-meter tracking',
+                    civanta: 'Direct flowmeter sync & hours-meter tracking',
                     generic: 'Limited to basic manual vehicle expense entry',
                     spreadsheets: 'Vulnerable to widespread fuel theft & inflation'
                   },
                   {
                     title: 'FIDIC IPC Retention Escrow & APG Amortization',
-                    apex: 'Built-in Red/Yellow/Silver Book compliance',
+                    civanta: 'Built-in Red/Yellow/Silver Book compliance',
                     generic: 'Standard accounting only; no FIDIC logic',
                     spreadsheets: 'High financial audit vulnerability'
                   },
                   {
                     title: 'Offline Remote Jobsite Synchronization',
-                    apex: 'Full offline daily log capture & conflict resolution',
+                    civanta: 'Full offline daily log capture & conflict resolution',
                     generic: 'Requires constant high-bandwidth internet',
                     spreadsheets: 'Version conflicts across multiple laptops'
                   }
@@ -378,7 +378,7 @@ export const FeaturesPage: React.FC = () => {
                     <td style={{ padding: '14px 20px', fontWeight: '600', color: '#0f172a' }}>{row.title}</td>
                     <td style={{ padding: '14px 20px', color: '#1d4ed8', fontWeight: '600', backgroundColor: '#eff6ff' }}>
                       <Flex align="center" gap={1.5}>
-                        <CheckCircle2 size={15} color="#0f172a" /> {row.apex}
+                        <CheckCircle2 size={15} color="#0f172a" /> {row.civanta}
                       </Flex>
                     </td>
                     <td style={{ padding: '14px 20px', color: '#64748b' }}>{row.generic}</td>

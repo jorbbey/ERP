@@ -84,7 +84,8 @@ export const DashboardPage: React.FC = () => {
   const normalizedRole = normalizeRoleName(activeRole);
   const isSuperAdmin = normalizeRoleName(currentUser?.role) === 'Super Admin';
   const currency = activeCompany?.currency || '₦';
-  const companyFirstName = (activeCompany?.name || 'Apex').trim().split(/\s+/)[0] || 'Apex';
+  const companyFirstName = (activeCompany?.name || 'Civanta').trim().split(/\s+/)[0] || 'Civanta';
+  const companyLogoSrc = activeCompany?.logoPath || logoImg;
 
   // Permission gates for dynamic visibility
   const showProjects = canAccessModule('projects');
@@ -503,8 +504,12 @@ export const DashboardPage: React.FC = () => {
             <Flex align="center" gap={2.5} wrap="wrap">
               <Flex direction="column" align="center" justify="center" flexShrink={0}>
                 <img
-                  src={logoImg}
+                  src={companyLogoSrc}
                   alt={`${companyFirstName} Logo`}
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    if (e.currentTarget.src !== logoImg) e.currentTarget.src = logoImg;
+                  }}
                   style={{ width: '32px', height: '32px', objectFit: 'contain', display: 'block' }}
                 />
                 <Text fontSize="10px" fontWeight="800" color="#0f172a" lineHeight="1" mt="2px">

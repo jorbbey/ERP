@@ -109,7 +109,7 @@ export const requisitionService = {
         {
           id: 1,
           requisitionId: newId,
-          userName: 'Apex System',
+          userName: 'Civanta System',
           role: 'System Notification',
           message: `Dedicated group coordination thread opened for ${reqNo}. Participants tagged: ${data.requestedBy} (Requester) & [${approverNames}].`,
           createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),

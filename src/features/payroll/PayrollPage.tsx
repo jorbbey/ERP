@@ -349,7 +349,7 @@ EMP-004,2026-10,3800,450,850`
         `"${emp?.bankName || 'Zenith Bank PLC'}"`,
         `"${emp?.accountNumber || '1029384756'}"`,
         `"${emp?.accountName || emp?.name || s.employeeName}"`,
-        `"${emp?.pfa || 'Apex Pension Trust'}"`,
+        `"${emp?.pfa || 'Civanta Pension Trust'}"`,
         s.grossPay,
         s.totalDeductions,
         s.netPay,
@@ -380,7 +380,9 @@ EMP-004,2026-10,3800,450,850`
   };
 
   const generatePayslipPrintHtml = (slip: Payslip) => {
-    const companyName = escapeHtml(activeCompany?.name || 'Apex Construction & Civil Works Ltd');
+    const companyName = escapeHtml(activeCompany?.name || 'Civanta Construction & Civil Works Ltd');
+    const rawLogo = (activeCompany?.logoPath || '').trim();
+    const safeLogoSrc = /^(data:image\/|https?:\/\/|\/)/i.test(rawLogo) ? escapeHtml(rawLogo) : '';
     const currency = escapeHtml(activeCompany?.currency || '₦');
     const month = escapeHtml(getPayslipMonth(slip));
     const emp = employees.find(e => e.id === slip.employeeId || e.code.toLowerCase() === slip.employeeCode.toLowerCase());
@@ -546,9 +548,12 @@ EMP-004,2026-10,3800,450,850`
 </head>
 <body>
   <div class="header">
-    <div>
-      <div class="company-title">${companyName}</div>
-      <div class="sub-title">Official Monthly Salary Payslip • ${month}</div>
+    <div style="display: flex; align-items: center; gap: 12px;">
+      ${safeLogoSrc ? `<img src="${safeLogoSrc}" alt="${companyName} Logo" style="width: 44px; height: 44px; object-fit: contain; border-radius: 6px; border: 1px solid #e2e8f0; padding: 3px; background: #fff;" />` : ''}
+      <div>
+        <div class="company-title">${companyName}</div>
+        <div class="sub-title">Official Monthly Salary Payslip • ${month}</div>
+      </div>
     </div>
     <div class="voucher-pill">VOUCHER #${slip.id}</div>
   </div>
@@ -618,7 +623,7 @@ EMP-004,2026-10,3800,450,850`
       <div><span style="color: #64748b;">Bank Institution:</span> <strong>${escapeHtml(emp?.bankName || 'Zenith Bank PLC')}</strong></div>
       <div><span style="color: #64748b;">NUBAN Account Number:</span> <strong style="font-family: monospace;">${escapeHtml(emp?.accountNumber || '1029384756')}</strong></div>
       <div><span style="color: #64748b;">Account Beneficiary:</span> <strong>${escapeHtml(emp?.accountName || emp?.name || slip.employeeName)}</strong></div>
-      <div><span style="color: #64748b;">Pension Administrator (PFA):</span> <strong>${escapeHtml(emp?.pfa || 'Apex Pension Trust')}</strong></div>
+      <div><span style="color: #64748b;">Pension Administrator (PFA):</span> <strong>${escapeHtml(emp?.pfa || 'Civanta Pension Trust')}</strong></div>
     </div>
   </div>
 
@@ -1453,7 +1458,7 @@ EMP-004,2026-10,3800,450,850`
                         </Flex>
                         <Flex justify="space-between">
                           <Text color="#64748b">Pension PFA:</Text>
-                          <Text fontWeight="medium">{emp?.pfa || 'Apex Pension Trust'}</Text>
+                          <Text fontWeight="medium">{emp?.pfa || 'Civanta Pension Trust'}</Text>
                         </Flex>
                       </SimpleGrid>
                     </Box>

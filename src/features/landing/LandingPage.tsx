@@ -125,7 +125,7 @@ export const LandingPage: React.FC = () => {
                 lineHeight="relaxed"
                 mb={6}
               >
-                Unify civil projects, site material requisitions, central storehouse inventory, ready-mix concrete batching, heavy plant fleet, biometric labor, and FIDIC-certified progress claims into one synchronized source of truth.
+                Civanta unifies civil projects, site material requisitions, central storehouse inventory, ready-mix concrete batching, heavy plant fleet, biometric labor, and FIDIC-certified progress claims into one synchronized source of truth.
               </Text>
 
               {/* Action CTAs */}
@@ -215,7 +215,7 @@ export const LandingPage: React.FC = () => {
               />
               <img
                 src={heroWorkspaceImg}
-                alt="Apex Construction ERP Workspace"
+                alt="Civanta ERP Workspace"
                 style={{
                   width: '100%',
                   height: 'auto',
@@ -609,7 +609,7 @@ export const LandingPage: React.FC = () => {
           <Flex direction={{ base: 'column', md: 'row' }} justify="space-between" align={{ base: 'flex-start', md: 'center' }} gap={8}>
             <Box maxW="680px">
               <Heading size="2xl" fontWeight="black" lineHeight="1.2">
-                Deploy the Operating System for Modern Construction.
+                Deploy Civanta — The Operating System for Modern Construction.
               </Heading>
               <Text fontSize="sm" color="#94a3b8" mt={3} lineHeight="relaxed">
                 Experience seamless multi-site visibility, automated 3-way procurement controls, and FIDIC-standard progress claims. Launch the live workspace instantly.

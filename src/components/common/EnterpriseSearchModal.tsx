@@ -382,7 +382,7 @@ export const EnterpriseSearchModal: React.FC<Props> = ({ isOpen, onClose }) => {
             <Text>Press <kbd style={{ padding: '1px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', background: '#fff' }}>Enter</kbd> to select</Text>
             <Text>Press <kbd style={{ padding: '1px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', background: '#fff' }}>Esc</kbd> to dismiss</Text>
           </Flex>
-          <Text fontWeight="semibold" color="#0f172a">Commercial ERP Explorer</Text>
+          <Text fontWeight="semibold" color="#0f172a">Civanta Explorer</Text>
         </Flex>
       </Box>
     </Box>

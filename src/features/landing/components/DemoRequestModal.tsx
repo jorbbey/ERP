@@ -109,7 +109,7 @@ export const DemoRequestModal: React.FC<DemoRequestModalProps> = ({ isOpen, onCl
                     <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Company / Entity *</Text>
                     <Input
                       size="sm"
-                      placeholder="Apex Civil Engineering Ltd"
+                      placeholder="Civanta Civil Engineering Ltd"
                       bg="#f8fafc"
                       borderColor="#cbd5e1"
                       color="#0f172a"

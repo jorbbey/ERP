@@ -75,14 +75,14 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ onOpenDemo }) => {
             maxH="36px"
             overflow="hidden"
             borderRadius="8px"
-            title="Apex Construct - Civil ERP Home"
+            title="Civanta — Civil ERP Home"
             transition="transform 0.15s ease"
             _hover={{ transform: 'scale(1.04)' }}
             bg={isScrolled ? 'transparent' : 'rgba(255, 255, 255, 0.04)'}
           >
             <img
               src={logoImg}
-              alt="Apex Construct Logo"
+              alt="Civanta Logo"
               width={36}
               height={36}
               style={{

@@ -45,7 +45,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({ onOpenDemo }) => {
               >
                 <img
                   src={logoImg}
-                  alt="Apex Construct Logo"
+                  alt="Civanta Logo"
                   width={34}
                   height={34}
                   style={{
@@ -63,7 +63,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({ onOpenDemo }) => {
               </Box>
             </Flex>
             <Text fontSize="xs" color="#94a3b8" maxW="420px" lineHeight="relaxed">
-              Apex Construct is the comprehensive enterprise resource planning platform engineered specifically for civil infrastructure, general contractors, ready-mix batch plants, and heavy engineering consortiums.
+              Civanta is the comprehensive enterprise resource planning platform engineered specifically for civil infrastructure, general contractors, ready-mix batch plants, and heavy engineering consortiums.
             </Text>
             <Text fontSize="11px" color="#64748b" mt={4}>
               Operating in full compliance with FIDIC (Red, Yellow & Silver Books), IFRS 15, and statutory site labor frameworks.
@@ -161,7 +161,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({ onOpenDemo }) => {
           fontSize="11px"
           color="#64748b"
         >
-          <Text>© {new Date().getFullYear()} Apex Construction ERP System. All rights reserved.</Text>
+          <Text>© {new Date().getFullYear()} Civanta ERP. All rights reserved.</Text>
           <Flex gap={4} wrap="wrap">
             <Text>Enterprise Architecture</Text>
             <Text>•</Text>

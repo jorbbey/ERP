@@ -1083,7 +1083,7 @@ export const RequisitionCreateModal: React.FC<RequisitionCreateModalProps> = ({ 
                     <Text fontSize="xs" color="#64748b" mb={1}>Custom Supplier Name / Contact</Text>
                     <Input
                       size="sm"
-                      placeholder="e.g. Apex Heavy Lift Services Ltd (0801234567)"
+                      placeholder="e.g. Civanta Heavy Lift Services Ltd (0801234567)"
                       value={customSupplierText}
                       onChange={(e) => setCustomSupplierText(e.target.value)}
                     />

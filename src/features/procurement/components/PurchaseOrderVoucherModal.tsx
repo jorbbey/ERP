@@ -33,15 +33,42 @@ export const PurchaseOrderVoucherModal: React.FC<PurchaseOrderVoucherModalProps>
       <Box bg="white" borderRadius="16px" maxW="820px" w="100%" p={{ base: 4, sm: 6, md: 8 }} boxShadow="2xl" maxH="90vh" overflowY="auto">
         {/* Printable Header */}
         <Flex justify="space-between" align="flex-start" borderBottom="2px solid #0f172a" pb={4} mb={4} flexWrap="wrap" gap={2}>
-          <Box>
-            <Heading size="md" color="#0f172a" textTransform="uppercase">{activeCompany?.name || 'APEX CONSTRUCTION & CIVIL ENGINEERING'}</Heading>
-            <Text fontSize="xs" fontWeight="bold" color="#2563eb">
-              {po.purchaseType === 'vendor_service'
-                ? 'OFFICIAL VENDOR SERVICE / MAINTENANCE ORDER'
-                : 'OFFICIAL PURCHASE ORDER & VENDOR CONTRACT'}
-            </Text>
-            <Text fontSize="10px" color="#64748b">Procurement, Logistics &amp; Accounts Authorization</Text>
-          </Box>
+          <Flex align="center" gap={3}>
+            {activeCompany?.logoPath && (
+              <Box
+                w="48px"
+                h="48px"
+                borderRadius="8px"
+                border="1px solid #e2e8f0"
+                bg="#ffffff"
+                p={1}
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
+                overflow="hidden"
+                flexShrink={0}
+              >
+                <img
+                  src={activeCompany.logoPath}
+                  alt={`${activeCompany?.name || 'Company'} Logo`}
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                  style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                />
+              </Box>
+            )}
+            <Box>
+              <Heading size="md" color="#0f172a" textTransform="uppercase">{activeCompany?.name || 'Civanta Construction & Civil Engineering'}</Heading>
+              <Text fontSize="xs" fontWeight="bold" color="#2563eb">
+                {po.purchaseType === 'vendor_service'
+                  ? 'OFFICIAL VENDOR SERVICE / MAINTENANCE ORDER'
+                  : 'OFFICIAL PURCHASE ORDER & VENDOR CONTRACT'}
+              </Text>
+              <Text fontSize="10px" color="#64748b">Procurement, Logistics &amp; Accounts Authorization</Text>
+            </Box>
+          </Flex>
           <Box textAlign={{ base: 'left', sm: 'right' }}>
             <Badge size="sm" colorPalette="blue" fontFamily="mono" fontSize="xs">{po.poNumber}</Badge>
             <Text fontSize="10px" color="#64748b" mt={1}>Order Date: {po.orderDate}</Text>

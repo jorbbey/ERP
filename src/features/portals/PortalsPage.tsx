@@ -194,7 +194,7 @@ export const PortalsPage: React.FC = () => {
                 />
               </Heading>
               <Text fontSize="xs" color="#64748b" mt={0.5}>
-                Simulate and experience the Construction ERP system across all organizational job functions.
+                Simulate and experience Civanta across all organizational job functions.
               </Text>
             </Box>
           </Flex>

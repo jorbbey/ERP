@@ -10,8 +10,7 @@ import {
   Card,
   Stack,
   NativeSelect,
-  SimpleGrid,
-  Badge
+  SimpleGrid
 } from '@chakra-ui/react';
 import { useERP } from '../../context/ERPContext';
 import {
@@ -27,20 +26,10 @@ import {
   EyeOff,
   CheckCircle2,
   AlertCircle,
-  Clock,
   KeyRound,
-  ArrowLeft,
-  Database,
-  RefreshCw,
-  ShieldAlert
+  ArrowLeft
 } from 'lucide-react';
 import { getDefaultLandingRoute } from '../../services/rbacService';
-import {
-  clearLocalSupabaseConfig,
-  getSupabaseConfig,
-  saveSupabaseConfig,
-  testSupabaseConnection
-} from '../../services/supabaseClient';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -104,14 +93,6 @@ export const LoginPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Supabase connection diagnostics & browser override recovery (for invalid API key / unconfigured workspace)
-  const [sbConfig, setSbConfig] = useState(() => getSupabaseConfig());
-  const [showConnectionPanel, setShowConnectionPanel] = useState(() => !getSupabaseConfig().isConfigured);
-  const [overrideUrl, setOverrideUrl] = useState(() => getSupabaseConfig().url || '');
-  const [overrideKey, setOverrideKey] = useState('');
-  const [testingConnection, setTestingConnection] = useState(false);
-  const [connectionFeedback, setConnectionFeedback] = useState<{ success: boolean; message: string } | null>(null);
-
   // If already authenticated (and not in password recovery), redirect to role-appropriate route
   useEffect(() => {
     if (supabaseUser && !isPasswordRecoveryMode && authMode !== 'recovery') {
@@ -148,68 +129,15 @@ export const LoginPage: React.FC = () => {
       if (res.success) {
         setSuccessMessage('Authentication successful! Loading your authorized workspace...');
       } else {
-        const errText = res.error || 'Failed to sign in. Please verify your credentials or contact your administrator.';
-        setErrorMessage(errText);
-        if (/api key|supabase is not configured|project mismatch/i.test(errText)) {
-          setSbConfig(getSupabaseConfig());
-          setShowConnectionPanel(true);
-        }
+        setErrorMessage(
+          res.error || 'Failed to sign in. Please verify your credentials or contact your administrator.'
+        );
       }
     } catch (err: any) {
       setErrorMessage(err?.message || 'An unexpected error occurred during sign in.');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleTestAndSaveConnection = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setConnectionFeedback(null);
-    const targetUrl = overrideUrl.trim() || sbConfig.url;
-    const targetKey = overrideKey.trim();
-
-    if (!targetUrl || !targetKey) {
-      setConnectionFeedback({
-        success: false,
-        message: 'Enter both your Supabase Project URL and public anon/publishable API key.'
-      });
-      return;
-    }
-
-    setTestingConnection(true);
-    try {
-      const testRes = await testSupabaseConnection(targetUrl, targetKey);
-      if (!testRes.success) {
-        setConnectionFeedback({ success: false, message: testRes.message });
-        return;
-      }
-
-      saveSupabaseConfig(targetUrl, targetKey);
-      const updated = getSupabaseConfig();
-      setSbConfig(updated);
-      setOverrideKey('');
-      setErrorMessage(null);
-      setConnectionFeedback({
-        success: true,
-        message: `${testRes.message} Saved to this browser — you can now sign in.`
-      });
-    } finally {
-      setTestingConnection(false);
-    }
-  };
-
-  const handleResetBrowserConnection = () => {
-    clearLocalSupabaseConfig();
-    const updated = getSupabaseConfig();
-    setSbConfig(updated);
-    setOverrideUrl(updated.url || '');
-    setOverrideKey('');
-    setConnectionFeedback({
-      success: true,
-      message: updated.hasEnvSecrets
-        ? 'Cleared browser override. Reverted to AI Studio Environment Secrets.'
-        : 'Cleared saved browser Supabase credentials.'
-    });
   };
 
   const handleRegisterCompany = async (e: React.FormEvent) => {
@@ -350,33 +278,56 @@ export const LoginPage: React.FC = () => {
         {/* Brand Header */}
         <Flex direction="column" align="center" textAlign="center" mb={5}>
           <Box
-            w="52px"
-            h="52px"
+            w="54px"
+            h="54px"
             borderRadius="14px"
-            bg={activeCompany?.themeColor || '#2563eb'}
+            bg={authMode !== 'signup' && activeCompany?.logoPath ? '#ffffff' : (activeCompany?.themeColor || '#2563eb')}
+            border={authMode !== 'signup' && activeCompany?.logoPath ? '1px solid #e2e8f0' : 'none'}
             color="white"
             display="flex"
             alignItems="center"
             justifyContent="center"
+            overflow="hidden"
+            p={authMode !== 'signup' && activeCompany?.logoPath ? 1.5 : 0}
             mb={3}
-            boxShadow="0 4px 14px rgba(37,99,235,0.25)"
+            boxShadow="0 4px 14px rgba(37,99,235,0.18)"
           >
-            <Building2 size={28} />
+            {authMode !== 'signup' && activeCompany?.logoPath ? (
+              <img
+                src={activeCompany.logoPath}
+                alt={`${activeCompany?.name || 'Company'} Logo`}
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+                style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+              />
+            ) : (
+              <Building2 size={28} />
+            )}
           </Box>
           <Heading size="lg" color="#0f172a">
-            {authMode === 'signup' ? 'Register Company Workspace' : activeCompany?.name || 'Commercial Construction ERP'}
+            {authMode === 'signup' ? 'Register Company Workspace' : activeCompany?.name || 'Civanta ERP'}
           </Heading>
           <Text fontSize="xs" color="#64748b" mt={1}>
             {authMode === 'signup' 
-              ? 'Start your 14-day enterprise trial. Staff accounts are administrator-controlled.' 
-              : 'Sign in to access your company operations & jobsite records'}
+              ? 'Start your 14-day Civanta enterprise trial. Staff accounts are administrator-controlled.' 
+              : 'Sign in to Civanta to access your company operations & jobsite records'}
           </Text>
         </Flex>
 
         {/* Tab Toggle: Sign in vs Register Company */}
-        <Flex bg="#f1f5f9" p={1} borderRadius="10px" mb={5} gap={1}>
+        <Flex bg="#f1f5f9" p={1} borderRadius="10px" mb={5} gap={1} wrap="wrap" w="100%">
           <Button
-            flex="1"
+            flex="1 1 150px"
+            minW={0}
+            h="auto"
+            minH="38px"
+            py={2}
+            px={3}
+            whiteSpace="normal"
+            textAlign="center"
+            lineHeight="1.25"
             size="sm"
             variant="plain"
             bg={authMode === 'signin' ? 'white' : 'transparent'}
@@ -390,7 +341,15 @@ export const LoginPage: React.FC = () => {
             Sign in
           </Button>
           <Button
-            flex="1"
+            flex="1 1 150px"
+            minW={0}
+            h="auto"
+            minH="38px"
+            py={2}
+            px={3}
+            whiteSpace="normal"
+            textAlign="center"
+            lineHeight="1.25"
             size="sm"
             variant="plain"
             bg={authMode === 'signup' ? 'white' : 'transparent'}
@@ -401,7 +360,7 @@ export const LoginPage: React.FC = () => {
             borderRadius="8px"
             onClick={() => switchMode('signup')}
           >
-            Register<Box as="span" display={{ base: 'none', sm: 'inline' }}> Company</Box><Box as="span" display={{ base: 'none', md: 'inline' }}> (Free Trial)</Box>
+            Register Company
           </Button>
         </Flex>
 
@@ -418,24 +377,8 @@ export const LoginPage: React.FC = () => {
           >
             <Flex align="flex-start" gap={2}>
               <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
-              <Box flex="1">
+              <Box flex="1" minW={0}>
                 <Text>{errorMessage}</Text>
-                {/api key|supabase is not configured|project mismatch/i.test(errorMessage) && (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    borderColor="#fca5a5"
-                    color="#991b1b"
-                    bg="white"
-                    mt={2}
-                    onClick={() => {
-                      setSbConfig(getSupabaseConfig());
-                      setShowConnectionPanel(true);
-                    }}
-                  >
-                    <Database size={12} /> Open Connection Recovery
-                  </Button>
-                )}
               </Box>
             </Flex>
           </Box>
@@ -476,7 +419,23 @@ export const LoginPage: React.FC = () => {
                   autoFocus
                 />
               </Box>
-              <Button size="md" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} type="submit" w="100%" disabled={loading}>
+              <Button
+                size="md"
+                bg="#2563eb"
+                color="white"
+                _hover={{ bg: '#1d4ed8' }}
+                type="submit"
+                w="100%"
+                minW={0}
+                h="auto"
+                minH="42px"
+                py={2.5}
+                px={4}
+                whiteSpace="normal"
+                textAlign="center"
+                lineHeight="1.3"
+                disabled={loading}
+              >
                 Send Password Reset Link
               </Button>
               <Button size="xs" variant="ghost" onClick={() => switchMode('signin')}>
@@ -514,7 +473,23 @@ export const LoginPage: React.FC = () => {
                   required
                 />
               </Box>
-              <Button size="md" bg="#2563eb" color="white" _hover={{ bg: '#1d4ed8' }} type="submit" w="100%" disabled={loading}>
+              <Button
+                size="md"
+                bg="#2563eb"
+                color="white"
+                _hover={{ bg: '#1d4ed8' }}
+                type="submit"
+                w="100%"
+                minW={0}
+                h="auto"
+                minH="42px"
+                py={2.5}
+                px={4}
+                whiteSpace="normal"
+                textAlign="center"
+                lineHeight="1.3"
+                disabled={loading}
+              >
                 Update Account Password
               </Button>
             </Stack>
@@ -595,6 +570,14 @@ export const LoginPage: React.FC = () => {
                 _hover={{ bg: '#1d4ed8' }}
                 type="submit"
                 w="100%"
+                minW={0}
+                h="auto"
+                minH="42px"
+                py={2.5}
+                px={4}
+                whiteSpace="normal"
+                textAlign="center"
+                lineHeight="1.3"
                 mt={2}
                 disabled={loading}
               >
@@ -631,7 +614,7 @@ export const LoginPage: React.FC = () => {
                   </Text>
                   <Input
                     size="sm"
-                    placeholder="e.g. Apex Civil & Engineering Ltd"
+                    placeholder="e.g. Civanta Civil & Engineering Ltd"
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                     required
@@ -785,10 +768,18 @@ export const LoginPage: React.FC = () => {
                 _hover={{ bg: '#1d4ed8' }}
                 type="submit"
                 w="100%"
+                minW={0}
+                h="auto"
+                minH="42px"
+                py={2.5}
+                px={4}
+                whiteSpace="normal"
+                textAlign="center"
+                lineHeight="1.3"
                 mt={2}
                 disabled={loading}
               >
-                Register Company & Start Trial
+                Register Company &amp; Start Trial
               </Button>
 
               <Text fontSize="xs" color="#64748b" textAlign="center" mt={2}>
@@ -806,138 +797,6 @@ export const LoginPage: React.FC = () => {
             </Stack>
           </form>
         )}
-        {/* Collapsible Database Connection Diagnostics & Browser Override */}
-        <Box mt={5} pt={4} borderTop="1px solid #e2e8f0">
-          <Flex justify="space-between" align="center" gap={2} wrap="wrap">
-            <Flex align="center" gap={1.5} fontSize="11px" color="#64748b">
-              <Database size={13} color={sbConfig.diagnostic.isValidFormat ? '#16a34a' : '#d97706'} />
-              <Text>
-                DB:{' '}
-                <b>
-                  {sbConfig.source === 'local'
-                    ? 'Browser Override'
-                    : sbConfig.source === 'env'
-                    ? 'Environment Secrets'
-                    : 'Not Configured'}
-                </b>
-                {sbConfig.activeHost ? ` (${sbConfig.activeHost})` : ''}
-              </Text>
-              {!sbConfig.diagnostic.isValidFormat && (
-                <Badge size="xs" colorPalette="orange">
-                  Key check needed
-                </Badge>
-              )}
-            </Flex>
-            <button
-              type="button"
-              style={{
-                fontSize: '11px',
-                color: '#2563eb',
-                fontWeight: 600,
-                cursor: 'pointer',
-                background: 'transparent',
-                border: 'none',
-                padding: 0
-              }}
-              onClick={() => {
-                setSbConfig(getSupabaseConfig());
-                setShowConnectionPanel((prev) => !prev);
-              }}
-            >
-              {showConnectionPanel ? 'Hide Connection Settings' : 'Database Connection'}
-            </button>
-          </Flex>
-
-          {showConnectionPanel && (
-            <Box mt={3} p={3.5} bg="#f8fafc" border="1px solid #cbd5e1" borderRadius="10px">
-              <Flex align="center" gap={1.5} mb={2}>
-                <ShieldAlert size={14} color="#2563eb" />
-                <Text fontSize="xs" fontWeight="bold" color="#0f172a">
-                  Supabase Connection Diagnostics & Override
-                </Text>
-              </Flex>
-
-              {sbConfig.diagnostic.warning && (
-                <Box p={2.5} mb={3} bg="#f1f5f9" border="1px solid #e2e8f0" borderRadius="8px" fontSize="11px" color="#b45309">
-                  <Text fontWeight="semibold">{sbConfig.diagnostic.warning}</Text>
-                  <Text mt={1}>
-                    Update <b>SUPABASE_ANON_KEY</b> (or <b>VITE_SUPABASE_ANON_KEY</b>) in the Secrets pane, or paste your full public anon/publishable key below to connect this browser immediately.
-                  </Text>
-                </Box>
-              )}
-
-              {connectionFeedback && (
-                <Box
-                  p={2.5}
-                  mb={3}
-                  borderRadius="8px"
-                  bg={connectionFeedback.success ? '#f0fdf4' : '#fef2f2'}
-                  border={`1px solid ${connectionFeedback.success ? '#bbf7d0' : '#fecaca'}`}
-                  color={connectionFeedback.success ? '#166534' : '#b91c1c'}
-                  fontSize="11px"
-                >
-                  {connectionFeedback.message}
-                </Box>
-              )}
-
-              <form onSubmit={handleTestAndSaveConnection}>
-                <Stack gap={2.5}>
-                  <Box>
-                    <Text fontSize="11px" fontWeight="bold" color="#334155" mb={1}>
-                      Supabase Project URL
-                    </Text>
-                    <Input
-                      size="xs"
-                      bg="white"
-                      placeholder="https://your-project-ref.supabase.co"
-                      value={overrideUrl}
-                      onChange={(e) => setOverrideUrl(e.target.value)}
-                    />
-                  </Box>
-                  <Box>
-                    <Text fontSize="11px" fontWeight="bold" color="#334155" mb={1}>
-                      Public Anon / Publishable Key (eyJ... or sb_publishable_...)
-                    </Text>
-                    <Input
-                      size="xs"
-                      bg="white"
-                      type="password"
-                      placeholder="Paste full public anon or sb_publishable_ key"
-                      value={overrideKey}
-                      onChange={(e) => setOverrideKey(e.target.value)}
-                    />
-                  </Box>
-                  <Flex gap={2} justify="space-between" wrap="wrap" pt={1}>
-                    {sbConfig.hasLocalConfig ? (
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="ghost"
-                        color="#64748b"
-                        onClick={handleResetBrowserConnection}
-                      >
-                        Reset Browser Override
-                      </Button>
-                    ) : (
-                      <Box />
-                    )}
-                    <Button
-                      type="submit"
-                      size="xs"
-                      bg="#0f172a"
-                      color="white"
-                      _hover={{ bg: '#1e293b' }}
-                      disabled={testingConnection || !overrideKey.trim()}
-                    >
-                      {testingConnection ? <RefreshCw size={12} className="animate-spin" /> : <Database size={12} />}
-                      {testingConnection ? 'Verifying...' : 'Test & Save Override'}
-                    </Button>
-                  </Flex>
-                </Stack>
-              </form>
-            </Box>
-          )}
-        </Box>
       </Card.Root>
     </Box>
   );

@@ -4,11 +4,9 @@ import {
   Box,
   Flex,
   Text,
-  Badge,
   Button,
   Stack,
-  IconButton,
-  Textarea
+  Textarea,
 } from '@chakra-ui/react';
 import {
   X,
@@ -21,35 +19,40 @@ import {
   ClipboardList,
   ShoppingCart,
   Users,
-  Wallet,
   Scale,
   RotateCcw,
   Bot,
   User,
-  ArrowRight
+  ArrowRight,
+  ExternalLink,
 } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
-import { ChatMessage, ERPContextData } from '../../../services/chatbot/types';
-import { chatbotService } from '../../../services/chatbot/chatbotService';
+import { ChatMessage } from '../../../services/chatbot/types';
+import {
+  chatbotService,
+  buildScopedERPContext,
+  loadAssistantThread,
+  saveAssistantThread,
+} from '../../../services/chatbot/chatbotService';
 import { StructuredResponseView } from './StructuredResponseView';
+import { FormattedMessageText } from './FormattedMessageText';
 
 const SUGGESTED_PROMPTS = [
-  'Show me active projects',
-  'Which projects are behind schedule?',
-  'What items are low in stock?',
-  'Show pending requisitions',
-  'What purchase orders are awaiting delivery?',
-  'Give me a summary of this month\'s payroll',
-  'Show recent business activity'
+  { text: 'Summarize our active projects and flag any behind schedule', moduleKey: 'projects' },
+  { text: 'What materials are running low in stock right now?', moduleKey: 'inventory' },
+  { text: 'Show pending requisitions awaiting approval', moduleKey: 'requisitions' },
+  { text: 'Which purchase orders are awaiting delivery or payment?', moduleKey: 'procurement' },
+  { text: 'Give me a summary of our latest payroll run', moduleKey: 'payroll' },
+  { text: 'Give me a quick operational briefing for my role', moduleKey: '' },
 ];
 
 const QUICK_ACTIONS = [
-  { label: 'Projects', moduleKey: 'projects', query: 'Show me active projects', icon: HardHat, path: '/projects' },
-  { label: 'Inventory', moduleKey: 'inventory', query: 'What items are low in stock?', icon: Boxes, path: '/inventory' },
-  { label: 'Requisitions', moduleKey: 'requisitions', query: 'Show pending requisitions', icon: ClipboardList, path: '/requisitions' },
-  { label: 'Procurement', moduleKey: 'procurement', query: 'What purchase orders are awaiting delivery?', icon: ShoppingCart, path: '/procurement' },
-  { label: 'Personnel', moduleKey: 'hr', query: 'Show active company staff', icon: Users, path: '/hr' },
-  { label: 'Finance', moduleKey: 'accounting', query: 'Accounting & ledger summary', icon: Scale, path: '/accounting' }
+  { label: 'Projects', moduleKey: 'projects', query: 'Show me active projects', icon: HardHat },
+  { label: 'Inventory', moduleKey: 'inventory', query: 'What items are low in stock?', icon: Boxes },
+  { label: 'Requisitions', moduleKey: 'requisitions', query: 'Show pending requisitions', icon: ClipboardList },
+  { label: 'Procurement', moduleKey: 'procurement', query: 'What purchase orders are awaiting delivery?', icon: ShoppingCart },
+  { label: 'Personnel', moduleKey: 'hr', query: 'Show active company staff overview', icon: Users },
+  { label: 'Finance', moduleKey: 'accounting', query: 'Give me an accounting & ledger summary', icon: Scale },
 ];
 
 export interface FloatingAIAssistantProps {
@@ -61,7 +64,7 @@ export interface FloatingAIAssistantProps {
 export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
   isOpen: controlledIsOpen,
   onClose,
-  hideFloatingTrigger = false
+  hideFloatingTrigger = false,
 }) => {
   const navigate = useNavigate();
   const erp = useERP();
@@ -77,10 +80,24 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    loadAssistantThread(erp.activeCompany?.id, erp.activeRole)
+  );
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    setMessages(loadAssistantThread(erp.activeCompany?.id, erp.activeRole));
+  }, [erp.activeCompany?.id, erp.activeRole]);
+
+  useEffect(() => {
+    const syncThread = () => {
+      setMessages(loadAssistantThread(erp.activeCompany?.id, erp.activeRole));
+    };
+    window.addEventListener('erp-assistant-thread-updated', syncThread);
+    return () => window.removeEventListener('erp-assistant-thread-updated', syncThread);
+  }, [erp.activeCompany?.id, erp.activeRole]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -93,62 +110,63 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
     }
   }, [isOpen, messages, loading]);
 
+  const updateMessages = (updater: (prev: ChatMessage[]) => ChatMessage[]) => {
+    setMessages((prev) => {
+      const next = updater(prev);
+      saveAssistantThread(next, erp.activeCompany?.id, erp.activeRole);
+      return next;
+    });
+  };
+
   const handleSend = async (textToSend?: string) => {
     const query = (textToSend || input).trim();
     if (!query || loading) return;
 
-    setInput('');
+    if (!textToSend) setInput('');
 
     const userMessage: ChatMessage = {
       id: `usr-${Date.now()}`,
       role: 'user',
       content: query,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toISOString(),
     };
 
-    setMessages(prev => [...prev, userMessage]);
+    const historySnapshot = messages;
+    updateMessages((prev) => [...prev, userMessage]);
     setLoading(true);
 
     try {
-      const contextData: ERPContextData = {
-        activeCompany: erp.activeCompany,
-        activeRole: erp.activeRole,
-        currentUserName: erp.currentUserName,
-        projects: erp.canAccessModule('projects') ? erp.projects : [],
-        inventory: erp.canAccessModule('inventory') ? erp.inventory : [],
-        requisitions: erp.canAccessModule('requisitions') ? erp.requisitions : [],
-        purchaseOrders: erp.canAccessModule('procurement') ? erp.purchaseOrders : [],
-        employees: (erp.canAccessModule('hr') || erp.canAccessModule('employees')) ? erp.employees : [],
-        payrollRuns: erp.canAccessModule('payroll') ? erp.payrollRuns : [],
-        accountsLedger: erp.canAccessModule('accounting') ? erp.accountsLedger : []
-      };
+      const contextData = buildScopedERPContext(erp);
 
       const response = await chatbotService.sendMessage({
         query,
-        history: messages,
-        context: contextData
+        history: historySnapshot,
+        context: contextData,
       });
 
       const assistantMessage: ChatMessage = {
         id: `asst-${Date.now()}`,
         role: 'assistant',
         content: response.message,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        timestamp: new Date().toISOString(),
         structuredData: response.structuredData,
         suggestedFollowUps: response.suggestedFollowUps,
-        actions: response.actions
+        actions: response.actions,
       };
 
-      setMessages(prev => [...prev, assistantMessage]);
-    } catch (err) {
+      updateMessages((prev) => [...prev, assistantMessage]);
+    } catch (err: any) {
       const errorMessage: ChatMessage = {
         id: `err-${Date.now()}`,
         role: 'assistant',
-        content: 'Sorry, I couldn\'t process that request right now. Please try again.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isError: true
+        content:
+          err?.message ||
+          "Sorry, I couldn't process that request right now. Please try again.",
+        timestamp: new Date().toISOString(),
+        isError: true,
+        retryQuery: query,
       };
-      setMessages(prev => [...prev, errorMessage]);
+      updateMessages((prev) => [...prev, errorMessage]);
     } finally {
       setLoading(false);
     }
@@ -162,17 +180,20 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
   };
 
   const handleClear = () => {
-    setMessages([]);
+    updateMessages(() => []);
   };
+
+  const visibleSuggestions = SUGGESTED_PROMPTS.filter(
+    (p) => !p.moduleKey || erp.canAccessModule(p.moduleKey)
+  );
 
   return (
     <>
-      {/* Floating Trigger Button (Only shown when not moved to Topbar) */}
       {!hideFloatingTrigger && !isOpen && (
         <Box
           position="fixed"
-          bottom={{ base: "18px", md: "24px" }}
-          right={{ base: "18px", md: "24px" }}
+          bottom={{ base: '18px', md: '24px' }}
+          right={{ base: '18px', md: '24px' }}
           zIndex="1000"
         >
           <Box
@@ -193,7 +214,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
               bg: '#f8fafc',
               borderColor: '#94a3b8',
               transform: 'translateY(-2px)',
-              boxShadow: '0 14px 28px -5px rgba(0, 0, 0, 0.15)'
+              boxShadow: '0 14px 28px -5px rgba(0, 0, 0, 0.15)',
             }}
             transition="all 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
           >
@@ -212,41 +233,39 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
             </Box>
             <Box textAlign="left">
               <Text fontSize="xs" fontWeight="bold" lineHeight="1.1" color="#0f172a">
-                ERP Assistant
+                Civanta Assistant
               </Text>
               <Text fontSize="10px" color="#64748b">
-                Context Active
+                Ask anything
               </Text>
             </Box>
-            <Box w="8px" h="8px" borderRadius="full" bg="#22c55e" ml={1} />
           </Box>
         </Box>
       )}
 
-      {/* Assistant Drawer Panel (When Open) */}
       {isOpen && (
         <Box
           position="fixed"
-          top={{ base: "0", md: "64px" }}
-          right={{ base: "0", md: "20px" }}
-          bottom={{ base: "0", md: "auto" }}
-          left={{ base: "0", md: "auto" }}
+          top={{ base: '0', md: '64px' }}
+          right={{ base: '0', md: '20px' }}
+          bottom={{ base: '0', md: 'auto' }}
+          left={{ base: '0', md: 'auto' }}
           w={{
-            base: "100vw",
-            md: isExpanded ? "640px" : "410px"
+            base: '100vw',
+            md: isExpanded ? '640px' : '410px',
           }}
           h={{
-            base: "100vh",
-            md: isExpanded ? "calc(100vh - 84px)" : "600px"
+            base: '100vh',
+            md: isExpanded ? 'calc(100vh - 84px)' : '600px',
           }}
-          maxH={{ md: "calc(100vh - 84px)" }}
+          maxH={{ md: 'calc(100vh - 84px)' }}
           bg="#ffffff"
-          borderRadius={{ base: "0", md: "14px" }}
+          borderRadius={{ base: '0', md: '14px' }}
           boxShadow={{
-            base: "none",
-            md: "0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.06)"
+            base: 'none',
+            md: '0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.06)',
           }}
-          border={{ base: "none", md: "1px solid #cbd5e1" }}
+          border={{ base: 'none', md: '1px solid #cbd5e1' }}
           display="flex"
           flexDirection="column"
           zIndex="1100"
@@ -276,14 +295,9 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                 <Bot size={17} color="white" />
               </Box>
               <Box>
-                <Flex align="center" gap={2}>
-                  <Text fontSize="sm" fontWeight="bold" color="#0f172a">
-                    ERP Assistant
-                  </Text>
-                  <Badge size="xs" colorPalette="green" variant="solid" fontSize="9px">
-                    Online
-                  </Badge>
-                </Flex>
+                <Text fontSize="sm" fontWeight="bold" color="#0f172a">
+                  Civanta Assistant
+                </Text>
                 <Text fontSize="10px" color="#64748b">
                   {erp.activeCompany.name} • {erp.activeRole}
                 </Text>
@@ -309,14 +323,14 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
 
               <Box
                 as="button"
-                display={{ base: "none", md: "flex" }}
+                display={{ base: 'none', md: 'flex' }}
                 onClick={() => setIsExpanded(!isExpanded)}
                 p={1.5}
                 borderRadius="6px"
                 color="#64748b"
                 _hover={{ bg: '#f1f5f9', color: '#0f172a' }}
                 cursor="pointer"
-                title={isExpanded ? "Collapse" : "Expand"}
+                title={isExpanded ? 'Collapse' : 'Expand'}
               >
                 {isExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
               </Box>
@@ -365,22 +379,30 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                     <Bot size={26} />
                   </Box>
                   <Text fontSize="sm" fontWeight="bold" color="#0f172a">
-                    Hi, I'm your ERP Assistant
+                    Hi {erp.currentUserName || 'there'}, I'm your Civanta Assistant
                   </Text>
                   <Text fontSize="xs" color="#64748b" maxW="320px" mx="auto" mt={1}>
-                    I can help you find information, query projects, track low stock, and understand what's happening across your business.
+                    Ask questions in plain language, explore projects, track low stock, compare budgets, or draft site updates.
                   </Text>
                 </Box>
 
-                <Text fontSize="11px" fontWeight="bold" color="#64748b" textTransform="uppercase" letterSpacing="wider" mb={2} px={1}>
+                <Text
+                  fontSize="11px"
+                  fontWeight="bold"
+                  color="#64748b"
+                  textTransform="uppercase"
+                  letterSpacing="wider"
+                  mb={2}
+                  px={1}
+                >
                   Suggested Questions
                 </Text>
                 <Stack gap={1.5}>
-                  {SUGGESTED_PROMPTS.map((prompt, idx) => (
+                  {visibleSuggestions.map((prompt, idx) => (
                     <Box
                       key={idx}
                       as="button"
-                      onClick={() => handleSend(prompt)}
+                      onClick={() => handleSend(prompt.text)}
                       p={2.5}
                       bg="white"
                       border="1px solid #e2e8f0"
@@ -395,7 +417,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                       transition="all 0.15s ease"
                       cursor="pointer"
                     >
-                      <Text>{prompt}</Text>
+                      <Text>{prompt.text}</Text>
                       <ArrowRight size={13} style={{ flexShrink: 0, opacity: 0.6 }} />
                     </Box>
                   ))}
@@ -404,18 +426,17 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
             )}
 
             {/* MESSAGES THREAD */}
-            {messages.map(msg => (
+            {messages.map((msg) => (
               <Box
                 key={msg.id}
                 alignSelf={msg.role === 'user' ? 'flex-end' : 'flex-start'}
-                maxW={{ base: "88%", md: "85%" }}
+                maxW={{ base: '88%', md: '85%' }}
               >
                 <Flex
                   align="start"
                   gap={2}
                   flexDirection={msg.role === 'user' ? 'row-reverse' : 'row'}
                 >
-                  {/* Avatar */}
                   <Box
                     w="24px"
                     h="24px"
@@ -431,8 +452,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                     {msg.role === 'user' ? <User size={13} /> : <Bot size={13} />}
                   </Box>
 
-                  {/* Message Bubble */}
-                  <Box>
+                  <Box minW={0}>
                     <Box
                       p={3}
                       borderRadius="12px"
@@ -459,13 +479,24 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                       }
                       boxShadow="xs"
                       fontSize="xs"
-                      lineHeight="relaxed"
-                      whiteSpace="pre-wrap"
                     >
-                      {msg.content}
+                      <FormattedMessageText content={msg.content} isUser={msg.role === 'user'} />
+                      {msg.isError && msg.retryQuery && (
+                        <Button
+                          mt={2}
+                          size="2xs"
+                          variant="outline"
+                          borderColor="#fca5a5"
+                          color="#991b1b"
+                          _hover={{ bg: '#fee2e2' }}
+                          onClick={() => handleSend(msg.retryQuery)}
+                          disabled={loading}
+                        >
+                          <RotateCcw size={11} style={{ marginRight: 4 }} /> Retry
+                        </Button>
+                      )}
                     </Box>
 
-                    {/* Structured Cards (if any) */}
                     {msg.structuredData && (
                       <StructuredResponseView
                         data={msg.structuredData}
@@ -476,7 +507,30 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                       />
                     )}
 
-                    {/* Suggested Follow-Ups */}
+                    {msg.actions && msg.actions.length > 0 && (
+                      <Flex wrap="wrap" gap={1.5} mt={2}>
+                        {msg.actions.map((act, idx) => (
+                          <Button
+                            key={idx}
+                            size="2xs"
+                            variant="outline"
+                            bg="#ffffff"
+                            borderColor="#bfdbfe"
+                            color="#1d4ed8"
+                            _hover={{ bg: '#eff6ff' }}
+                            onClick={() => {
+                              if (act.path) {
+                                setIsOpen(false);
+                                navigate(act.path);
+                              }
+                            }}
+                          >
+                            {act.label} <ExternalLink size={10} style={{ marginLeft: 4 }} />
+                          </Button>
+                        ))}
+                      </Flex>
+                    )}
+
                     {msg.suggestedFollowUps && msg.suggestedFollowUps.length > 0 && (
                       <Flex wrap="wrap" gap={1.5} mt={2}>
                         {msg.suggestedFollowUps.slice(0, 3).map((followUp, idx) => (
@@ -486,12 +540,13 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                             onClick={() => handleSend(followUp)}
                             px={2.5}
                             py={1}
-                            bg="#f1f5f9"
+                            bg="#ffffff"
                             border="1px solid #cbd5e1"
-                            borderRadius="full"
+                            borderRadius="md"
                             fontSize="10px"
                             color="#334155"
-                            _hover={{ bg: '#e2e8f0', color: '#0f172a' }}
+                            textAlign="left"
+                            _hover={{ bg: '#eff6ff', borderColor: '#93c5fd', color: '#1d4ed8' }}
                             cursor="pointer"
                             transition="background 0.15s ease"
                           >
@@ -507,7 +562,12 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                       mt={1}
                       textAlign={msg.role === 'user' ? 'right' : 'left'}
                     >
-                      {msg.timestamp}
+                      {msg.timestamp.includes('T')
+                        ? new Date(msg.timestamp).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : msg.timestamp}
                     </Text>
                   </Box>
                 </Flex>
@@ -540,10 +600,22 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                   gap={1.5}
                 >
                   <Box w="6px" h="6px" borderRadius="full" bg="#2563eb" animation="pulse 1s infinite" />
-                  <Box w="6px" h="6px" borderRadius="full" bg="#2563eb" animation="pulse 1s infinite 0.2s" />
-                  <Box w="6px" h="6px" borderRadius="full" bg="#2563eb" animation="pulse 1s infinite 0.4s" />
+                  <Box
+                    w="6px"
+                    h="6px"
+                    borderRadius="full"
+                    bg="#2563eb"
+                    animation="pulse 1s infinite 0.2s"
+                  />
+                  <Box
+                    w="6px"
+                    h="6px"
+                    borderRadius="full"
+                    bg="#2563eb"
+                    animation="pulse 1s infinite 0.4s"
+                  />
                   <Text fontSize="10px" color="#64748b" ml={1}>
-                    Analyzing ERP data...
+                    Thinking...
                   </Text>
                 </Box>
               </Flex>
@@ -552,10 +624,15 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
             <div ref={messagesEndRef} />
           </Box>
 
-          {/* Quick Actions Scroll Bar */}
+          {/* Quick Actions Bar */}
           <Box px={3} py={2} bg="#ffffff" borderTop="1px solid #e2e8f0">
             <Flex gap={1.5} overflowX="auto" pb={1} className="scrollbar-none">
-              {QUICK_ACTIONS.filter(a => erp.canAccessModule(a.moduleKey)).map((action, idx) => {
+              {QUICK_ACTIONS.filter(
+                (a) =>
+                  a.moduleKey === 'hr'
+                    ? erp.canAccessModule('hr') || erp.canAccessModule('employees')
+                    : erp.canAccessModule(a.moduleKey)
+              ).map((action, idx) => {
                 const Icon = action.icon;
                 return (
                   <Box
@@ -595,7 +672,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                 value={input}
                 onChange={(e: any) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask about projects, stock, requisitions, payroll..."
+                placeholder="Ask about projects, stock, approvals, or anything else..."
                 rows={1}
                 flex="1"
                 p={2.5}
@@ -609,7 +686,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                 _focus={{
                   borderColor: '#2563eb',
                   bg: '#ffffff',
-                  boxShadow: '0 0 0 1px #2563eb'
+                  boxShadow: '0 0 0 1px #2563eb',
                 }}
                 maxH="100px"
               />
@@ -629,10 +706,10 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
             </Flex>
             <Flex justify="space-between" align="center" mt={1.5} px={1}>
               <Text fontSize="10px" color="#94a3b8">
-                Press Enter to send, Shift+Enter for newline
+                Enter to send • Shift+Enter for newline
               </Text>
               <Text fontSize="10px" color="#94a3b8">
-                Strict RBAC Enforced
+                {erp.activeRole} Scope
               </Text>
             </Flex>
           </Box>

@@ -59,10 +59,10 @@ const sampleSupplierData = [
     openingBalance: 0
   },
   {
-    companyName: 'Apex Steel Rolling Mills PLC',
+    companyName: 'Civanta Steel Rolling Mills PLC',
     supplierCode: 'SUP-002',
     contactPerson: 'Mrs. Funke Adeyemi',
-    email: 'sales@apexsteel.ng',
+    email: 'sales@civantasteel.ng',
     phone: '+234 802 987 6543',
     category: 'Structural Steel & Rebar',
     address: 'KM 12 Sagamu-Benin Expressway, Ogun State',

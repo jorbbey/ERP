@@ -89,7 +89,7 @@ import {
   PayrollCalculationStructure,
   PayrollCalculationItem
 } from '../types';
-import { erpStorage, registerStorageSyncHook } from '../services/erpStorage';
+import { erpStorage, normalizeBrandCompany, registerStorageSyncHook } from '../services/erpStorage';
 import { inventoryService } from '../services/inventoryService';
 import { warehouseService } from '../services/warehouseService';
 import { stockMovementService } from '../services/stockMovementService';
@@ -847,15 +847,15 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const fallbackCompany: Company = {
     id: 1,
-    name: 'Apex Construction & Civil Works Ltd',
-    code: 'APEX-CIVIL',
+    name: 'Civanta Construction & Civil Works Ltd',
+    code: 'CIVANTA-CIVIL',
     currency: '₦',
     themeColor: '#2563eb',
     address: 'Plot 14 Victoria Island Commercial Corridor, Lagos, Nigeria',
     taxNumber: 'TIN-8849201-NG',
     phone: '+234 803 234 8900',
-    email: 'info@apexconstruction.ng',
-    website: 'https://apexconstruction.ng',
+    email: 'info@civantaconstruction.ng',
+    website: 'https://civantaconstruction.ng',
     isActive: true,
     createdAt: '2024-01-15'
   };
@@ -873,11 +873,12 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const isRealSuperAdmin = Boolean(supabaseSession && currentUser && realUserRole === 'Super Admin');
 
   const scopedCompanies = React.useMemo(() => {
-    if (isRealSuperAdmin) return companies;
+    const normalizedList = companies.map(normalizeBrandCompany);
+    if (isRealSuperAdmin) return normalizedList;
     if (currentUser?.companyId) {
-      return companies.filter(c => Number(c.id) === Number(currentUser.companyId));
+      return normalizedList.filter(c => Number(c.id) === Number(currentUser.companyId));
     }
-    return companies;
+    return normalizedList;
   }, [companies, currentUser?.companyId, isRealSuperAdmin]);
 
   const activeCompany =
@@ -3175,7 +3176,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addRFI = (rData: Omit<ProjectRFI, 'id'>) => {
     const emp = employees.find(e => e.name.toLowerCase() === (rData.submittedBy || currentUserName).toLowerCase());
-    const senderEmail = rData.fromEmail || emp?.email || `${(rData.submittedBy || currentUserName).toLowerCase().replace(/\s+/g, '.')}@apexconstruction.ng`;
+    const senderEmail = rData.fromEmail || emp?.email || `${(rData.submittedBy || currentUserName).toLowerCase().replace(/\s+/g, '.')}@civantaconstruction.ng`;
     const rfiNumber = rData.rfiNumber || `RFI-PRJ${String(rData.projectId).padStart(2, '0')}-${String(rfis.length + 1).padStart(3, '0')}`;
     const newRFI: ProjectRFI = {
       ...rData,
@@ -3200,7 +3201,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const target = rfis.find(r => r.id === id);
     if (!target || !message.trim()) return;
     const emp = employees.find(e => e.name.toLowerCase() === currentUserName.toLowerCase());
-    const senderEmail = emp?.email || `${currentUserName.toLowerCase().replace(/\s+/g, '.')}@apexconstruction.ng`;
+    const senderEmail = emp?.email || `${currentUserName.toLowerCase().replace(/\s+/g, '.')}@civantaconstruction.ng`;
     const now = new Date();
     const sentAt = `${now.toISOString().split('T')[0]} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     const newReply: ProjectRFIReply = {
