@@ -82,34 +82,6 @@ export const initialCompanies: Company[] = [
     website: 'https://civantaconstruction.ng',
     isActive: true,
     createdAt: '2024-01-15'
-  },
-  {
-    id: 2,
-    name: 'BuildCraft Infrastructure Nigeria Ltd',
-    code: 'BC-INFRA',
-    currency: '₦',
-    themeColor: '#2563eb', // Brand Cobalt Blue
-    address: 'Plot 12 Central Business District, Abuja, Nigeria',
-    taxNumber: 'TIN-9920144-NG',
-    phone: '+234 802 794 6091',
-    email: 'contact@buildcraft-infra.ng',
-    website: 'https://buildcraft-infra.ng',
-    isActive: true,
-    createdAt: '2024-06-01'
-  },
-  {
-    id: 3,
-    name: 'Metro Ready-Mix Concrete & Materials Ltd',
-    code: 'METRO-RMC',
-    currency: '₦',
-    themeColor: '#2563eb', // Brand Cobalt Blue
-    address: 'Batching Plant Yard 7, Ibeju-Lekki Expressway, Lagos, Nigeria',
-    taxNumber: 'TIN-3301982-NG',
-    phone: '+234 805 891 4455',
-    email: 'dispatch@metrormc.ng',
-    website: 'https://metrormc.ng',
-    isActive: true,
-    createdAt: '2025-02-10'
   }
 ];
 
@@ -209,17 +181,6 @@ export const initialUsers: User[] = [
     status: 'active',
     lastLogin: '2026-09-28 11:30',
     createdAt: '2025-08-01'
-  },
-  {
-    id: 9,
-    companyId: 2,
-    name: 'Ibrahim Musa',
-    email: 'i.musa@buildcraft-infra.ng',
-    phone: '+234 802 794 6088',
-    role: 'Managing Director',
-    status: 'active',
-    lastLogin: '2026-10-01 10:10',
-    createdAt: '2025-01-20'
   },
   {
     id: 10,
@@ -1683,7 +1644,7 @@ export const initialProjectBudgets: ProjectBudget[] = [
     quantity: 650,
     unitCost: 180,
     totalCost: 117000,
-    supplier: 'Metro Ready-Mix Concrete',
+    supplier: 'Prime Concrete Batching Ltd',
     notes: 'Bridge pier columns & abutment walls',
     status: 'approved',
     scheduleTaskId: 2,

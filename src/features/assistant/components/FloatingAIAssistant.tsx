@@ -233,7 +233,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
             </Box>
             <Box textAlign="left">
               <Text fontSize="xs" fontWeight="bold" lineHeight="1.1" color="#0f172a">
-                Civanta Assistant
+                ERP Assistant
               </Text>
               <Text fontSize="10px" color="#64748b">
                 Ask anything
@@ -296,7 +296,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
               </Box>
               <Box>
                 <Text fontSize="sm" fontWeight="bold" color="#0f172a">
-                  Civanta Assistant
+                  ERP Assistant
                 </Text>
                 <Text fontSize="10px" color="#64748b">
                   {erp.activeCompany.name} • {erp.activeRole}
@@ -379,7 +379,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                     <Bot size={26} />
                   </Box>
                   <Text fontSize="sm" fontWeight="bold" color="#0f172a">
-                    Hi {erp.currentUserName || 'there'}, I'm your Civanta Assistant
+                    Hi {erp.currentUserName || 'there'}, I'm your ERP Assistant
                   </Text>
                   <Text fontSize="xs" color="#64748b" maxW="320px" mx="auto" mt={1}>
                     Ask questions in plain language, explore projects, track low stock, compare budgets, or draft site updates.

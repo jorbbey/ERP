@@ -140,7 +140,7 @@ export const recruitmentService = {
       hireDate: params.hireDate || new Date().toISOString().split('T')[0],
       status: 'Active',
       bankName: 'First Commercial Bank',
-      pfa: 'Civanta Pension Trust'
+      pfa: ''
     });
 
     return { success: true, employee: newEmp };

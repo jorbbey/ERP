@@ -87,7 +87,9 @@ import {
   AuthSessionLog,
   CompanyLeavePolicy,
   PayrollCalculationStructure,
-  PayrollCalculationItem
+  PayrollCalculationItem,
+  PlatformAnnouncement,
+  SupportRequest
 } from '../types';
 import { erpStorage, normalizeBrandCompany, registerStorageSyncHook } from '../services/erpStorage';
 import { inventoryService } from '../services/inventoryService';
@@ -124,15 +126,84 @@ import {
   canEditRoleMatrix,
   canAssignRole,
   canManageUserRecord,
-  filterRecordsByCompany
+  filterRecordsByCompany,
+  filterChildRecordsByParentIds
 } from '../services/rbacService';
 
 interface ERPContextType {
-  // Multi-Company
+  // Multi-Company & Platform Oversight
   companies: Company[];
   activeCompany: Company;
+  isRealSuperAdmin: boolean;
   setActiveCompanyId: (id: number) => void;
   updateCompany: (id: number, data: Partial<Company>) => void;
+  superAdminUpdateCompany: (
+    companyId: number,
+    patch: {
+      isActive?: boolean;
+      trialStatus?: 'active' | 'expired' | 'converted';
+      subscriptionPlan?: string;
+      trialEndDate?: string;
+      name?: string;
+      code?: string;
+      email?: string;
+      phone?: string;
+      address?: string;
+      country?: string;
+      industry?: string;
+      contactPerson?: string;
+      currency?: string;
+      taxNumber?: string;
+    },
+    reason?: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  superAdminCreateCompany: (payload: {
+    name: string;
+    code?: string;
+    email: string;
+    phone?: string;
+    address?: string;
+    country?: string;
+    industry?: string;
+    currency?: string;
+    taxNumber?: string;
+    contactPerson: string;
+    adminName: string;
+    adminEmail: string;
+    adminPassword?: string;
+    isActive?: boolean;
+    trialStatus?: 'active' | 'expired' | 'converted';
+    subscriptionPlan?: string;
+    trialEndDate?: string;
+  }) => Promise<{ success: boolean; company?: Company; authProvisioned?: boolean; emailConfirmationRequired?: boolean; error?: string }>;
+  platformCompanies: Company[];
+  platformUsers: User[];
+  platformEmployees: Employee[];
+  platformProjects: Project[];
+  platformAuditLogs: AuditLog[];
+  platformSystemLogs: SystemLog[];
+  platformAuthLogs: AuthSessionLog[];
+  platformUsageByCompany: Array<{
+    companyId: number;
+    userCount: number;
+    employeeCount: number;
+    projectCount: number;
+    documentCount: number;
+    recordCount: number;
+    estimatedStorageBytes: number;
+    hasAdminAccount: boolean;
+    hasLogo: boolean;
+  }>;
+  platformAnnouncements: PlatformAnnouncement[];
+  activeCompanyAnnouncements: PlatformAnnouncement[];
+  createPlatformAnnouncement: (data: Omit<PlatformAnnouncement, 'id' | 'publishedAt' | 'createdBy'>) => Promise<{ success: boolean; error?: string }>;
+  togglePlatformAnnouncement: (id: number, isActive: boolean) => Promise<{ success: boolean; error?: string }>;
+  deletePlatformAnnouncement: (id: number) => Promise<{ success: boolean; error?: string }>;
+  supportRequests: SupportRequest[];
+  platformSupportRequests: SupportRequest[];
+  submitSupportRequest: (data: { subject: string; category: SupportRequest['category']; priority: SupportRequest['priority']; message: string }) => Promise<{ success: boolean; error?: string }>;
+  updateSupportRequest: (id: number, patch: { status?: SupportRequest['status']; priority?: SupportRequest['priority']; adminNotes?: string }) => Promise<{ success: boolean; error?: string }>;
+  refreshPlatformData: () => Promise<void>;
 
   // Auth, Users & RBAC Roles
   users: User[];
@@ -845,6 +916,10 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [supplierInvoices, setSupplierInvoices] = useState<SupplierInvoice[]>(() => supplierInvoiceService.getInvoices());
   const [companyLeavePolicy, setCompanyLeavePolicyState] = useState<CompanyLeavePolicy>(() => leaveService.getCompanyLeavePolicy(activeCompanyId));
 
+  // Platform Announcements & Support Requests (empty by default — zero mock data)
+  const [platformAnnouncements, setPlatformAnnouncements] = useState<PlatformAnnouncement[]>(() => erpStorage.getPlatformAnnouncements());
+  const [supportRequests, setSupportRequests] = useState<SupportRequest[]>(() => erpStorage.getSupportRequests());
+
   const fallbackCompany: Company = {
     id: 1,
     name: 'Civanta Construction & Civil Works Ltd',
@@ -967,10 +1042,481 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       userId: currentUser?.id,
       userName: currentUserName || currentUser?.name || 'Administrator',
       userRole: activeRole,
-      module: 'Settings',
-      action: 'Company Settings Updated',
+      module: isRealSuperAdmin && Number(id) !== Number(currentUser?.companyId) ? 'Platform Administration' : 'Settings',
+      action: isRealSuperAdmin && 'isActive' in data
+        ? (data.isActive === false ? 'Company Suspended by Super Admin' : 'Company Activated by Super Admin')
+        : 'Company Settings Updated',
       details: `Updated company profile for ${existing?.name || `Company #${id}`} (fields: ${changedKeys || 'general'}).`
     });
+  };
+
+  const superAdminUpdateCompany = async (
+    companyId: number,
+    patch: {
+      isActive?: boolean;
+      trialStatus?: 'active' | 'expired' | 'converted';
+      subscriptionPlan?: string;
+      trialEndDate?: string;
+      name?: string;
+      code?: string;
+      email?: string;
+      phone?: string;
+      address?: string;
+      country?: string;
+      industry?: string;
+      contactPerson?: string;
+      currency?: string;
+      taxNumber?: string;
+    },
+    reason?: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!isRealSuperAdmin) {
+      addSystemLog({
+        module: 'Platform Security',
+        action: 'Blocked Super Admin Action',
+        description: `Non-Super Admin user ${currentUserName || currentUser?.email} attempted platform company management.`,
+        severity: 'security',
+        user: currentUserName
+      });
+      return { success: false, error: 'Unauthorized: Super Admin privilege required.' };
+    }
+    const existing = companies.find(c => Number(c.id) === Number(companyId));
+    if (!existing) {
+      return { success: false, error: 'Company record not found.' };
+    }
+    const rpcRes = await supabaseService.superAdminUpdateCompanyRpc(companyId, patch, reason);
+    if (!rpcRes.success && !rpcRes.rpcMissing) {
+      return { success: false, error: rpcRes.error || 'Failed to update company in database.' };
+    }
+    const updatedPatch: Partial<Company> = {};
+    if (patch.isActive !== undefined) updatedPatch.isActive = patch.isActive;
+    if (patch.trialStatus !== undefined) updatedPatch.trialStatus = patch.trialStatus;
+    if (patch.subscriptionPlan !== undefined) updatedPatch.subscriptionPlan = patch.subscriptionPlan;
+    if (patch.trialEndDate !== undefined) updatedPatch.trialEndDate = patch.trialEndDate;
+    if (patch.name !== undefined && patch.name.trim()) updatedPatch.name = patch.name.trim();
+    if (patch.code !== undefined && patch.code.trim()) updatedPatch.code = patch.code.trim().toUpperCase();
+    if (patch.email !== undefined && patch.email.trim()) updatedPatch.email = patch.email.trim().toLowerCase();
+    if (patch.phone !== undefined) updatedPatch.phone = patch.phone.trim();
+    if (patch.address !== undefined) updatedPatch.address = patch.address.trim();
+    if (patch.country !== undefined) updatedPatch.country = patch.country.trim();
+    if (patch.industry !== undefined) updatedPatch.industry = patch.industry.trim();
+    if (patch.contactPerson !== undefined) updatedPatch.contactPerson = patch.contactPerson.trim();
+    if (patch.currency !== undefined && patch.currency.trim()) updatedPatch.currency = patch.currency.trim();
+    if (patch.taxNumber !== undefined) updatedPatch.taxNumber = patch.taxNumber.trim();
+
+    const updatedList = companies.map(c =>
+      Number(c.id) === Number(companyId) ? { ...c, ...updatedPatch } : c
+    );
+    setCompanies(updatedList);
+    erpStorage.saveCompanies(updatedList);
+
+    const actionLabel =
+      patch.isActive === false
+        ? 'Company Suspended'
+        : patch.isActive === true
+        ? 'Company Activated'
+        : patch.name !== undefined || patch.email !== undefined
+        ? 'Company Profile Updated'
+        : 'Company Subscription Updated';
+    addSystemLog({
+      module: 'Super Admin Portal',
+      action: actionLabel,
+      description: `${actionLabel} for ${existing.name} (#${companyId}) by ${currentUserName || currentUser?.email}. Reason: ${reason || 'Platform oversight'}. Fields: ${Object.keys(updatedPatch).join(', ')}`,
+      severity: 'info',
+      user: currentUserName || currentUser?.name || 'Super Admin'
+    });
+    return { success: true };
+  };
+
+  const superAdminCreateCompany = async (payload: {
+    name: string;
+    code?: string;
+    email: string;
+    phone?: string;
+    address?: string;
+    country?: string;
+    industry?: string;
+    currency?: string;
+    taxNumber?: string;
+    contactPerson: string;
+    adminName: string;
+    adminEmail: string;
+    adminPassword?: string;
+    isActive?: boolean;
+    trialStatus?: 'active' | 'expired' | 'converted';
+    subscriptionPlan?: string;
+    trialEndDate?: string;
+  }): Promise<{ success: boolean; company?: Company; authProvisioned?: boolean; emailConfirmationRequired?: boolean; error?: string }> => {
+    if (!isRealSuperAdmin) {
+      addSystemLog({
+        module: 'Platform Security',
+        action: 'Blocked Company Creation',
+        description: `Non-Super Admin user ${currentUserName || currentUser?.email} attempted to create a company workspace.`,
+        severity: 'security',
+        user: currentUserName
+      });
+      return { success: false, error: 'Unauthorized: Super Admin privilege required.' };
+    }
+
+    const cleanName = payload.name.trim();
+    const cleanEmail = payload.email.trim().toLowerCase();
+    const cleanAdminEmail = payload.adminEmail.trim().toLowerCase();
+    const cleanAdminName = payload.adminName.trim() || payload.contactPerson.trim();
+    if (!cleanName || !cleanEmail || !cleanAdminEmail || !cleanAdminName) {
+      return { success: false, error: 'Company name, company email, admin name, and admin email are required.' };
+    }
+
+    const dupName = companies.some(c => c.name.trim().toLowerCase() === cleanName.toLowerCase());
+    if (dupName) return { success: false, error: 'A company with this name already exists.' };
+    const dupUser = users.some(u => u.email.trim().toLowerCase() === cleanAdminEmail);
+    if (dupUser) return { success: false, error: 'An account with this administrator email already exists.' };
+
+    const cleanCode = (
+      payload.code?.trim() ||
+      cleanName.replace(/[^A-Za-z0-9]/g, '').slice(0, 6) + '-' + String(Date.now()).slice(-4)
+    ).toUpperCase();
+
+    const today = new Date().toISOString().split('T')[0];
+    const defaultTrialEnd = new Date();
+    defaultTrialEnd.setDate(defaultTrialEnd.getDate() + 14);
+    const trialEndDate = payload.trialEndDate || defaultTrialEnd.toISOString().split('T')[0];
+
+    let authUserId: string | undefined;
+    let authProvisioned = false;
+    let emailConfirmationRequired = false;
+
+    // Optional real Supabase Auth provisioning (isolated ephemeral client — Super Admin stays signed in)
+    if (payload.adminPassword && supabaseService.isConfigured()) {
+      if (payload.adminPassword.length < 8) {
+        return { success: false, error: 'Initial administrator password must be at least 8 characters.' };
+      }
+      const authRes = await supabaseAuth.provisionAuthUser(cleanAdminEmail, payload.adminPassword, {
+        fullName: cleanAdminName,
+        role: 'Managing Director',
+        companyId: 0
+      });
+      if (!authRes.success) {
+        return { success: false, error: authRes.error || 'Could not create administrator authentication account.' };
+      }
+      authUserId = authRes.user?.id;
+      authProvisioned = true;
+      emailConfirmationRequired = Boolean(authRes.emailConfirmationRequired);
+    }
+
+    const rpcRes = await supabaseService.superAdminCreateCompanyRpc({
+      ...payload,
+      name: cleanName,
+      code: cleanCode,
+      email: cleanEmail,
+      contactPerson: payload.contactPerson.trim() || cleanAdminName,
+      adminName: cleanAdminName,
+      adminEmail: cleanAdminEmail,
+      adminAuthUserId: authUserId,
+      trialEndDate
+    });
+
+    if (!rpcRes.success && !rpcRes.rpcMissing) {
+      return { success: false, error: rpcRes.error || 'Failed to create company workspace in database.' };
+    }
+
+    const newCompany: Company = rpcRes.company
+      ? {
+          id: Number(rpcRes.company.id),
+          name: rpcRes.company.name || cleanName,
+          code: rpcRes.company.code || cleanCode,
+          currency: rpcRes.company.currency || payload.currency || '₦',
+          themeColor: rpcRes.company.themeColor || '#2563eb',
+          address: rpcRes.company.address || payload.address?.trim() || '',
+          taxNumber: rpcRes.company.taxNumber || payload.taxNumber?.trim() || '',
+          phone: rpcRes.company.phone || payload.phone?.trim() || '',
+          email: rpcRes.company.email || cleanEmail,
+          isActive: rpcRes.company.isActive ?? (payload.isActive ?? true),
+          createdAt: rpcRes.company.createdAt || today,
+          trialStatus: rpcRes.company.trialStatus || payload.trialStatus || 'active',
+          trialStartDate: rpcRes.company.trialStartDate || today,
+          trialEndDate: rpcRes.company.trialEndDate || trialEndDate,
+          subscriptionPlan: rpcRes.company.subscriptionPlan || payload.subscriptionPlan || '14-Day Enterprise Trial',
+          contactPerson: rpcRes.company.contactPerson || payload.contactPerson.trim() || cleanAdminName,
+          country: rpcRes.company.country || payload.country || 'Nigeria',
+          industry: rpcRes.company.industry || payload.industry || 'Construction & Civil Engineering'
+        }
+      : {
+          id: Math.max(0, ...companies.map(c => Number(c.id) || 0)) + 1,
+          name: cleanName,
+          code: cleanCode,
+          currency: payload.currency || '₦',
+          themeColor: '#2563eb',
+          address: payload.address?.trim() || '',
+          taxNumber: payload.taxNumber?.trim() || '',
+          phone: payload.phone?.trim() || '',
+          email: cleanEmail,
+          isActive: payload.isActive ?? true,
+          createdAt: today,
+          trialStatus: payload.trialStatus || 'active',
+          trialStartDate: today,
+          trialEndDate,
+          subscriptionPlan: payload.subscriptionPlan || '14-Day Enterprise Trial',
+          contactPerson: payload.contactPerson.trim() || cleanAdminName,
+          country: payload.country || 'Nigeria',
+          industry: payload.industry || 'Construction & Civil Engineering'
+        };
+
+    const nameParts = cleanAdminName.split(/\s+/);
+    const firstName = nameParts[0] || 'Admin';
+    const lastName = nameParts.slice(1).join(' ') || 'Director';
+
+    const newEmployee: Employee = rpcRes.employee
+      ? {
+          id: Number(rpcRes.employee.id),
+          companyId: newCompany.id,
+          code: rpcRes.employee.code || `EMP-${cleanCode.slice(0, 6)}-001`,
+          firstName: rpcRes.employee.firstName || firstName,
+          lastName: rpcRes.employee.lastName || lastName,
+          name: rpcRes.employee.name || cleanAdminName,
+          email: cleanAdminEmail,
+          phone: payload.phone?.trim() || '',
+          department: 'Executive Management',
+          position: 'Managing Director',
+          role: 'Managing Director',
+          salary: 0,
+          hireDate: today,
+          status: 'Active',
+          hasLoginAccount: true,
+          loginStatus: authProvisioned ? 'Active' : 'Pending Activation',
+          loginEmail: cleanAdminEmail,
+          loginRole: 'Managing Director'
+        }
+      : {
+          id: Date.now() + 1,
+          companyId: newCompany.id,
+          code: `EMP-${cleanCode.slice(0, 6)}-001`,
+          firstName,
+          lastName,
+          name: cleanAdminName,
+          email: cleanAdminEmail,
+          phone: payload.phone?.trim() || '',
+          department: 'Executive Management',
+          position: 'Managing Director',
+          role: 'Managing Director',
+          salary: 0,
+          hireDate: today,
+          status: 'Active',
+          hasLoginAccount: true,
+          loginStatus: authProvisioned ? 'Active' : 'Pending Activation',
+          loginEmail: cleanAdminEmail,
+          loginRole: 'Managing Director'
+        };
+
+    const newUser: User = rpcRes.user
+      ? {
+          id: Number(rpcRes.user.id),
+          companyId: newCompany.id,
+          authUserId: rpcRes.user.authUserId || authUserId,
+          employeeId: newEmployee.id,
+          name: rpcRes.user.name || cleanAdminName,
+          email: cleanAdminEmail,
+          phone: payload.phone?.trim() || '',
+          role: 'Managing Director',
+          status: 'active',
+          createdAt: rpcRes.user.createdAt || new Date().toISOString()
+        }
+      : {
+          id: Date.now() + 2,
+          companyId: newCompany.id,
+          authUserId,
+          employeeId: newEmployee.id,
+          name: cleanAdminName,
+          email: cleanAdminEmail,
+          phone: payload.phone?.trim() || '',
+          role: 'Managing Director',
+          status: 'active',
+          createdAt: new Date().toISOString()
+        };
+
+    const nextCompanies = [...companies, newCompany];
+    const nextEmployees = [newEmployee, ...employees];
+    const nextUsers = [...users, newUser];
+    setCompanies(nextCompanies);
+    setEmployees(nextEmployees);
+    setUsers(nextUsers);
+
+    const committedViaRpc = Boolean(rpcRes.success && rpcRes.company);
+    if (committedViaRpc) supabaseService.setHydrating(true);
+    try {
+      erpStorage.saveCompanies(nextCompanies);
+      erpStorage.saveEmployees(nextEmployees);
+      erpStorage.saveUsers(nextUsers);
+    } finally {
+      if (committedViaRpc) supabaseService.setHydrating(false);
+    }
+
+    addSystemLog({
+      module: 'Super Admin Portal',
+      action: 'Company Workspace Created',
+      description: `Created isolated company workspace "${newCompany.name}" (#${newCompany.id}, alias: ${newCompany.code}) with initial Managing Director admin ${cleanAdminEmail} (zero copied records).`,
+      severity: 'info',
+      user: currentUserName || currentUser?.name || 'Super Admin'
+    });
+
+    return { success: true, company: newCompany, authProvisioned, emailConfirmationRequired };
+  };
+
+  const createPlatformAnnouncement = async (
+    data: Omit<PlatformAnnouncement, 'id' | 'publishedAt' | 'createdBy'>
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!isRealSuperAdmin) return { success: false, error: 'Unauthorized: Super Admin privilege required.' };
+    if (!data.title.trim() || !data.message.trim()) {
+      return { success: false, error: 'Announcement title and message are required.' };
+    }
+    const publishedAt = new Date().toISOString();
+    const createdBy = currentUserName || currentUser?.name || 'Super Admin';
+    const remote = await supabaseService.savePlatformAnnouncement({ ...data, publishedAt, createdBy });
+    if (!remote.success && !remote.tableMissing) {
+      return { success: false, error: remote.error || 'Failed to publish announcement.' };
+    }
+    const item: PlatformAnnouncement = remote.row
+      ? {
+          id: Number(remote.row.id),
+          title: remote.row.title,
+          message: remote.row.message,
+          severity: remote.row.severity,
+          targetAudience: remote.row.targetAudience,
+          isActive: Boolean(remote.row.isActive),
+          publishedAt: remote.row.publishedAt || publishedAt,
+          expiresAt: remote.row.expiresAt || undefined,
+          createdBy: remote.row.createdBy || createdBy
+        }
+      : {
+          id: Date.now(),
+          ...data,
+          title: data.title.trim(),
+          message: data.message.trim(),
+          publishedAt,
+          createdBy
+        };
+    const next = [item, ...platformAnnouncements];
+    setPlatformAnnouncements(next);
+    erpStorage.savePlatformAnnouncements(next);
+    addSystemLog({
+      module: 'Super Admin Portal',
+      action: 'Platform Announcement Published',
+      description: `Published "${item.title}" (${item.severity}, audience: ${item.targetAudience}).`,
+      severity: 'info',
+      user: createdBy
+    });
+    return { success: true };
+  };
+
+  const togglePlatformAnnouncement = async (id: number, isActive: boolean): Promise<{ success: boolean; error?: string }> => {
+    if (!isRealSuperAdmin) return { success: false, error: 'Unauthorized: Super Admin privilege required.' };
+    const existing = platformAnnouncements.find(a => a.id === id);
+    if (!existing) return { success: false, error: 'Announcement not found.' };
+    const remote = await supabaseService.savePlatformAnnouncement({ ...existing, isActive });
+    if (!remote.success && !remote.tableMissing) {
+      return { success: false, error: remote.error || 'Failed to update announcement.' };
+    }
+    const next = platformAnnouncements.map(a => (a.id === id ? { ...a, isActive } : a));
+    setPlatformAnnouncements(next);
+    erpStorage.savePlatformAnnouncements(next);
+    return { success: true };
+  };
+
+  const deletePlatformAnnouncement = async (id: number): Promise<{ success: boolean; error?: string }> => {
+    if (!isRealSuperAdmin) return { success: false, error: 'Unauthorized: Super Admin privilege required.' };
+    const remote = await supabaseService.deletePlatformAnnouncement(id);
+    if (!remote.success && !remote.tableMissing) {
+      return { success: false, error: remote.error || 'Failed to delete announcement.' };
+    }
+    const next = platformAnnouncements.filter(a => a.id !== id);
+    setPlatformAnnouncements(next);
+    erpStorage.savePlatformAnnouncements(next);
+    return { success: true };
+  };
+
+  const submitSupportRequest = async (data: {
+    subject: string;
+    category: SupportRequest['category'];
+    priority: SupportRequest['priority'];
+    message: string;
+  }): Promise<{ success: boolean; error?: string }> => {
+    if (!currentUser) return { success: false, error: 'Authentication required.' };
+    if (!data.subject.trim() || !data.message.trim()) {
+      return { success: false, error: 'Subject and message are required.' };
+    }
+    const now = new Date().toISOString();
+    const remote = await supabaseService.createSupportRequest({
+      companyId: activeCompany.id,
+      companyName: activeCompany.name,
+      submittedByUserId: currentUser.id,
+      submittedByName: currentUser.name,
+      submittedByEmail: currentUser.email,
+      subject: data.subject.trim(),
+      category: data.category,
+      priority: data.priority,
+      message: data.message.trim()
+    });
+    if (!remote.success && !remote.tableMissing) {
+      return { success: false, error: remote.error || 'Could not submit support request.' };
+    }
+    const item: SupportRequest = remote.row
+      ? {
+          id: Number(remote.row.id),
+          companyId: Number(remote.row.companyId),
+          companyName: remote.row.companyName || activeCompany.name,
+          submittedByUserId: remote.row.submittedByUserId,
+          submittedByName: remote.row.submittedByName,
+          submittedByEmail: remote.row.submittedByEmail,
+          subject: remote.row.subject,
+          category: remote.row.category,
+          priority: remote.row.priority,
+          status: remote.row.status,
+          message: remote.row.message,
+          adminNotes: remote.row.adminNotes,
+          createdAt: remote.row.createdAt || now,
+          updatedAt: remote.row.updatedAt || now
+        }
+      : {
+          id: Date.now(),
+          companyId: activeCompany.id,
+          companyName: activeCompany.name,
+          submittedByUserId: currentUser.id,
+          submittedByName: currentUser.name,
+          submittedByEmail: currentUser.email,
+          subject: data.subject.trim(),
+          category: data.category,
+          priority: data.priority,
+          status: 'open',
+          message: data.message.trim(),
+          createdAt: now,
+          updatedAt: now
+        };
+    const next = [item, ...supportRequests];
+    setSupportRequests(next);
+    erpStorage.saveSupportRequests(next);
+    return { success: true };
+  };
+
+  const updateSupportRequest = async (
+    id: number,
+    patch: { status?: SupportRequest['status']; priority?: SupportRequest['priority']; adminNotes?: string }
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!isRealSuperAdmin) return { success: false, error: 'Unauthorized: Super Admin privilege required.' };
+    const remote = await supabaseService.updateSupportRequest(id, patch);
+    if (!remote.success && !remote.tableMissing) {
+      return { success: false, error: remote.error || 'Could not update support request.' };
+    }
+    const now = new Date().toISOString();
+    const next = supportRequests.map(r => (r.id === id ? { ...r, ...patch, updatedAt: now } : r));
+    setSupportRequests(next);
+    erpStorage.saveSupportRequests(next);
+    addSystemLog({
+      module: 'Super Admin Portal',
+      action: 'Support Request Updated',
+      description: `Updated support ticket #${id} (status: ${patch.status || 'unchanged'}).`,
+      severity: 'info',
+      user: currentUserName || currentUser?.name || 'Super Admin'
+    });
+    return { success: true };
   };
 
   const setActiveRole = (role: UserRole) => {
@@ -1237,9 +1783,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentUser(boundUser);
         setCurrentUserName(boundUser.name);
         setActiveRoleState(boundRole);
-        const storedCompanyId = erpStorage.getActiveCompanyId();
-        const targetCompanyId =
-          boundRole === 'Super Admin' && storedCompanyId ? storedCompanyId : boundUser.companyId;
+        // Always lock workspace context to the authenticated user's own company.
+        // Super Admin uses the dedicated /super-admin portal for platform-wide oversight.
+        const targetCompanyId = boundUser.companyId;
         setActiveCompanyIdState(targetCompanyId);
         erpStorage.saveActiveCompanyId(targetCompanyId);
 
@@ -1423,6 +1969,25 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const sortedSys = [...remoteSys].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
       setSystemLogs(sortedSys);
       erpStorage.saveSystemLogs(sortedSys);
+    }
+  };
+
+  const refreshPlatformData = async () => {
+    await Promise.all([refreshAuditLogs(), refreshAuthLogs()]);
+    if (!supabaseService.isConfigured() || !supabaseSession || sessionManager.isMockToken(supabaseSession.access_token)) {
+      return;
+    }
+    const [annRes, supRes] = await Promise.all([
+      supabaseService.fetchPlatformAnnouncements(),
+      supabaseService.fetchSupportRequests()
+    ]);
+    if (annRes.data) {
+      setPlatformAnnouncements(annRes.data);
+      erpStorage.savePlatformAnnouncements(annRes.data);
+    }
+    if (supRes.data) {
+      setSupportRequests(supRes.data);
+      erpStorage.saveSupportRequests(supRes.data);
     }
   };
 
@@ -1621,23 +2186,24 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const createdEmp = rpcRes.employee;
       const createdUser: User = { ...rpcRes.user, role: normalizeRoleName(rpcRes.user.role) };
 
-      setCompanies(prev => {
-        const next = [createdCompany, ...prev.filter(c => c.id !== createdCompany.id)];
-        erpStorage.saveCompanies(next);
-        return next;
-      });
-      if (createdEmp) {
-        setEmployees(prev => {
-          const next = [createdEmp, ...prev.filter(e => e.id !== createdEmp.id)];
-          erpStorage.saveEmployees(next);
-          return next;
-        });
+      const nextCompanies = [createdCompany, ...companies.filter(c => c.id !== createdCompany.id)];
+      const nextEmployees = createdEmp
+        ? [createdEmp, ...employees.filter(e => e.id !== createdEmp.id)]
+        : employees;
+      const nextUsers = [createdUser, ...users.filter(u => u.id !== createdUser.id)];
+
+      setCompanies(nextCompanies);
+      if (createdEmp) setEmployees(nextEmployees);
+      setUsers(nextUsers);
+
+      supabaseService.setHydrating(true);
+      try {
+        erpStorage.saveCompanies(nextCompanies);
+        if (createdEmp) erpStorage.saveEmployees(nextEmployees);
+        erpStorage.saveUsers(nextUsers);
+      } finally {
+        supabaseService.setHydrating(false);
       }
-      setUsers(prev => {
-        const next = [createdUser, ...prev.filter(u => u.id !== createdUser.id)];
-        erpStorage.saveUsers(next);
-        return next;
-      });
 
       setSupabaseSession(authRes.session);
       setSupabaseUser(authRes.user);
@@ -3408,19 +3974,23 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addDocument = (dData: Omit<ProjectDocument, 'id'>) => {
-    const newDoc: ProjectDocument = { ...dData, id: Date.now() };
+    const newDoc: ProjectDocument = { ...dData, companyId: activeCompany.id, id: Date.now() };
     const updated = [newDoc, ...documents];
     setDocuments(updated);
     erpStorage.saveDocuments(updated);
   };
 
   const updateDocument = (docId: number, data: Partial<ProjectDocument>) => {
-    const updated = documents.map(d => d.id === docId ? { ...d, ...data } : d);
+    const target = documents.find(d => d.id === docId);
+    if (!target || (!isRealSuperAdmin && target.companyId && Number(target.companyId) !== Number(activeCompany.id))) return;
+    const updated = documents.map(d => d.id === docId ? { ...d, ...data, companyId: target.companyId ?? activeCompany.id } : d);
     setDocuments(updated);
     erpStorage.saveDocuments(updated);
   };
 
   const deleteDocument = (docId: number) => {
+    const target = documents.find(d => d.id === docId);
+    if (!target || (!isRealSuperAdmin && target.companyId && Number(target.companyId) !== Number(activeCompany.id))) return;
     const updated = documents.filter(d => d.id !== docId);
     setDocuments(updated);
     erpStorage.saveDocuments(updated);
@@ -3428,7 +3998,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Project Submodules Handlers
   const addCustomer = (cData: Omit<Customer, 'id'>) => {
-    const newCust: Customer = { ...cData, id: Date.now() };
+    const newCust: Customer = { ...cData, companyId: activeCompany.id, id: Date.now() };
     const updated = [...customers, newCust];
     setCustomers(updated);
     erpStorage.saveCustomers(updated);
@@ -4128,7 +4698,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Suppliers
   const addSupplier = (data: Omit<Supplier, 'id' | 'createdAt'>): Supplier => {
-    const created = supplierService.addSupplier(data);
+    const created = supplierService.addSupplier({ ...data, companyId: activeCompany.id });
     setSuppliers(erpStorage.getSuppliers());
     return created;
   };
@@ -5509,7 +6079,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // RMC
   const addMixDesign = (mData: Omit<RmcMixDesign, 'id'>) => {
     if (!canPerform('rmc', 'create')) return;
-    const newMix: RmcMixDesign = { ...mData, id: Date.now() };
+    const newMix: RmcMixDesign = { ...mData, companyId: activeCompany.id, id: Date.now() };
     const updated = [newMix, ...mixDesigns];
     setMixDesigns(updated);
     erpStorage.saveMixDesigns(updated);
@@ -5520,6 +6090,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const nextTicket = batchRecords.length + 910;
     const newBatch: RmcBatchRecord = {
       ...bData,
+      companyId: activeCompany.id,
       id: Date.now(),
       ticketNo: `BT-2026-${nextTicket}`,
       batchTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -5532,7 +6103,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const recordQualityInspection = (qData: Omit<RmcQualityInspection, 'id'>) => {
     if (!canPerform('rmc', 'create')) return;
-    const newQ: RmcQualityInspection = { ...qData, id: Date.now() };
+    const newQ: RmcQualityInspection = { ...qData, companyId: activeCompany.id, id: Date.now() };
     const updated = [newQ, ...qualityInspections];
     setQualityInspections(updated);
     erpStorage.saveQualityInspections(updated);
@@ -5541,14 +6112,14 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Contracts
   const addContract = (cData: Omit<ContractAdminContract, 'id'>) => {
     if (!canPerform('contracts', 'create')) return;
-    const newContract: ContractAdminContract = { ...cData, companyId: cData.companyId || activeCompany.id, id: Date.now() };
+    const newContract: ContractAdminContract = { ...cData, companyId: activeCompany.id, id: Date.now() };
     const updated = [newContract, ...contracts];
     setContracts(updated);
     erpStorage.saveContracts(updated);
   };
 
   const addContractEvent = (eData: Omit<ContractAdminEvent, 'id'>) => {
-    const newEvent: ContractAdminEvent = { ...eData, id: Date.now() };
+    const newEvent: ContractAdminEvent = { ...eData, companyId: activeCompany.id, id: Date.now() };
     const updated = [newEvent, ...contractEvents];
     setContractEvents(updated);
     erpStorage.saveContractEvents(updated);
@@ -6127,58 +6698,68 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Fleet & Equipment Handlers
   const addEquipment = (eData: Omit<Equipment, 'id'>) => {
-    const item: Equipment = { ...eData, id: Date.now() };
+    const item: Equipment = { ...eData, companyId: activeCompany.id, id: Date.now() };
     const updated = [item, ...equipment];
     setEquipment(updated);
     erpStorage.saveEquipment(updated);
   };
 
   const updateEquipment = (eqId: number, data: Partial<Equipment>) => {
-    const updated = equipment.map(e => e.id === eqId ? { ...e, ...data } : e);
+    const target = equipment.find(e => e.id === eqId);
+    if (!target || (!isRealSuperAdmin && target.companyId && Number(target.companyId) !== Number(activeCompany.id))) return;
+    const updated = equipment.map(e => e.id === eqId ? { ...e, ...data, companyId: target.companyId ?? activeCompany.id } : e);
     setEquipment(updated);
     erpStorage.saveEquipment(updated);
   };
 
   const deleteEquipment = (eqId: number) => {
+    const target = equipment.find(e => e.id === eqId);
+    if (!target || (!isRealSuperAdmin && target.companyId && Number(target.companyId) !== Number(activeCompany.id))) return;
     const updated = equipment.filter(e => e.id !== eqId);
     setEquipment(updated);
     erpStorage.saveEquipment(updated);
   };
 
   const addVehicle = (vData: Omit<Vehicle, 'id'>) => {
-    const item: Vehicle = { ...vData, id: Date.now() };
+    const item: Vehicle = { ...vData, companyId: activeCompany.id, id: Date.now() };
     const updated = [item, ...vehicles];
     setVehicles(updated);
     erpStorage.saveVehicles(updated);
   };
 
   const updateVehicle = (vId: number, data: Partial<Vehicle>) => {
-    const updated = vehicles.map(v => v.id === vId ? { ...v, ...data } : v);
+    const target = vehicles.find(v => v.id === vId);
+    if (!target || (!isRealSuperAdmin && target.companyId && Number(target.companyId) !== Number(activeCompany.id))) return;
+    const updated = vehicles.map(v => v.id === vId ? { ...v, ...data, companyId: target.companyId ?? activeCompany.id } : v);
     setVehicles(updated);
     erpStorage.saveVehicles(updated);
   };
 
   const deleteVehicle = (vId: number) => {
+    const target = vehicles.find(v => v.id === vId);
+    if (!target || (!isRealSuperAdmin && target.companyId && Number(target.companyId) !== Number(activeCompany.id))) return;
     const updated = vehicles.filter(v => v.id !== vId);
     setVehicles(updated);
     erpStorage.saveVehicles(updated);
   };
 
   const addMaintenanceRecord = (mData: Omit<MaintenanceRecord, 'id'>) => {
-    const item: MaintenanceRecord = { ...mData, id: Date.now() };
+    const item: MaintenanceRecord = { ...mData, companyId: activeCompany.id, id: Date.now() };
     const updated = [item, ...maintenanceRecords];
     setMaintenanceRecords(updated);
     erpStorage.saveMaintenanceRecords(updated);
   };
 
   const updateMaintenanceRecord = (mId: number, data: Partial<MaintenanceRecord>) => {
-    const updated = maintenanceRecords.map(m => m.id === mId ? { ...m, ...data } : m);
+    const target = maintenanceRecords.find(m => m.id === mId);
+    if (!target || (!isRealSuperAdmin && target.companyId && Number(target.companyId) !== Number(activeCompany.id))) return;
+    const updated = maintenanceRecords.map(m => m.id === mId ? { ...m, ...data, companyId: target.companyId ?? activeCompany.id } : m);
     setMaintenanceRecords(updated);
     erpStorage.saveMaintenanceRecords(updated);
   };
 
   const addFuelConsumption = (fData: Omit<FuelConsumption, 'id'>) => {
-    const item: FuelConsumption = { ...fData, id: Date.now() };
+    const item: FuelConsumption = { ...fData, companyId: activeCompany.id, id: Date.now() };
     const updated = [item, ...fuelConsumptions];
     setFuelConsumptions(updated);
     erpStorage.saveFuelConsumptions(updated);
@@ -6221,71 +6802,395 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const tenantCompanyId = isRealSuperAdmin ? activeCompanyId : (currentUser?.companyId || activeCompanyId);
+  // Strict Tenant Scoping: every company workspace sees ONLY its own data.
+  // Super Admin platform oversight collections are separately exposed below only when isRealSuperAdmin is true.
+  const tenantCompanyId = currentUser?.companyId || activeCompanyId;
   const scopedEmployees = React.useMemo(
-    () => filterRecordsByCompany(employees, tenantCompanyId, isRealSuperAdmin),
-    [employees, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(employees, tenantCompanyId, false),
+    [employees, tenantCompanyId]
+  );
+  const scopedEmployeeIds = React.useMemo(
+    () => new Set(scopedEmployees.map(e => Number(e.id))),
+    [scopedEmployees]
   );
   const scopedUsers = React.useMemo(
-    () => filterRecordsByCompany(users, tenantCompanyId, isRealSuperAdmin),
-    [users, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(users, tenantCompanyId, false),
+    [users, tenantCompanyId]
   );
   const scopedProjects = React.useMemo(
-    () => filterRecordsByCompany(projects, tenantCompanyId, isRealSuperAdmin),
-    [projects, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(projects, tenantCompanyId, false),
+    [projects, tenantCompanyId]
+  );
+  const scopedProjectIds = React.useMemo(
+    () => new Set(scopedProjects.map(p => Number(p.id))),
+    [scopedProjects]
   );
   const scopedDepartments = React.useMemo(
-    () => filterRecordsByCompany(departments, tenantCompanyId, isRealSuperAdmin),
-    [departments, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(departments, tenantCompanyId, false),
+    [departments, tenantCompanyId]
   );
   const scopedWarehouses = React.useMemo(
-    () => filterRecordsByCompany(warehouses, tenantCompanyId, isRealSuperAdmin),
-    [warehouses, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(warehouses, tenantCompanyId, false),
+    [warehouses, tenantCompanyId]
   );
   const scopedInventory = React.useMemo(
-    () => filterRecordsByCompany(inventory, tenantCompanyId, isRealSuperAdmin),
-    [inventory, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(inventory, tenantCompanyId, false),
+    [inventory, tenantCompanyId]
   );
   const scopedRequisitions = React.useMemo(
-    () => filterRecordsByCompany(requisitions, tenantCompanyId, isRealSuperAdmin),
-    [requisitions, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(requisitions, tenantCompanyId, false),
+    [requisitions, tenantCompanyId]
   );
   const scopedPurchaseOrders = React.useMemo(
-    () => filterRecordsByCompany(purchaseOrders, tenantCompanyId, isRealSuperAdmin),
-    [purchaseOrders, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(purchaseOrders, tenantCompanyId, false),
+    [purchaseOrders, tenantCompanyId]
   );
   const scopedContracts = React.useMemo(
-    () => filterRecordsByCompany(contracts, tenantCompanyId, isRealSuperAdmin),
-    [contracts, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(contracts, tenantCompanyId, false),
+    [contracts, tenantCompanyId]
+  );
+  const scopedContractIds = React.useMemo(
+    () => new Set(scopedContracts.map(c => Number(c.id))),
+    [scopedContracts]
   );
   const scopedPayrollRuns = React.useMemo(
-    () => filterRecordsByCompany(payrollRuns, tenantCompanyId, isRealSuperAdmin),
-    [payrollRuns, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(payrollRuns, tenantCompanyId, false),
+    [payrollRuns, tenantCompanyId]
   );
   const scopedPayslips = React.useMemo(
-    () => filterRecordsByCompany(payslips, tenantCompanyId, isRealSuperAdmin),
-    [payslips, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(payslips, tenantCompanyId, false),
+    [payslips, tenantCompanyId]
+  );
+  const scopedProjectBudgets = React.useMemo(
+    () => filterChildRecordsByParentIds(projectBudgets, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [projectBudgets, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedProjectSchedules = React.useMemo(
+    () => filterChildRecordsByParentIds(projectSchedules, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [projectSchedules, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedDelayLogs = React.useMemo(
+    () => filterChildRecordsByParentIds(delayLogs, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [delayLogs, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedDailyLogs = React.useMemo(
+    () => filterChildRecordsByParentIds(dailyLogs, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [dailyLogs, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedSafetyIncidents = React.useMemo(
+    () => filterChildRecordsByParentIds(safetyIncidents, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [safetyIncidents, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedRFIs = React.useMemo(
+    () => filterChildRecordsByParentIds(rfis, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [rfis, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedResourceTransfers = React.useMemo(
+    () => filterChildRecordsByParentIds(resourceTransfers, tenantCompanyId, scopedProjectIds, r => r.fromProjectId, false),
+    [resourceTransfers, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedChangeOrders = React.useMemo(
+    () => filterChildRecordsByParentIds(changeOrders, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [changeOrders, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedDocuments = React.useMemo(
+    () => filterChildRecordsByParentIds(documents, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [documents, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedProjectActivities = React.useMemo(
+    () => filterChildRecordsByParentIds(projectActivities, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [projectActivities, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedCustomers = React.useMemo(
+    () => filterRecordsByCompany(customers, tenantCompanyId, false),
+    [customers, tenantCompanyId]
+  );
+  const scopedLabourBudgets = React.useMemo(
+    () => filterChildRecordsByParentIds(labourBudgets, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [labourBudgets, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedMaterialBudgets = React.useMemo(
+    () => filterChildRecordsByParentIds(materialBudgets, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [materialBudgets, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedMilestones = React.useMemo(
+    () => filterChildRecordsByParentIds(milestones, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [milestones, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedProjectTasks = React.useMemo(
+    () => filterChildRecordsByParentIds(projectTasks, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [projectTasks, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedProjectStaff = React.useMemo(
+    () => filterChildRecordsByParentIds(projectStaff, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [projectStaff, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedProjectStaffHistory = React.useMemo(
+    () => filterChildRecordsByParentIds(projectStaffHistory, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [projectStaffHistory, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedDelayNotes = React.useMemo(
+    () => filterChildRecordsByParentIds(delayNotes, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [delayNotes, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedQualityAssurance = React.useMemo(
+    () => filterChildRecordsByParentIds(qualityAssurance, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [qualityAssurance, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedProjectInvoices = React.useMemo(
+    () => filterChildRecordsByParentIds(projectInvoices, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [projectInvoices, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedDailySiteReports = React.useMemo(
+    () => filterChildRecordsByParentIds(dailySiteReports, tenantCompanyId, scopedProjectIds, r => r.projectId, false),
+    [dailySiteReports, tenantCompanyId, scopedProjectIds]
+  );
+  const scopedInventoryCategories = React.useMemo(
+    () => filterRecordsByCompany(inventoryCategories, tenantCompanyId, false),
+    [inventoryCategories, tenantCompanyId]
+  );
+  const scopedInventoryItemChanges = React.useMemo(
+    () => filterRecordsByCompany(inventoryItemChanges, tenantCompanyId, false),
+    [inventoryItemChanges, tenantCompanyId]
+  );
+  const scopedStockMovements = React.useMemo(
+    () => filterRecordsByCompany(stockMovements, tenantCompanyId, false),
+    [stockMovements, tenantCompanyId]
+  );
+  const scopedDispatchRequests = React.useMemo(
+    () => filterRecordsByCompany(dispatchRequests, tenantCompanyId, false),
+    [dispatchRequests, tenantCompanyId]
+  );
+  const scopedWaybills = React.useMemo(
+    () => filterRecordsByCompany(waybills, tenantCompanyId, false),
+    [waybills, tenantCompanyId]
+  );
+  const scopedSuppliers = React.useMemo(
+    () => filterRecordsByCompany(suppliers, tenantCompanyId, false),
+    [suppliers, tenantCompanyId]
+  );
+  const scopedGoodsReceivedNotes = React.useMemo(
+    () => filterRecordsByCompany(goodsReceivedNotes, tenantCompanyId, false),
+    [goodsReceivedNotes, tenantCompanyId]
+  );
+  const scopedAttendance = React.useMemo(
+    () => filterChildRecordsByParentIds(attendance, tenantCompanyId, scopedEmployeeIds, r => r.employeeId, false),
+    [attendance, tenantCompanyId, scopedEmployeeIds]
+  );
+  const scopedLeaves = React.useMemo(
+    () => filterChildRecordsByParentIds(leaves, tenantCompanyId, scopedEmployeeIds, r => r.employeeId, false),
+    [leaves, tenantCompanyId, scopedEmployeeIds]
+  );
+  const scopedLeaveBalances = React.useMemo(
+    () => filterChildRecordsByParentIds(leaveBalances, tenantCompanyId, scopedEmployeeIds, r => r.employeeId, false),
+    [leaveBalances, tenantCompanyId, scopedEmployeeIds]
+  );
+  const scopedJobVacancies = React.useMemo(
+    () => filterRecordsByCompany(jobVacancies, tenantCompanyId, false),
+    [jobVacancies, tenantCompanyId]
+  );
+  const scopedRecruitmentApplications = React.useMemo(
+    () => filterRecordsByCompany(recruitmentApplications, tenantCompanyId, false),
+    [recruitmentApplications, tenantCompanyId]
+  );
+  const scopedEmployeeArchives = React.useMemo(
+    () => filterRecordsByCompany(employeeArchives, tenantCompanyId, false),
+    [employeeArchives, tenantCompanyId]
+  );
+  const scopedEmployeeCustomFields = React.useMemo(
+    () => filterRecordsByCompany(employeeCustomFields, tenantCompanyId, false),
+    [employeeCustomFields, tenantCompanyId]
+  );
+  const scopedSalaryAdvances = React.useMemo(
+    () => filterChildRecordsByParentIds(salaryAdvances, tenantCompanyId, scopedEmployeeIds, r => r.employeeId, false),
+    [salaryAdvances, tenantCompanyId, scopedEmployeeIds]
+  );
+  const scopedEmployeeLoans = React.useMemo(
+    () => filterChildRecordsByParentIds(employeeLoans, tenantCompanyId, scopedEmployeeIds, r => r.employeeId, false),
+    [employeeLoans, tenantCompanyId, scopedEmployeeIds]
+  );
+  const scopedLoanPayments = React.useMemo(
+    () => filterChildRecordsByParentIds(loanPayments, tenantCompanyId, scopedEmployeeIds, r => r.employeeId, false),
+    [loanPayments, tenantCompanyId, scopedEmployeeIds]
+  );
+  const scopedLoanApprovalStages = React.useMemo(
+    () => filterRecordsByCompany(loanApprovalStages, tenantCompanyId, false),
+    [loanApprovalStages, tenantCompanyId]
+  );
+  const scopedLoanRoleAssignments = React.useMemo(
+    () => filterRecordsByCompany(loanRoleAssignments, tenantCompanyId, false).filter(a => a.isActive),
+    [loanRoleAssignments, tenantCompanyId]
+  );
+  const scopedStaffLoanApplications = React.useMemo(
+    () => filterRecordsByCompany(staffLoanApplications, tenantCompanyId, false),
+    [staffLoanApplications, tenantCompanyId]
+  );
+  const scopedMixDesigns = React.useMemo(
+    () => filterRecordsByCompany(mixDesigns, tenantCompanyId, false),
+    [mixDesigns, tenantCompanyId]
+  );
+  const scopedBatchRecords = React.useMemo(
+    () => filterRecordsByCompany(batchRecords, tenantCompanyId, false),
+    [batchRecords, tenantCompanyId]
+  );
+  const scopedQualityInspections = React.useMemo(
+    () => filterRecordsByCompany(qualityInspections, tenantCompanyId, false),
+    [qualityInspections, tenantCompanyId]
+  );
+  const scopedContractEvents = React.useMemo(
+    () => filterChildRecordsByParentIds(contractEvents, tenantCompanyId, scopedContractIds, r => r.contractId, false),
+    [contractEvents, tenantCompanyId, scopedContractIds]
+  );
+  const scopedChatMessages = React.useMemo(
+    () => filterRecordsByCompany(chatMessages, tenantCompanyId, false),
+    [chatMessages, tenantCompanyId]
+  );
+  const scopedChatGroups = React.useMemo(
+    () => chatGroups.filter(g => g.isSystem || (g as any).companyId == null || Number((g as any).companyId) === Number(tenantCompanyId)),
+    [chatGroups, tenantCompanyId]
+  );
+  const scopedAccountsLedger = React.useMemo(
+    () => filterRecordsByCompany(accountsLedger, tenantCompanyId, false),
+    [accountsLedger, tenantCompanyId]
+  );
+  const scopedPaymentVouchers = React.useMemo(
+    () => filterRecordsByCompany(paymentVouchers, tenantCompanyId, false),
+    [paymentVouchers, tenantCompanyId]
+  );
+  const scopedEquipment = React.useMemo(
+    () => filterRecordsByCompany(equipment, tenantCompanyId, false),
+    [equipment, tenantCompanyId]
+  );
+  const scopedVehicles = React.useMemo(
+    () => filterRecordsByCompany(vehicles, tenantCompanyId, false),
+    [vehicles, tenantCompanyId]
+  );
+  const scopedMaintenanceRecords = React.useMemo(
+    () => filterRecordsByCompany(maintenanceRecords, tenantCompanyId, false),
+    [maintenanceRecords, tenantCompanyId]
+  );
+  const scopedFuelConsumptions = React.useMemo(
+    () => filterRecordsByCompany(fuelConsumptions, tenantCompanyId, false),
+    [fuelConsumptions, tenantCompanyId]
+  );
+  const scopedSupplierInvoices = React.useMemo(
+    () => filterRecordsByCompany(supplierInvoices, tenantCompanyId, false),
+    [supplierInvoices, tenantCompanyId]
   );
   const scopedAuditLogs = React.useMemo(
-    () => (isRealSuperAdmin ? auditLogs : auditLogs.filter(l => !l.companyId || Number(l.companyId) === Number(tenantCompanyId))),
-    [auditLogs, tenantCompanyId, isRealSuperAdmin]
+    () => filterRecordsByCompany(auditLogs, tenantCompanyId, false),
+    [auditLogs, tenantCompanyId]
+  );
+  const scopedSystemLogs = React.useMemo(
+    () => filterRecordsByCompany(systemLogs, tenantCompanyId, false),
+    [systemLogs, tenantCompanyId]
   );
   const scopedAuthLogs = React.useMemo(() => {
-    if (isRealSuperAdmin) return authLogs;
     if (!currentUser) return [];
     const emailLower = (currentUser.email || '').toLowerCase();
     return authLogs.filter(
-      l => (l.userId && Number(l.userId) === Number(currentUser.id)) || (l.userEmail && l.userEmail.toLowerCase() === emailLower)
+      l =>
+        Number(l.companyId) === Number(tenantCompanyId) &&
+        ((l.userId && Number(l.userId) === Number(currentUser.id)) ||
+          (l.userEmail && l.userEmail.toLowerCase() === emailLower))
     );
-  }, [authLogs, currentUser, isRealSuperAdmin]);
+  }, [authLogs, currentUser, tenantCompanyId]);
+
+  // Real per-company platform usage & onboarding metrics (aggregates only — zero private record contents exposed)
+  const platformUsageByCompany = React.useMemo(() => {
+    if (!isRealSuperAdmin) return [];
+    const safeByteSize = (obj: unknown): number => {
+      try {
+        return new TextEncoder().encode(JSON.stringify(obj)).length;
+      } catch {
+        return 0;
+      }
+    };
+    return companies.map(c => {
+      const cid = Number(c.id);
+      const cUsers = users.filter(u => Number(u.companyId) === cid);
+      const cEmps = employees.filter(e => Number(e.companyId) === cid);
+      const cProjs = projects.filter(p => Number(p.companyId) === cid);
+      const cDocs = documents.filter(d => Number(d.companyId) === cid);
+      const cReqs = requisitions.filter(r => Number(r.companyId) === cid);
+      const cInv = inventory.filter(i => Number(i.companyId) === cid);
+      const cPOs = purchaseOrders.filter(po => Number(po.companyId) === cid);
+      const cContracts = contracts.filter(ct => Number(ct.companyId) === cid);
+      const cLedger = accountsLedger.filter(l => Number(l.companyId) === cid);
+      const recordCount =
+        cUsers.length + cEmps.length + cProjs.length + cDocs.length + cReqs.length + cInv.length + cPOs.length + cContracts.length + cLedger.length;
+      const estimatedStorageBytes =
+        safeByteSize(c.logoPath || '') +
+        safeByteSize(cUsers) +
+        safeByteSize(cEmps) +
+        safeByteSize(cProjs) +
+        safeByteSize(cDocs) +
+        safeByteSize(cReqs) +
+        safeByteSize(cInv) +
+        safeByteSize(cPOs) +
+        safeByteSize(cContracts) +
+        safeByteSize(cLedger);
+      const hasAdminAccount = cUsers.some(
+        u => ['Managing Director', 'Super Admin'].includes(normalizeRoleName(u.role)) && u.status === 'active'
+      );
+      return {
+        companyId: cid,
+        userCount: cUsers.length,
+        employeeCount: cEmps.length,
+        projectCount: cProjs.length,
+        documentCount: cDocs.length,
+        recordCount,
+        estimatedStorageBytes,
+        hasAdminAccount,
+        hasLogo: Boolean(c.logoPath && c.logoPath.trim())
+      };
+    });
+  }, [isRealSuperAdmin, companies, users, employees, projects, documents, requisitions, inventory, purchaseOrders, contracts, accountsLedger]);
+
+  const activeCompanyAnnouncements = React.useMemo(() => {
+    const now = Date.now();
+    return platformAnnouncements.filter(a => {
+      if (!a.isActive) return false;
+      if (a.expiresAt && new Date(a.expiresAt).getTime() < now) return false;
+      if (a.targetAudience === 'trial_only') return activeCompany?.trialStatus === 'active';
+      if (a.targetAudience === 'active_only') return activeCompany?.isActive !== false && activeCompany?.trialStatus !== 'active';
+      return true;
+    });
+  }, [platformAnnouncements, activeCompany]);
+
+  const scopedSupportRequests = React.useMemo(() => {
+    if (!tenantCompanyId) return [];
+    return supportRequests.filter(r => Number(r.companyId) === Number(tenantCompanyId));
+  }, [supportRequests, tenantCompanyId]);
 
   return (
     <ERPContext.Provider
       value={{
         companies: scopedCompanies,
         activeCompany,
+        isRealSuperAdmin,
         setActiveCompanyId,
         updateCompany,
+        superAdminUpdateCompany,
+        superAdminCreateCompany,
+        platformCompanies: isRealSuperAdmin ? companies.map(normalizeBrandCompany) : [],
+        platformUsers: isRealSuperAdmin ? users : [],
+        platformEmployees: isRealSuperAdmin ? employees : [],
+        platformProjects: isRealSuperAdmin ? projects : [],
+        platformAuditLogs: isRealSuperAdmin ? auditLogs : [],
+        platformSystemLogs: isRealSuperAdmin ? systemLogs : [],
+        platformAuthLogs: isRealSuperAdmin ? authLogs : [],
+        platformUsageByCompany,
+        platformAnnouncements,
+        activeCompanyAnnouncements,
+        createPlatformAnnouncement,
+        togglePlatformAnnouncement,
+        deletePlatformAnnouncement,
+        supportRequests: scopedSupportRequests,
+        platformSupportRequests: isRealSuperAdmin ? supportRequests : [],
+        submitSupportRequest,
+        updateSupportRequest,
+        refreshPlatformData,
         users: scopedUsers,
         roles,
         modulePermissions,
@@ -6301,16 +7206,16 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loginAsEmployee,
         stopImpersonation,
         projects: scopedProjects,
-        projectBudgets,
-        projectSchedules,
-        delayLogs,
-        dailyLogs,
-        safetyIncidents,
-        rfis,
-        resourceTransfers,
-        changeOrders,
-        documents,
-        projectActivities,
+        projectBudgets: scopedProjectBudgets,
+        projectSchedules: scopedProjectSchedules,
+        delayLogs: scopedDelayLogs,
+        dailyLogs: scopedDailyLogs,
+        safetyIncidents: scopedSafetyIncidents,
+        rfis: scopedRFIs,
+        resourceTransfers: scopedResourceTransfers,
+        changeOrders: scopedChangeOrders,
+        documents: scopedDocuments,
+        projectActivities: scopedProjectActivities,
         addProject,
         updateProject,
         deleteProject,
@@ -6333,40 +7238,40 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addChangeOrder,
         addDocument,
         addProjectActivity,
-        customers,
+        customers: scopedCustomers,
         addCustomer,
-        labourBudgets,
+        labourBudgets: scopedLabourBudgets,
         addLabourBudget,
         updateLabourBudget,
         deleteLabourBudget,
-        materialBudgets,
+        materialBudgets: scopedMaterialBudgets,
         addMaterialBudget,
         updateMaterialBudget,
         deleteMaterialBudget,
-        milestones,
+        milestones: scopedMilestones,
         addMilestone,
         updateMilestone,
         deleteMilestone,
-        projectTasks,
+        projectTasks: scopedProjectTasks,
         addProjectTask,
         updateProjectTask,
         deleteProjectTask,
-        projectStaff,
+        projectStaff: scopedProjectStaff,
         assignProjectStaff,
         removeProjectStaff,
-        projectStaffHistory,
-        delayNotes,
+        projectStaffHistory: scopedProjectStaffHistory,
+        delayNotes: scopedDelayNotes,
         addDelayNote,
         updateDelayNote,
         deleteDelayNote,
-        qualityAssurance,
+        qualityAssurance: scopedQualityAssurance,
         addQualityAssurance,
         updateQualityAssurance,
         deleteQualityAssurance,
-        projectInvoices,
+        projectInvoices: scopedProjectInvoices,
         addProjectInvoice,
         updateProjectInvoice,
-        dailySiteReports,
+        dailySiteReports: scopedDailySiteReports,
         addDailySiteReport,
         inventory: scopedInventory,
         addInventoryItem,
@@ -6376,16 +7281,16 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         allocateStock,
         deallocateStock,
         dispatchAllocatedStock,
-        inventoryCategories,
+        inventoryCategories: scopedInventoryCategories,
         addInventoryCategory,
         updateInventoryCategory,
         deleteInventoryCategory,
-        inventoryItemChanges,
+        inventoryItemChanges: scopedInventoryItemChanges,
         warehouses: scopedWarehouses,
         addWarehouse,
         updateWarehouse,
         deleteWarehouse,
-        stockMovements,
+        stockMovements: scopedStockMovements,
         recordStockMovement,
         transferStock,
         receiveStock,
@@ -6396,13 +7301,13 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         flagRequisitionForClarification,
         provideRequisitionClarification,
         addRequisitionMessage,
-        dispatchRequests,
+        dispatchRequests: scopedDispatchRequests,
         createDispatchRequest,
         executeDispatch,
-        waybills,
+        waybills: scopedWaybills,
         createWaybill,
         markWaybillDelivered,
-        suppliers,
+        suppliers: scopedSuppliers,
         addSupplier,
         updateSupplier,
         deleteSupplier,
@@ -6412,24 +7317,24 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addPOMessage,
         submitPOToAccounts,
         reviewPOByAccounts,
-        goodsReceivedNotes,
+        goodsReceivedNotes: scopedGoodsReceivedNotes,
         createGRN,
         employees: scopedEmployees,
         departments: scopedDepartments,
-        attendance,
-        leaves,
-        leaveBalances,
-        jobVacancies,
-        recruitmentApplications,
-        employeeArchives,
-        employeeCustomFields,
+        attendance: scopedAttendance,
+        leaves: scopedLeaves,
+        leaveBalances: scopedLeaveBalances,
+        jobVacancies: scopedJobVacancies,
+        recruitmentApplications: scopedRecruitmentApplications,
+        employeeArchives: scopedEmployeeArchives,
+        employeeCustomFields: scopedEmployeeCustomFields,
         disabledColumns,
-        salaryAdvances,
-        employeeLoans,
-        loanPayments,
-        loanApprovalStages: loanApprovalStages.filter(s => !s.companyId || Number(s.companyId) === Number(tenantCompanyId)),
-        loanRoleAssignments: loanRoleAssignments.filter(a => a.isActive && (!a.companyId || Number(a.companyId) === Number(tenantCompanyId))),
-        staffLoanApplications: staffLoanApplications.filter(a => !a.companyId || Number(a.companyId) === Number(tenantCompanyId)),
+        salaryAdvances: scopedSalaryAdvances,
+        employeeLoans: scopedEmployeeLoans,
+        loanPayments: scopedLoanPayments,
+        loanApprovalStages: scopedLoanApprovalStages,
+        loanRoleAssignments: scopedLoanRoleAssignments,
+        staffLoanApplications: scopedStaffLoanApplications,
         assignLoanApprovalRole,
         revokeLoanApprovalRole,
         saveLoanApprovalStages,
@@ -6483,18 +7388,18 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         bulkUpdatePayslipComponents,
         sendPayslipToEmployee,
         bulkSendPayslips,
-        mixDesigns,
-        batchRecords,
-        qualityInspections,
+        mixDesigns: scopedMixDesigns,
+        batchRecords: scopedBatchRecords,
+        qualityInspections: scopedQualityInspections,
         addMixDesign,
         dispatchBatchTicket,
         recordQualityInspection,
         contracts: scopedContracts,
-        contractEvents,
+        contractEvents: scopedContractEvents,
         addContract,
         addContractEvent,
-        chatMessages,
-        chatGroups,
+        chatMessages: scopedChatMessages,
+        chatGroups: scopedChatGroups,
         onlineChatUsers,
         typingByChannel,
         chatRealtimeStatus,
@@ -6513,8 +7418,8 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         leaveChatGroup,
         broadcastTyping,
         setChatPresenceChannel,
-        accountsLedger,
-        paymentVouchers: paymentVouchers.filter(v => !v.companyId || Number(v.companyId) === Number(tenantCompanyId)),
+        accountsLedger: scopedAccountsLedger,
+        paymentVouchers: scopedPaymentVouchers,
         createPaymentVoucher,
         reviewPaymentVoucher,
         approvePaymentVoucher,
@@ -6524,10 +7429,10 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         attachPaymentVoucherDocument,
         updateDocument,
         deleteDocument,
-        equipment,
-        vehicles,
-        maintenanceRecords,
-        fuelConsumptions,
+        equipment: scopedEquipment,
+        vehicles: scopedVehicles,
+        maintenanceRecords: scopedMaintenanceRecords,
+        fuelConsumptions: scopedFuelConsumptions,
         addEquipment,
         updateEquipment,
         deleteEquipment,
@@ -6538,7 +7443,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateMaintenanceRecord,
         addFuelConsumption,
         auditLogs: scopedAuditLogs,
-        systemLogs,
+        systemLogs: scopedSystemLogs,
         addAuditLog,
         addSystemLog,
         refreshAuditLogs,
@@ -6555,7 +7460,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         saveUserModulePermissions,
         resetUserModulePermissions,
         updateRoleDefinition,
-        supplierInvoices,
+        supplierInvoices: scopedSupplierInvoices,
         addSupplierInvoice,
         updateSupplierInvoice,
         createIndividualPayrollEntry,

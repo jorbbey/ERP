@@ -36,30 +36,26 @@ import {
   Ban,
   Upload,
   Trash2,
-  Image as ImageIcon
+  Image as ImageIcon,
+  LifeBuoy
 } from 'lucide-react';
 import { UserAccessManagementTab } from './components/UserAccessManagementTab';
+import { CompanySupportTab } from './components/CompanySupportTab';
 import { HelpTip } from '../../components/common/InfoTooltip';
 import { normalizeRoleName } from '../../services/rbacService';
-import logoImg from '../../assets/Minimalist Blue Architectural Growth Logo.png';
+import { CompanyLogo } from '../../components/common/CompanyLogo';
 
 type SettingsTabKey =
   | 'company'
   | 'users'
   | 'modules'
-  | 'platform-tenants'
-  | 'platform-logins'
-  | 'system';
+  | 'support';
 
 export const SettingsPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     activeCompany,
-    companies,
-    setActiveCompanyId,
     updateCompany,
-    systemLogs,
-    authLogs,
     departments,
     warehouses,
     projects,
@@ -90,11 +86,9 @@ export const SettingsPage: React.FC = () => {
     if (canViewGeneralSettings) tabs.push('company');
     if (canViewUserManagement) tabs.push('users');
     if (canViewGeneralSettings || canViewUserManagement) tabs.push('modules');
-    if (isSuperAdmin) {
-      tabs.push('platform-tenants', 'platform-logins', 'system');
-    }
+    tabs.push('support');
     return tabs;
-  }, [canViewGeneralSettings, canViewUserManagement, isSuperAdmin]);
+  }, [canViewGeneralSettings, canViewUserManagement]);
 
   const [activeTab, setActiveTab] = useState<SettingsTabKey>(() => {
     if (urlTab && allowedTabs.includes(urlTab as SettingsTabKey)) {
@@ -430,10 +424,22 @@ export const SettingsPage: React.FC = () => {
                   Role Access Matrix
                 </Button>
               )}
+              <Button
+                size="sm"
+                variant={activeTab === 'support' ? 'solid' : 'ghost'}
+                colorPalette={activeTab === 'support' ? 'blue' : 'gray'}
+                onClick={() => switchTab('support')}
+                whiteSpace="nowrap"
+                flexShrink={0}
+                px={3}
+              >
+                <LifeBuoy size={14} />
+                Support
+              </Button>
             </Flex>
           </Box>
 
-          {/* Platform-Wide Administration Group (Super Admin ONLY) */}
+          {/* Dedicated Super Admin Portal Shortcut (Super Admin ONLY) */}
           {isSuperAdmin && (
             <Box
               minW="0"
@@ -442,50 +448,21 @@ export const SettingsPage: React.FC = () => {
               borderTop={{ base: '1px solid #e2e8f0', '2xl': 'none' }}
               borderLeft={{ base: 'none', '2xl': '1px solid #e2e8f0' }}
             >
-              <HStack gap={1.5} mb={2} px={1}>
-                <Badge colorPalette="blue" size="xs" variant="solid">SUPER ADMIN</Badge>
-                <Text fontSize="10px" fontWeight="800" color="blue.700" textTransform="uppercase" letterSpacing="0.06em">
-                  Platform Administration
-                </Text>
-              </HStack>
-              <Flex gap={1.5} flexWrap="nowrap" overflowX="auto" className="scrollbar-none" align="center">
-                <Button
-                  size="sm"
-                  variant={activeTab === 'platform-tenants' ? 'solid' : 'ghost'}
-                  colorPalette={activeTab === 'platform-tenants' ? 'blue' : 'gray'}
-                  onClick={() => switchTab('platform-tenants')}
-                  whiteSpace="nowrap"
-                  flexShrink={0}
-                  px={3}
-                >
-                  <Globe size={14} />
-                  Companies ({companies.length})
-                </Button>
-                <Button
-                  size="sm"
-                  variant={activeTab === 'platform-logins' ? 'solid' : 'ghost'}
-                  colorPalette={activeTab === 'platform-logins' ? 'blue' : 'gray'}
-                  onClick={() => switchTab('platform-logins')}
-                  whiteSpace="nowrap"
-                  flexShrink={0}
-                  px={3}
-                >
-                  <Activity size={14} />
-                  Login Activity ({authLogs.length})
-                </Button>
-                <Button
-                  size="sm"
-                  variant={activeTab === 'system' ? 'solid' : 'ghost'}
-                  colorPalette={activeTab === 'system' ? 'blue' : 'gray'}
-                  onClick={() => switchTab('system')}
-                  whiteSpace="nowrap"
-                  flexShrink={0}
-                  px={3}
-                >
-                  <Terminal size={14} />
-                  Integrity Logs ({systemLogs.length})
-                </Button>
-              </Flex>
+              <Text fontSize="10px" fontWeight="800" color="#64748b" textTransform="uppercase" letterSpacing="0.06em" mb={2} px={1}>
+                Platform Oversight
+              </Text>
+              <Button
+                size="sm"
+                variant="outline"
+                borderColor="#2563eb"
+                color="#2563eb"
+                onClick={() => navigate('/super-admin')}
+                whiteSpace="nowrap"
+              >
+                <ShieldCheck size={14} />
+                Open Super Admin Portal
+                <ExternalLink size={12} />
+              </Button>
             </Box>
           )}
         </Flex>
@@ -499,34 +476,11 @@ export const SettingsPage: React.FC = () => {
             <Box gridColumn={{ lg: 'span 2' }}>
               <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={6}>
                 <Flex align="center" gap={3} pb={4} borderBottom="1px solid #e2e8f0" mb={4}>
-                  <Box
-                    w="44px"
-                    h="44px"
-                    borderRadius="10px"
-                    bg={formData.logoPath ? '#ffffff' : formData.themeColor}
-                    border={formData.logoPath ? '1px solid #e2e8f0' : 'none'}
-                    color="white"
-                    display="flex"
-                    alignItems="center"
-                    justifyContent="center"
-                    overflow="hidden"
-                    flexShrink={0}
-                    p={formData.logoPath ? 1 : 0}
-                  >
-                    {formData.logoPath ? (
-                      <img
-                        src={formData.logoPath}
-                        alt={`${formData.name || 'Company'} Logo`}
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          e.currentTarget.src = logoImg;
-                        }}
-                        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                      />
-                    ) : (
-                      <Building2 size={22} />
-                    )}
-                  </Box>
+                  <CompanyLogo
+                    company={{ name: formData.name, code: formData.code, logoPath: formData.logoPath }}
+                    size={44}
+                    borderRadius={10}
+                  />
                   <Box>
                     <Heading size="md" color="#0f172a">
                       Company Properties & Branding
@@ -1238,207 +1192,8 @@ export const SettingsPage: React.FC = () => {
         </Card.Root>
       )}
 
-      {/* PLATFORM ADMIN TAB 1: COMPANIES & SUBSIDIARIES (SUPER ADMIN ONLY) */}
-      {activeTab === 'platform-tenants' && isSuperAdmin && (
-        <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" p={6}>
-          <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={2}>
-            <Box>
-              <HStack gap={2} mb={1}>
-                <Badge colorPalette="blue" variant="solid" size="xs">PLATFORM ADMINISTRATION</Badge>
-                <Heading size="sm" color="#0f172a">Registered Companies & Subsidiaries</Heading>
-              </HStack>
-              <Text fontSize="xs" color="#64748b">
-                Switch active workspace context or activate/suspend company tenants across the platform.
-              </Text>
-            </Box>
-          </Flex>
-
-          <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
-            {companies.map(c => {
-              const isSelected = c.id === activeCompany.id;
-              return (
-                <Box
-                  key={c.id}
-                  p={4}
-                  borderRadius="12px"
-                  border="1.5px solid"
-                  borderColor={isSelected ? '#2563eb' : '#e2e8f0'}
-                  bg={isSelected ? '#f8fafc' : 'white'}
-                >
-                  <Flex justify="space-between" align="flex-start" gap={3}>
-                    <Flex align="center" gap={3}>
-                      <Box
-                        w="40px"
-                        h="40px"
-                        borderRadius="10px"
-                        bg={c.logoPath ? '#ffffff' : (c.themeColor || '#2563eb')}
-                        border={c.logoPath ? '1px solid #e2e8f0' : 'none'}
-                        color="white"
-                        display="flex"
-                        alignItems="center"
-                        justifyContent="center"
-                        fontSize="xs"
-                        fontWeight="bold"
-                        overflow="hidden"
-                        flexShrink={0}
-                        p={c.logoPath ? 1 : 0}
-                      >
-                        {c.logoPath ? (
-                          <img
-                            src={c.logoPath}
-                            alt={`${c.name} Logo`}
-                            referrerPolicy="no-referrer"
-                            onError={(e) => {
-                              e.currentTarget.src = logoImg;
-                            }}
-                            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                          />
-                        ) : (
-                          (c.code || 'CO').slice(0, 3)
-                        )}
-                      </Box>
-                      <Box>
-                        <HStack gap={2}>
-                          <Text fontSize="sm" fontWeight="bold" color="#0f172a">{c.name}</Text>
-                          {isSelected && <Badge colorPalette="blue" size="xs">Active Workspace</Badge>}
-                        </HStack>
-                        <Text fontSize="xs" color="#64748b">
-                          {c.code} • Currency: {c.currency} • {c.country || 'Nigeria'}
-                        </Text>
-                        <HStack gap={2} mt={1}>
-                          <Badge colorPalette={c.isActive !== false ? 'green' : 'red'} size="xs">
-                            {c.isActive !== false ? 'ACTIVE' : 'SUSPENDED'}
-                          </Badge>
-                          {c.subscriptionPlan && (
-                            <Badge colorPalette="blue" variant="subtle" size="xs">{c.subscriptionPlan}</Badge>
-                          )}
-                        </HStack>
-                      </Box>
-                    </Flex>
-
-                    <Stack gap={1.5} align="flex-end">
-                      {!isSelected && (
-                        <Button size="xs" colorPalette="blue" onClick={() => setActiveCompanyId(c.id)}>
-                          Switch To
-                        </Button>
-                      )}
-                      {companies.length > 1 && (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          colorPalette={c.isActive !== false ? 'red' : 'green'}
-                          onClick={() => updateCompany(c.id, { isActive: c.isActive === false })}
-                        >
-                          {c.isActive !== false ? <Ban size={12} /> : <Power size={12} />}
-                          {c.isActive !== false ? 'Suspend' : 'Activate'}
-                        </Button>
-                      )}
-                    </Stack>
-                  </Flex>
-                </Box>
-              );
-            })}
-          </SimpleGrid>
-        </Card.Root>
-      )}
-
-      {/* PLATFORM ADMIN TAB 2: USER LOGIN ACTIVITY (SUPER ADMIN ONLY) */}
-      {activeTab === 'platform-logins' && isSuperAdmin && (
-        <UserAccessManagementTab initialSubView="logins" />
-      )}
-
-      {/* PLATFORM ADMIN TAB 3: SYSTEM INTEGRITY LOGS (SUPER ADMIN ONLY — SEPARATE FROM AUDIT LOGS) */}
-      {activeTab === 'system' && isSuperAdmin && (
-        <Stack gap={4}>
-          <Flex
-            p={3.5}
-            bg="slate.50"
-            borderRadius="12px"
-            border="1px solid #e2e8f0"
-            justify="space-between"
-            align="center"
-            wrap="wrap"
-            gap={2}
-          >
-            <Box>
-              <HStack gap={2}>
-                <Badge colorPalette="blue" variant="solid" size="xs">TECHNICAL DIAGNOSTICS</Badge>
-                <Text fontSize="xs" fontWeight="700" color="#0f172a">
-                  System Integrity Logs (Separated from Compliance Audit Logs)
-                </Text>
-              </HStack>
-              <Text fontSize="xs" color="#64748b" mt={0.5}>
-                Captures platform sync events, storage health, security blocks, and technical diagnostics. Business compliance records live in the dedicated Audit Logs module.
-              </Text>
-            </Box>
-            <Button size="xs" variant="outline" bg="white" colorPalette="blue" onClick={() => navigate('/audit-logs')}>
-              <History size={12} /> View Business Audit Logs
-            </Button>
-          </Flex>
-
-          <SimpleGrid columns={{ base: 2, lg: 4 }} gap={4}>
-            <Card.Root bg="white" p={4} borderRadius="12px" border="1px solid #e2e8f0">
-              <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Integrity Events</Text>
-              <Text fontSize="2xl" fontWeight="black" color="#0f172a" mt={1}>{systemLogs.length}</Text>
-              <Text fontSize="10px" color="#64748b" mt={0.5}>Technical diagnostics logged</Text>
-            </Card.Root>
-
-            <Card.Root bg="white" p={4} borderRadius="12px" border="1px solid #e2e8f0">
-              <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Security Alerts</Text>
-              <Text fontSize="2xl" fontWeight="black" color="#dc2626" mt={1}>
-                {systemLogs.filter(s => s.logType === 'security' || s.severity === 'security' || s.logType === 'error').length}
-              </Text>
-              <Text fontSize="10px" color="#64748b" mt={0.5}>Blocked or error events</Text>
-            </Card.Root>
-
-            <Card.Root bg="white" p={4} borderRadius="12px" border="1px solid #e2e8f0">
-              <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">Active Companies</Text>
-              <Text fontSize="2xl" fontWeight="black" color="#2563eb" mt={1}>{companies.filter(c => c.isActive !== false).length}</Text>
-              <Text fontSize="10px" color="#64748b" mt={0.5}>Multi-tenant workspaces</Text>
-            </Card.Root>
-
-            <Card.Root bg="white" p={4} borderRadius="12px" border="1px solid #e2e8f0">
-              <Text fontSize="10px" textTransform="uppercase" fontWeight="bold" color="#64748b">System Health</Text>
-              <Text fontSize="2xl" fontWeight="black" color="#15803d" mt={1}>Healthy</Text>
-              <Text fontSize="10px" color="#64748b" mt={0.5}>RLS & Cache Sync Ready</Text>
-            </Card.Root>
-          </SimpleGrid>
-
-          <Card.Root bg="white" border="1px solid #e2e8f0" borderRadius="14px" overflow="hidden">
-            <Box p={4} borderBottom="1px solid #e2e8f0" bg="#f8fafc">
-              <Heading size="xs" color="#0f172a" display="flex" alignItems="center" gap={2}>
-                <Terminal size={15} color="#2563eb" /> System Event &amp; Integrity Stream
-              </Heading>
-            </Box>
-            <Box overflowX="auto">
-              <Table.Root size="sm" striped minW="650px">
-                <Table.Header bg="#f8fafc">
-                  <Table.Row>
-                    <Table.ColumnHeader color="#475569">Timestamp</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Severity</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Subsystem / Module</Table.ColumnHeader>
-                    <Table.ColumnHeader color="#475569">Diagnostic Message</Table.ColumnHeader>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {systemLogs.map(log => (
-                    <Table.Row key={log.id}>
-                      <Table.Cell fontSize="xs" fontFamily="mono" color="#64748b">{log.createdAt}</Table.Cell>
-                      <Table.Cell>
-                        <Badge size="xs" colorPalette={log.logType === 'info' ? 'blue' : log.logType === 'warning' ? 'orange' : 'red'}>
-                          {(log.logType || 'info').toUpperCase()}
-                        </Badge>
-                      </Table.Cell>
-                      <Table.Cell fontSize="xs" fontWeight="bold" color="#0f172a">{log.module}</Table.Cell>
-                      <Table.Cell fontSize="xs" color="#334155">{log.message}</Table.Cell>
-                    </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Root>
-            </Box>
-          </Card.Root>
-        </Stack>
-      )}
+      {/* TAB 4: COMPANY SUPPORT REQUESTS */}
+      {activeTab === 'support' && <CompanySupportTab />}
     </Box>
   );
 };

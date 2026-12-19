@@ -1624,10 +1624,14 @@ async function syncMappedTable(
   const pk = mapper.pkField || 'id';
   let payload = mapper.mapRows(rawRows);
 
-  // Enforce tenant scoping before upsert/delete reconciliation for non-Super-Admin users
+  // Enforce strict tenant scoping before upsert/delete reconciliation for non-Super-Admin users
   const isSA = normalizeRoleName(activeAuthContext?.role) === 'Super Admin';
-  if (!isSA && mapper.hasCompanyId && activeAuthContext?.companyId) {
-    payload = payload.filter((r) => !r.company_id || Number(r.company_id) === Number(activeAuthContext!.companyId));
+  if (!isSA && mapper.hasCompanyId) {
+    const ctxCompanyId = activeAuthContext?.companyId;
+    if (!ctxCompanyId) {
+      return { count: 0, error: 'Missing active company context for tenant-scoped sync.' };
+    }
+    payload = payload.filter((r) => r.company_id !== undefined && r.company_id !== null && Number(r.company_id) === Number(ctxCompanyId));
   }
 
   const currentIds = new Set<string | number>(
@@ -1676,10 +1680,11 @@ async function syncRequisitionsTree(requisitions: any[]): Promise<{ counts: Reco
   if (!supabase || !Array.isArray(requisitions)) return { counts, errors };
 
   const isSA = normalizeRoleName(activeAuthContext?.role) === 'Super Admin';
-  const scopedReqs =
-    !isSA && activeAuthContext?.companyId
-      ? requisitions.filter((r) => !r.companyId || Number(r.companyId) === Number(activeAuthContext!.companyId))
-      : requisitions;
+  const scopedReqs = !isSA
+    ? (activeAuthContext?.companyId
+        ? requisitions.filter((r) => r.companyId !== undefined && r.companyId !== null && Number(r.companyId) === Number(activeAuthContext!.companyId))
+        : [])
+    : requisitions;
 
   const { reqPayload, itemPayload, historyPayload, messagePayload } = mapRequisitionRows(scopedReqs);
 
@@ -1934,13 +1939,374 @@ export const supabaseService = {
     }
   },
 
+  // Build strictly tenant-scoped storage object key (company_<id>/<folder>/<filename>)
+  buildCompanyStoragePath(companyId: number, folder: 'logos' | 'documents' | 'attachments', fileName: string): string {
+    const safeCompanyId = Math.max(0, Math.floor(Number(companyId) || 0));
+    const baseName = String(fileName || 'file').split(/[/\\]/).pop() || 'file';
+    const safeName = baseName
+      .replace(/\.{2,}/g, '_')
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .replace(/^[._-]+/, '')
+      .slice(0, 120) || 'file';
+    const stamp = Date.now();
+    return `company_${safeCompanyId}/${folder}/${stamp}_${safeName}`;
+  },
+
+  // Super Admin server-side RPC for company creation (clean workspace + MD admin account, zero data copy)
+  async superAdminCreateCompanyRpc(payload: {
+    name: string;
+    code?: string;
+    email: string;
+    phone?: string;
+    address?: string;
+    country?: string;
+    industry?: string;
+    currency?: string;
+    taxNumber?: string;
+    contactPerson: string;
+    adminName: string;
+    adminEmail: string;
+    adminAuthUserId?: string;
+    isActive?: boolean;
+    trialStatus?: 'active' | 'expired' | 'converted';
+    subscriptionPlan?: string;
+    trialEndDate?: string;
+  }): Promise<{ success: boolean; rpcMissing?: boolean; company?: any; employee?: any; user?: any; error?: string }> {
+    const isSA = normalizeRoleName(activeAuthContext?.role) === 'Super Admin';
+    if (!isSA) {
+      return { success: false, error: 'Unauthorized: Super Admin privilege required.' };
+    }
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, rpcMissing: true, error: 'Supabase not configured.' };
+    try {
+      const { data, error } = await supabase.rpc('super_admin_create_company', {
+        p_name: payload.name.trim(),
+        p_code: payload.code?.trim() || null,
+        p_email: payload.email.trim().toLowerCase(),
+        p_phone: payload.phone?.trim() || null,
+        p_address: payload.address?.trim() || null,
+        p_country: payload.country?.trim() || 'Nigeria',
+        p_industry: payload.industry?.trim() || 'Construction & Civil Engineering',
+        p_currency: payload.currency?.trim() || '₦',
+        p_tax_number: payload.taxNumber?.trim() || null,
+        p_contact_person: payload.contactPerson.trim(),
+        p_admin_name: payload.adminName.trim(),
+        p_admin_email: payload.adminEmail.trim().toLowerCase(),
+        p_admin_auth_user_id: payload.adminAuthUserId || null,
+        p_is_active: payload.isActive ?? true,
+        p_trial_status: payload.trialStatus || 'active',
+        p_subscription_plan: payload.subscriptionPlan?.trim() || '14-Day Enterprise Trial',
+        p_trial_end_date: payload.trialEndDate || null
+      });
+      if (error) {
+        const msg = String(error.message || '');
+        if (error.code === 'PGRST202' || msg.includes('Could not find the function') || msg.includes('does not exist')) {
+          return { success: false, rpcMissing: true, error: msg };
+        }
+        return { success: false, error: msg };
+      }
+      if (!data?.success) {
+        return { success: false, error: data?.error || 'Company creation rejected by database policy.' };
+      }
+      return {
+        success: true,
+        company: data.company ? mapRowFromDb(data.company) : undefined,
+        employee: data.employee ? mapRowFromDb(data.employee) : undefined,
+        user: data.user ? mapRowFromDb(data.user) : undefined
+      };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Super Admin create company RPC failed.' };
+    }
+  },
+
+  // Super Admin server-side RPC for company status, subscription, and profile updates with immutable platform log
+  async superAdminUpdateCompanyRpc(
+    companyId: number,
+    patch: {
+      isActive?: boolean;
+      trialStatus?: string;
+      subscriptionPlan?: string;
+      trialEndDate?: string;
+      name?: string;
+      code?: string;
+      email?: string;
+      phone?: string;
+      address?: string;
+      country?: string;
+      industry?: string;
+      contactPerson?: string;
+      currency?: string;
+      taxNumber?: string;
+    },
+    reason?: string
+  ): Promise<{ success: boolean; rpcMissing?: boolean; company?: any; error?: string }> {
+    const isSA = normalizeRoleName(activeAuthContext?.role) === 'Super Admin';
+    if (!isSA) {
+      return { success: false, error: 'Unauthorized: Super Admin privilege required.' };
+    }
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, rpcMissing: true, error: 'Supabase not configured.' };
+    try {
+      const { data, error } = await supabase.rpc('super_admin_update_company', {
+        p_company_id: companyId,
+        p_is_active: patch.isActive ?? null,
+        p_trial_status: patch.trialStatus ?? null,
+        p_subscription_plan: patch.subscriptionPlan ?? null,
+        p_trial_end_date: patch.trialEndDate ?? null,
+        p_reason: reason || 'Platform administration update',
+        p_name: patch.name?.trim() || null,
+        p_code: patch.code?.trim() || null,
+        p_email: patch.email?.trim().toLowerCase() || null,
+        p_phone: patch.phone?.trim() || null,
+        p_address: patch.address?.trim() || null,
+        p_country: patch.country?.trim() || null,
+        p_industry: patch.industry?.trim() || null,
+        p_contact_person: patch.contactPerson?.trim() || null,
+        p_currency: patch.currency?.trim() || null,
+        p_tax_number: patch.taxNumber?.trim() || null
+      });
+      if (error) {
+        const msg = String(error.message || '');
+        if (error.code === 'PGRST202' || msg.includes('Could not find the function') || msg.includes('does not exist')) {
+          // Fallback to legacy 6-arg RPC signature if upgraded migration not yet executed
+          const legacy = await supabase.rpc('super_admin_update_company', {
+            p_company_id: companyId,
+            p_is_active: patch.isActive ?? null,
+            p_trial_status: patch.trialStatus ?? null,
+            p_subscription_plan: patch.subscriptionPlan ?? null,
+            p_trial_end_date: patch.trialEndDate ?? null,
+            p_reason: reason || 'Platform administration update'
+          });
+          if (legacy.error) {
+            const lmsg = String(legacy.error.message || '');
+            if (legacy.error.code === 'PGRST202' || lmsg.includes('Could not find the function') || lmsg.includes('does not exist')) {
+              return { success: false, rpcMissing: true, error: lmsg };
+            }
+            return { success: false, error: lmsg };
+          }
+          if (!legacy.data?.success) {
+            return { success: false, error: legacy.data?.error || 'Update rejected by database policy.' };
+          }
+          return { success: true, company: legacy.data.company ? mapRowFromDb(legacy.data.company) : undefined };
+        }
+        return { success: false, error: msg };
+      }
+      if (!data?.success) {
+        return { success: false, error: data?.error || 'Update rejected by database policy.' };
+      }
+      return { success: true, company: data.company ? mapRowFromDb(data.company) : undefined };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Super Admin RPC failed.' };
+    }
+  },
+
+  // Lightweight live database connectivity & latency check (no private records fetched)
+  async checkDatabaseHealth(): Promise<{ connected: boolean; configured: boolean; latencyMs?: number; error?: string; companyCount?: number }> {
+    const supabase = getSupabase();
+    if (!supabase) {
+      return { connected: false, configured: false, error: 'Supabase credentials are not configured in this environment.' };
+    }
+    const started = performance.now();
+    try {
+      const { count, error } = await supabase
+        .from('companies')
+        .select('id', { count: 'exact', head: true });
+      const latencyMs = Math.round(performance.now() - started);
+      if (error) {
+        return { connected: false, configured: true, latencyMs, error: error.message };
+      }
+      return { connected: true, configured: true, latencyMs, companyCount: count ?? undefined };
+    } catch (err: any) {
+      return { connected: false, configured: true, error: err?.message || 'Database health probe failed.' };
+    }
+  },
+
+  // Platform Announcements (live DB when migration applied, graceful fallback otherwise)
+  async fetchPlatformAnnouncements(): Promise<{ data: any[] | null; tableMissing?: boolean }> {
+    const supabase = getSupabase();
+    if (!supabase) return { data: null, tableMissing: true };
+    try {
+      const { data, error } = await supabase
+        .from('platform_announcements')
+        .select('*')
+        .order('published_at', { ascending: false });
+      if (error) {
+        if (error.code === '42P01' || String(error.message || '').includes('does not exist')) {
+          return { data: null, tableMissing: true };
+        }
+        return { data: null };
+      }
+      return { data: (data || []).map(mapRowFromDb) };
+    } catch {
+      return { data: null };
+    }
+  },
+
+  async savePlatformAnnouncement(item: {
+    id?: number;
+    title: string;
+    message: string;
+    severity: string;
+    targetAudience: string;
+    isActive: boolean;
+    publishedAt: string;
+    expiresAt?: string;
+    createdBy: string;
+  }): Promise<{ success: boolean; tableMissing?: boolean; row?: any; error?: string }> {
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, tableMissing: true };
+    try {
+      const dbRow: Record<string, any> = {
+        title: item.title,
+        message: item.message,
+        severity: item.severity,
+        target_audience: item.targetAudience,
+        is_active: item.isActive,
+        published_at: item.publishedAt,
+        expires_at: item.expiresAt || null,
+        created_by: item.createdBy
+      };
+      const res = item.id && item.id < 1_000_000_000
+        ? await supabase.from('platform_announcements').update(dbRow).eq('id', item.id).select().single()
+        : await supabase.from('platform_announcements').insert(dbRow).select().single();
+      if (res.error) {
+        if (res.error.code === '42P01' || String(res.error.message || '').includes('does not exist')) {
+          return { success: false, tableMissing: true };
+        }
+        return { success: false, error: res.error.message };
+      }
+      return { success: true, row: mapRowFromDb(res.data) };
+    } catch (err: any) {
+      return { success: false, error: err?.message };
+    }
+  },
+
+  async deletePlatformAnnouncement(id: number): Promise<{ success: boolean; tableMissing?: boolean; error?: string }> {
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, tableMissing: true };
+    try {
+      const { error } = await supabase.from('platform_announcements').delete().eq('id', id);
+      if (error) {
+        if (error.code === '42P01' || String(error.message || '').includes('does not exist')) {
+          return { success: false, tableMissing: true };
+        }
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message };
+    }
+  },
+
+  // Support Requests (tenant-isolated for companies, platform-wide for Super Admin)
+  async fetchSupportRequests(): Promise<{ data: any[] | null; tableMissing?: boolean }> {
+    const supabase = getSupabase();
+    if (!supabase) return { data: null, tableMissing: true };
+    try {
+      const isSA = normalizeRoleName(activeAuthContext?.role) === 'Super Admin';
+      let query = supabase.from('support_requests').select('*').order('created_at', { ascending: false });
+      if (!isSA && activeAuthContext?.companyId) {
+        query = query.eq('company_id', Number(activeAuthContext.companyId));
+      }
+      const { data, error } = await query;
+      if (error) {
+        if (error.code === '42P01' || String(error.message || '').includes('does not exist')) {
+          return { data: null, tableMissing: true };
+        }
+        return { data: null };
+      }
+      return { data: (data || []).map(mapRowFromDb) };
+    } catch {
+      return { data: null };
+    }
+  },
+
+  async createSupportRequest(item: {
+    companyId: number;
+    companyName: string;
+    submittedByUserId?: number;
+    submittedByName: string;
+    submittedByEmail: string;
+    subject: string;
+    category: string;
+    priority: string;
+    message: string;
+  }): Promise<{ success: boolean; tableMissing?: boolean; row?: any; error?: string }> {
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, tableMissing: true };
+    try {
+      const { data, error } = await supabase
+        .from('support_requests')
+        .insert({
+          company_id: item.companyId,
+          company_name: item.companyName,
+          submitted_by_user_id: item.submittedByUserId || null,
+          submitted_by_name: item.submittedByName,
+          submitted_by_email: item.submittedByEmail,
+          subject: item.subject,
+          category: item.category,
+          priority: item.priority,
+          status: 'open',
+          message: item.message
+        })
+        .select()
+        .single();
+      if (error) {
+        if (error.code === '42P01' || String(error.message || '').includes('does not exist')) {
+          return { success: false, tableMissing: true };
+        }
+        return { success: false, error: error.message };
+      }
+      return { success: true, row: mapRowFromDb(data) };
+    } catch (err: any) {
+      return { success: false, error: err?.message };
+    }
+  },
+
+  async updateSupportRequest(
+    id: number,
+    patch: { status?: string; priority?: string; adminNotes?: string }
+  ): Promise<{ success: boolean; tableMissing?: boolean; row?: any; error?: string }> {
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, tableMissing: true };
+    try {
+      const dbPatch: Record<string, any> = { updated_at: new Date().toISOString() };
+      if (patch.status !== undefined) dbPatch.status = patch.status;
+      if (patch.priority !== undefined) dbPatch.priority = patch.priority;
+      if (patch.adminNotes !== undefined) dbPatch.admin_notes = patch.adminNotes;
+      const { data, error } = await supabase
+        .from('support_requests')
+        .update(dbPatch)
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) {
+        if (error.code === '42P01' || String(error.message || '').includes('does not exist')) {
+          return { success: false, tableMissing: true };
+        }
+        return { success: false, error: error.message };
+      }
+      return { success: true, row: mapRowFromDb(data) };
+    } catch (err: any) {
+      return { success: false, error: err?.message };
+    }
+  },
+
   // Fetch all rows from a Supabase table and convert snake_case keys to camelCase
   async fetchTable<T = any>(tableName: string, pkField = 'id'): Promise<T[] | null> {
     const supabase = getSupabase();
     if (!supabase) return null;
 
     try {
-      const { data, error } = await supabase.from(tableName).select('*');
+      const mapperEntry = Object.values(TABLE_MAPPERS).find((m) => m.tableName === tableName);
+      const isSA = normalizeRoleName(activeAuthContext?.role) === 'Super Admin';
+      let query = supabase.from(tableName).select('*');
+      if (!isSA && mapperEntry?.hasCompanyId && activeAuthContext?.companyId) {
+        query = query.eq('company_id', Number(activeAuthContext.companyId));
+      } else if (!isSA && tableName === 'companies' && activeAuthContext?.companyId) {
+        query = query.eq('id', Number(activeAuthContext.companyId));
+      }
+      const { data, error } = await query;
       if (error) {
         console.warn(`Supabase fetch failed for "${tableName}":`, error.message);
         return null;
@@ -2199,8 +2565,10 @@ export const supabaseService = {
       for (const [key, getter] of orderedEntries) {
         const mapper = TABLE_MAPPERS[key];
         let rows = getter();
-        if (!isSuperAdmin && Array.isArray(rows) && ctxCompanyId) {
-          rows = rows.filter((r: any) => r.companyId == null || Number(r.companyId) === Number(ctxCompanyId));
+        if (!isSuperAdmin && Array.isArray(rows) && mapper?.hasCompanyId) {
+          rows = ctxCompanyId
+            ? rows.filter((r: any) => r.companyId !== undefined && r.companyId !== null && Number(r.companyId) === Number(ctxCompanyId))
+            : [];
         }
         if (mapper && Array.isArray(rows) && rows.length > 0) {
           const res = await syncMappedTable(mapper, rows);
@@ -2211,8 +2579,10 @@ export const supabaseService = {
 
       // Requisitions tree (parent + items + history + messages)
       let requisitions = erpStorage.getRequisitions();
-      if (!isSuperAdmin && ctxCompanyId) {
-        requisitions = requisitions.filter((r: any) => r.companyId == null || Number(r.companyId) === Number(ctxCompanyId));
+      if (!isSuperAdmin) {
+        requisitions = ctxCompanyId
+          ? requisitions.filter((r: any) => r.companyId !== undefined && r.companyId !== null && Number(r.companyId) === Number(ctxCompanyId))
+          : [];
       }
       if (requisitions.length > 0) {
         const reqRes = await syncRequisitionsTree(requisitions);
@@ -2259,8 +2629,10 @@ export const supabaseService = {
       for (const [key, getter] of downstreamEntries) {
         const mapper = TABLE_MAPPERS[key];
         let rows = getter();
-        if (!isSuperAdmin && Array.isArray(rows) && ctxCompanyId) {
-          rows = rows.filter((r: any) => r.companyId == null || Number(r.companyId) === Number(ctxCompanyId));
+        if (!isSuperAdmin && Array.isArray(rows) && mapper?.hasCompanyId) {
+          rows = ctxCompanyId
+            ? rows.filter((r: any) => r.companyId !== undefined && r.companyId !== null && Number(r.companyId) === Number(ctxCompanyId))
+            : [];
         }
         if (mapper && Array.isArray(rows) && rows.length > 0) {
           const res = await syncMappedTable(mapper, rows);

@@ -1863,7 +1863,7 @@ export const InventoryPage: React.FC = () => {
                           <Text fontSize="10px" color="#64748b">Supplier Company Name *</Text>
                           <Input
                             size="xs"
-                            placeholder="e.g. Civanta Industrial Steel Corp"
+                            placeholder="e.g. Industrial Steel Corp"
                             value={itemForm.newSupplierName}
                             onChange={(e) => setItemForm({ ...itemForm, newSupplierName: e.target.value })}
                             required

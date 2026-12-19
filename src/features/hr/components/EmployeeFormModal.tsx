@@ -61,7 +61,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
     bankName: 'First Commercial Bank',
     accountName: '',
     accountNumber: '',
-    pfa: 'Civanta Pension Trust',
+    pfa: '',
     emergencyContactName: '',
     emergencyContactPhone: '',
     qualificationsStr: 'B.Sc Civil Engineering',
@@ -91,7 +91,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
         bankName: employeeToEdit.bankName || 'First Commercial Bank',
         accountName: employeeToEdit.accountName || employeeToEdit.name,
         accountNumber: employeeToEdit.accountNumber || '',
-        pfa: employeeToEdit.pfa || 'Civanta Pension Trust',
+        pfa: employeeToEdit.pfa || '',
         emergencyContactName: employeeToEdit.emergencyContactName || '',
         emergencyContactPhone: employeeToEdit.emergencyContactPhone || '',
         qualificationsStr: (employeeToEdit.qualifications || []).join(', '),
@@ -117,7 +117,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
         bankName: 'First Commercial Bank',
         accountName: '',
         accountNumber: '',
-        pfa: 'Civanta Pension Trust',
+        pfa: '',
         emergencyContactName: '',
         emergencyContactPhone: '',
         qualificationsStr: '',
@@ -475,7 +475,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                       size="sm"
                       value={formData.pfa}
                       onChange={e => setFormData({ ...formData, pfa: e.target.value })}
-                      placeholder="e.g. Civanta Pension Trust"
+                      placeholder="e.g. Pension Fund Administrator"
                     />
                   </Box>
                   <Box>

@@ -581,7 +581,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               </Text>
             ) : (
               requisition.messages.map((m) => {
-                const isSys = m.isSystemEvent || m.userName === 'Civanta System' || m.role === 'System Notification';
+                const isSys = m.isSystemEvent || m.userName === 'System' || m.userName === 'Civanta System' || m.role === 'System Notification';
                 return (
                   <Box
                     key={m.id}

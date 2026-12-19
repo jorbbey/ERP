@@ -83,7 +83,7 @@ const buildCompactErpSnapshot = (context: Record<string, any>) => {
 
   const snapshot: Record<string, any> = {
     company: {
-      name: company.name || 'Civanta ERP',
+      name: company.name || 'Company Workspace',
       code: company.code || '',
       currency,
       country: company.country || '',
@@ -513,7 +513,16 @@ async function startServer() {
   app.use(express.json({ limit: '4mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    const mem = process.memoryUsage();
+    res.json({
+      ok: true,
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      uptimeSeconds: Math.round(process.uptime()),
+      nodeVersion: process.version,
+      memoryUsageMb: Math.round(mem.rss / (1024 * 1024)),
+      assistantConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim())
+    });
   });
 
   app.post('/api/assistant/chat', async (req, res) => {
@@ -527,7 +536,7 @@ async function startServer() {
       const ai = getGeminiClient();
       if (!ai) {
         return res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured in the server environment. Add it in Settings > Secrets to enable the Civanta Assistant.',
+          error: 'GEMINI_API_KEY is not configured in the server environment. Add it in Settings > Secrets to enable the ERP Assistant.',
           code: 'MISSING_API_KEY',
         });
       }
@@ -550,7 +559,7 @@ async function startServer() {
       const userRole = erpSnapshot.currentUser.role;
       const userName = erpSnapshot.currentUser.name;
 
-      const systemInstruction = `You are Civanta, the conversational ERP Operations Assistant for "${companyName}" (a construction & engineering enterprise).
+      const systemInstruction = `You are the conversational ERP Operations Assistant for "${companyName}" (a construction & engineering enterprise).
 You are speaking with ${userName} (Role: ${userRole}).
 Active currency symbol: "${currency}".
 

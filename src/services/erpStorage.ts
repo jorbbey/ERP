@@ -72,7 +72,9 @@ import {
   CompanyLeavePolicy,
   User,
   RoleDefinition,
-  ModuleAccessPermission
+  ModuleAccessPermission,
+  PlatformAnnouncement,
+  SupportRequest
 } from '../types';
 import { initialAuthLogs } from './authAuditService';
 import { initialSupplierInvoices } from './supplierInvoiceService';
@@ -146,7 +148,12 @@ import {
   initialModulePermissions
 } from '../mock/initialData';
 
-const STORAGE_VERSION = 'v5_civanta_brand';
+const STORAGE_VERSION = 'v6_strict_tenant_isolation';
+
+export function stampSeedCompanyId<T extends Record<string, any>>(rows: T[], companyId: number = 1): T[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map(r => (r && r.companyId == null ? { ...r, companyId } : r));
+}
 
 function getStored<T>(key: string, defaultVal: T): T {
   try {
@@ -225,65 +232,65 @@ export const erpStorage = {
   getModulePermissions: () => getStored<ModuleAccessPermission[]>('module_permissions', initialModulePermissions),
   saveModulePermissions: (p: ModuleAccessPermission[]) => setStored('module_permissions', p),
 
-  getEmployees: () => getStored<Employee[]>('employees', initialEmployees),
+  getEmployees: () => getStored<Employee[]>('employees', stampSeedCompanyId(initialEmployees)),
   saveEmployees: (e: Employee[]) => setStored('employees', e),
 
-  getDepartments: () => getStored<Department[]>('departments', initialDepartments),
+  getDepartments: () => getStored<Department[]>('departments', stampSeedCompanyId(initialDepartments)),
   saveDepartments: (d: Department[]) => setStored('departments', d),
 
-  getProjects: () => getStored<Project[]>('projects', initialProjects),
+  getProjects: () => getStored<Project[]>('projects', stampSeedCompanyId(initialProjects)),
   saveProjects: (p: Project[]) => setStored('projects', p),
 
-  getProjectBudgets: () => getStored<ProjectBudget[]>('project_budgets', initialProjectBudgets),
+  getProjectBudgets: () => getStored<ProjectBudget[]>('project_budgets', stampSeedCompanyId(initialProjectBudgets)),
   saveProjectBudgets: (b: ProjectBudget[]) => setStored('project_budgets', b),
 
-  getCustomers: () => getStored<Customer[]>('customers', initialCustomers),
+  getCustomers: () => getStored<Customer[]>('customers', stampSeedCompanyId(initialCustomers)),
   saveCustomers: (c: Customer[]) => setStored('customers', c),
 
-  getProjectLabourBudgets: () => getStored<ProjectLabourBudget[]>('project_labour_budgets', initialProjectLabourBudgets),
+  getProjectLabourBudgets: () => getStored<ProjectLabourBudget[]>('project_labour_budgets', stampSeedCompanyId(initialProjectLabourBudgets)),
   saveProjectLabourBudgets: (b: ProjectLabourBudget[]) => setStored('project_labour_budgets', b),
 
-  getProjectMaterialBudgets: () => getStored<ProjectMaterialBudget[]>('project_material_budgets', initialProjectMaterialBudgets),
+  getProjectMaterialBudgets: () => getStored<ProjectMaterialBudget[]>('project_material_budgets', stampSeedCompanyId(initialProjectMaterialBudgets)),
   saveProjectMaterialBudgets: (b: ProjectMaterialBudget[]) => setStored('project_material_budgets', b),
 
-  getProjectMilestones: () => getStored<ProjectMilestone[]>('project_milestones', initialProjectMilestones),
+  getProjectMilestones: () => getStored<ProjectMilestone[]>('project_milestones', stampSeedCompanyId(initialProjectMilestones)),
   saveProjectMilestones: (m: ProjectMilestone[]) => setStored('project_milestones', m),
 
-  getProjectTasks: () => getStored<ProjectTask[]>('project_tasks', initialProjectTasks),
+  getProjectTasks: () => getStored<ProjectTask[]>('project_tasks', stampSeedCompanyId(initialProjectTasks)),
   saveProjectTasks: (t: ProjectTask[]) => setStored('project_tasks', t),
 
-  getProjectStaff: () => getStored<ProjectStaffAssignment[]>('project_staff', initialProjectStaff),
+  getProjectStaff: () => getStored<ProjectStaffAssignment[]>('project_staff', stampSeedCompanyId(initialProjectStaff)),
   saveProjectStaff: (s: ProjectStaffAssignment[]) => setStored('project_staff', s),
 
-  getProjectStaffHistory: () => getStored<ProjectStaffHistory[]>('project_staff_history', initialProjectStaffHistory),
+  getProjectStaffHistory: () => getStored<ProjectStaffHistory[]>('project_staff_history', stampSeedCompanyId(initialProjectStaffHistory)),
   saveProjectStaffHistory: (h: ProjectStaffHistory[]) => setStored('project_staff_history', h),
 
-  getProjectDelayNotes: () => getStored<ProjectDelayNote[]>('project_delay_notes', initialProjectDelayNotes),
+  getProjectDelayNotes: () => getStored<ProjectDelayNote[]>('project_delay_notes', stampSeedCompanyId(initialProjectDelayNotes)),
   saveProjectDelayNotes: (n: ProjectDelayNote[]) => setStored('project_delay_notes', n),
 
-  getQualityAssurance: () => getStored<ProjectQualityAssurance[]>('quality_assurance', initialQualityAssurance),
+  getQualityAssurance: () => getStored<ProjectQualityAssurance[]>('quality_assurance', stampSeedCompanyId(initialQualityAssurance)),
   saveQualityAssurance: (q: ProjectQualityAssurance[]) => setStored('quality_assurance', q),
 
-  getProjectInvoices: () => getStored<ProjectInvoice[]>('project_invoices', initialProjectInvoices),
+  getProjectInvoices: () => getStored<ProjectInvoice[]>('project_invoices', stampSeedCompanyId(initialProjectInvoices)),
   saveProjectInvoices: (i: ProjectInvoice[]) => setStored('project_invoices', i),
 
-  getDailySiteReports: () => getStored<DailySiteReport[]>('daily_site_reports', initialDailySiteReports),
+  getDailySiteReports: () => getStored<DailySiteReport[]>('daily_site_reports', stampSeedCompanyId(initialDailySiteReports)),
   saveDailySiteReports: (r: DailySiteReport[]) => setStored('daily_site_reports', r),
 
-  getProjectSchedules: () => getStored<ProjectScheduleTask[]>('project_schedules', initialProjectSchedules),
+  getProjectSchedules: () => getStored<ProjectScheduleTask[]>('project_schedules', stampSeedCompanyId(initialProjectSchedules)),
   saveProjectSchedules: (s: ProjectScheduleTask[]) => setStored('project_schedules', s),
 
-  getDelayLogs: () => getStored<ProjectDelayLog[]>('delay_logs', initialDelayLogs),
+  getDelayLogs: () => getStored<ProjectDelayLog[]>('delay_logs', stampSeedCompanyId(initialDelayLogs)),
   saveDelayLogs: (d: ProjectDelayLog[]) => setStored('delay_logs', d),
 
-  getDailyLogs: () => getStored<ProjectDailyLog[]>('daily_logs', initialDailyLogs),
+  getDailyLogs: () => getStored<ProjectDailyLog[]>('daily_logs', stampSeedCompanyId(initialDailyLogs)),
   saveDailyLogs: (l: ProjectDailyLog[]) => setStored('daily_logs', l),
 
-  getSafetyIncidents: () => getStored<ProjectSafetyIncident[]>('safety_incidents', initialSafetyIncidents),
+  getSafetyIncidents: () => getStored<ProjectSafetyIncident[]>('safety_incidents', stampSeedCompanyId(initialSafetyIncidents)),
   saveSafetyIncidents: (s: ProjectSafetyIncident[]) => setStored('safety_incidents', s),
 
   getRFIs: (): ProjectRFI[] =>
-    getStored<ProjectRFI[]>('rfis', initialRFIs).map(r => ({
+    getStored<ProjectRFI[]>('rfis', stampSeedCompanyId(initialRFIs)).map(r => ({
       ...r,
       ccEmails: Array.isArray(r.ccEmails) ? r.ccEmails : [],
       replies: Array.isArray(r.replies) ? r.replies : []
@@ -291,23 +298,23 @@ export const erpStorage = {
   saveRFIs: (r: ProjectRFI[]) => setStored('rfis', r),
 
   getResourceTransfers: (): ResourceTransferRequisition[] =>
-    getStored<ResourceTransferRequisition[]>('resource_transfers', initialResourceTransfers).map(t => ({
+    getStored<ResourceTransferRequisition[]>('resource_transfers', stampSeedCompanyId(initialResourceTransfers)).map(t => ({
       ...t,
       approvalHistory: Array.isArray(t.approvalHistory) ? t.approvalHistory : []
     })),
   saveResourceTransfers: (t: ResourceTransferRequisition[]) => setStored('resource_transfers', t),
 
-  getChangeOrders: () => getStored<ProjectChangeOrder[]>('change_orders', initialChangeOrders),
+  getChangeOrders: () => getStored<ProjectChangeOrder[]>('change_orders', stampSeedCompanyId(initialChangeOrders)),
   saveChangeOrders: (c: ProjectChangeOrder[]) => setStored('change_orders', c),
 
-  getDocuments: () => getStored<ProjectDocument[]>('documents', initialDocuments),
+  getDocuments: () => getStored<ProjectDocument[]>('documents', stampSeedCompanyId(initialDocuments)),
   saveDocuments: (d: ProjectDocument[]) => setStored('documents', d),
 
-  getProjectActivities: () => getStored<ProjectActivity[]>('project_activities', initialProjectActivities),
+  getProjectActivities: () => getStored<ProjectActivity[]>('project_activities', stampSeedCompanyId(initialProjectActivities)),
   saveProjectActivities: (a: ProjectActivity[]) => setStored('project_activities', a),
 
   getInventory: (): InventoryItem[] => {
-    const items = getStored<InventoryItem[]>('inventory', initialInventory);
+    const items = getStored<InventoryItem[]>('inventory', stampSeedCompanyId(initialInventory));
     return items.map(i => {
       const allocated = i.allocatedStock !== undefined ? Number(i.allocatedStock) : 0;
       const current = Number(i.currentStock) || 0;
@@ -321,36 +328,36 @@ export const erpStorage = {
   },
   saveInventory: (i: InventoryItem[]) => setStored('inventory', i),
 
-  getInventoryCategories: () => getStored<InventoryCategory[]>('inventory_categories', initialInventoryCategories),
+  getInventoryCategories: () => getStored<InventoryCategory[]>('inventory_categories', stampSeedCompanyId(initialInventoryCategories)),
   saveInventoryCategories: (c: InventoryCategory[]) => setStored('inventory_categories', c),
 
-  getWarehouses: () => getStored<Warehouse[]>('warehouses', initialWarehouses),
+  getWarehouses: () => getStored<Warehouse[]>('warehouses', stampSeedCompanyId(initialWarehouses)),
   saveWarehouses: (w: Warehouse[]) => setStored('warehouses', w),
 
-  getSuppliers: () => getStored<Supplier[]>('suppliers', initialSuppliers),
+  getSuppliers: () => getStored<Supplier[]>('suppliers', stampSeedCompanyId(initialSuppliers)),
   saveSuppliers: (s: Supplier[]) => setStored('suppliers', s),
 
-  getStockMovements: () => getStored<StockMovement[]>('stock_movements', initialStockMovements),
+  getStockMovements: () => getStored<StockMovement[]>('stock_movements', stampSeedCompanyId(initialStockMovements)),
   saveStockMovements: (m: StockMovement[]) => setStored('stock_movements', m),
 
-  getInventoryItemChanges: () => getStored<InventoryItemChange[]>('inventory_item_changes', initialInventoryItemChanges),
+  getInventoryItemChanges: () => getStored<InventoryItemChange[]>('inventory_item_changes', stampSeedCompanyId(initialInventoryItemChanges)),
   saveInventoryItemChanges: (c: InventoryItemChange[]) => setStored('inventory_item_changes', c),
 
-  getDispatchRequests: () => getStored<RequisitionDispatchRequest[]>('dispatch_requests', initialDispatchRequests),
+  getDispatchRequests: () => getStored<RequisitionDispatchRequest[]>('dispatch_requests', stampSeedCompanyId(initialDispatchRequests)),
   saveDispatchRequests: (d: RequisitionDispatchRequest[]) => setStored('dispatch_requests', d),
 
   getWaybills: (): Waybill[] =>
-    getStored<Waybill[]>('waybills', initialWaybills).map(w => ({
+    getStored<Waybill[]>('waybills', stampSeedCompanyId(initialWaybills)).map(w => ({
       ...w,
       items: Array.isArray(w.items) ? w.items : []
     })),
   saveWaybills: (w: Waybill[]) => setStored('waybills', w),
 
-  getGoodsReceivedNotes: () => getStored<GoodsReceivedNote[]>('goods_received_notes', initialGoodsReceivedNotes),
+  getGoodsReceivedNotes: () => getStored<GoodsReceivedNote[]>('goods_received_notes', stampSeedCompanyId(initialGoodsReceivedNotes)),
   saveGoodsReceivedNotes: (g: GoodsReceivedNote[]) => setStored('goods_received_notes', g),
 
   getRequisitions: (): Requisition[] =>
-    getStored<Requisition[]>('requisitions', initialRequisitions).map(r => ({
+    getStored<Requisition[]>('requisitions', stampSeedCompanyId(initialRequisitions)).map(r => ({
       ...r,
       items: Array.isArray(r.items) ? r.items : [],
       messages: Array.isArray(r.messages) ? r.messages : [],
@@ -368,7 +375,7 @@ export const erpStorage = {
   saveMandatoryLoanOffices: (offices: string[]) => setStored('mandatory_loan_offices', offices),
 
   getPurchaseOrders: (): PurchaseOrder[] =>
-    getStored<PurchaseOrder[]>('purchase_orders', initialPurchaseOrders).map(po => ({
+    getStored<PurchaseOrder[]>('purchase_orders', stampSeedCompanyId(initialPurchaseOrders)).map(po => ({
       ...po,
       items: Array.isArray(po.items) ? po.items : [],
       approvalHistory: Array.isArray(po.approvalHistory) ? po.approvalHistory : [],
@@ -376,41 +383,41 @@ export const erpStorage = {
     })),
   savePurchaseOrders: (p: PurchaseOrder[]) => setStored('purchase_orders', p),
 
-  getSalaryAdvances: () => getStored<SalaryAdvance[]>('salary_advances', initialSalaryAdvances),
+  getSalaryAdvances: () => getStored<SalaryAdvance[]>('salary_advances', stampSeedCompanyId(initialSalaryAdvances)),
   saveSalaryAdvances: (a: SalaryAdvance[]) => setStored('salary_advances', a),
 
-  getEmployeeLoans: () => getStored<EmployeeLoan[]>('employee_loans', initialEmployeeLoans),
+  getEmployeeLoans: () => getStored<EmployeeLoan[]>('employee_loans', stampSeedCompanyId(initialEmployeeLoans)),
   saveEmployeeLoans: (l: EmployeeLoan[]) => setStored('employee_loans', l),
 
-  getLoanPayments: () => getStored<LoanPaymentRecord[]>('loan_payments', initialLoanPayments),
+  getLoanPayments: () => getStored<LoanPaymentRecord[]>('loan_payments', stampSeedCompanyId(initialLoanPayments)),
   saveLoanPayments: (p: LoanPaymentRecord[]) => setStored('loan_payments', p),
 
-  getPayrollRuns: () => getStored<PayrollRun[]>('payroll_runs', initialPayrollRuns),
+  getPayrollRuns: () => getStored<PayrollRun[]>('payroll_runs', stampSeedCompanyId(initialPayrollRuns)),
   savePayrollRuns: (r: PayrollRun[]) => setStored('payroll_runs', r),
 
   getPayrollStructure: () => getStored<PayrollCalculationStructure>('payroll_structure', initialPayrollStructure),
   savePayrollStructure: (s: PayrollCalculationStructure) => setStored('payroll_structure', s),
 
-  getPayslips: () => getStored<Payslip[]>('payslips', initialPayslips),
+  getPayslips: () => getStored<Payslip[]>('payslips', stampSeedCompanyId(initialPayslips)),
   savePayslips: (p: Payslip[]) => setStored('payslips', p),
 
-  getMixDesigns: () => getStored<RmcMixDesign[]>('mix_designs', initialMixDesigns),
+  getMixDesigns: () => getStored<RmcMixDesign[]>('mix_designs', stampSeedCompanyId(initialMixDesigns)),
   saveMixDesigns: (m: RmcMixDesign[]) => setStored('mix_designs', m),
 
-  getBatchRecords: () => getStored<RmcBatchRecord[]>('batch_records', initialBatchRecords),
+  getBatchRecords: () => getStored<RmcBatchRecord[]>('batch_records', stampSeedCompanyId(initialBatchRecords)),
   saveBatchRecords: (b: RmcBatchRecord[]) => setStored('batch_records', b),
 
-  getQualityInspections: () => getStored<RmcQualityInspection[]>('quality_inspections', initialQualityInspections),
+  getQualityInspections: () => getStored<RmcQualityInspection[]>('quality_inspections', stampSeedCompanyId(initialQualityInspections)),
   saveQualityInspections: (q: RmcQualityInspection[]) => setStored('quality_inspections', q),
 
-  getContracts: () => getStored<ContractAdminContract[]>('contracts', initialContracts),
+  getContracts: () => getStored<ContractAdminContract[]>('contracts', stampSeedCompanyId(initialContracts)),
   saveContracts: (c: ContractAdminContract[]) => setStored('contracts', c),
 
-  getContractEvents: () => getStored<ContractAdminEvent[]>('contract_events', initialContractEvents),
+  getContractEvents: () => getStored<ContractAdminEvent[]>('contract_events', stampSeedCompanyId(initialContractEvents)),
   saveContractEvents: (e: ContractAdminEvent[]) => setStored('contract_events', e),
 
   getChatMessages: () => {
-    const base = getStored<ChatMessage[]>('chat_messages', initialChatMessages);
+    const base = getStored<ChatMessage[]>('chat_messages', stampSeedCompanyId(initialChatMessages));
     const metaMap = getStored<Record<string, Partial<ChatMessage>>>('chat_messages_meta', {});
     return base.map(msg => {
       const overlay = metaMap[String(msg.id)];
@@ -566,55 +573,55 @@ export const erpStorage = {
     }
   },
 
-  getAccountsLedger: () => getStored<AccountLedgerEntry[]>('accounts_ledger', initialAccountsLedger),
+  getAccountsLedger: () => getStored<AccountLedgerEntry[]>('accounts_ledger', stampSeedCompanyId(initialAccountsLedger)),
   saveAccountsLedger: (a: AccountLedgerEntry[]) => setStored('accounts_ledger', a),
 
-  getAttendance: () => getStored<AttendanceRecord[]>('attendance', initialAttendance),
+  getAttendance: () => getStored<AttendanceRecord[]>('attendance', stampSeedCompanyId(initialAttendance)),
   saveAttendance: (a: AttendanceRecord[]) => setStored('attendance', a),
 
-  getLeaves: () => getStored<LeaveRequest[]>('leaves', initialLeaves),
+  getLeaves: () => getStored<LeaveRequest[]>('leaves', stampSeedCompanyId(initialLeaves)),
   saveLeaves: (l: LeaveRequest[]) => setStored('leaves', l),
 
-  getLeaveBalances: () => getStored<LeaveBalance[]>('leave_balances', initialLeaveBalances),
+  getLeaveBalances: () => getStored<LeaveBalance[]>('leave_balances', stampSeedCompanyId(initialLeaveBalances)),
   saveLeaveBalances: (b: LeaveBalance[]) => setStored('leave_balances', b),
 
-  getJobVacancies: () => getStored<JobVacancy[]>('job_vacancies', initialJobVacancies),
+  getJobVacancies: () => getStored<JobVacancy[]>('job_vacancies', stampSeedCompanyId(initialJobVacancies)),
   saveJobVacancies: (v: JobVacancy[]) => setStored('job_vacancies', v),
 
-  getRecruitmentApplications: () => getStored<RecruitmentApplication[]>('recruitment_applications', initialRecruitmentApplications),
+  getRecruitmentApplications: () => getStored<RecruitmentApplication[]>('recruitment_applications', stampSeedCompanyId(initialRecruitmentApplications)),
   saveRecruitmentApplications: (r: RecruitmentApplication[]) => setStored('recruitment_applications', r),
 
-  getEmployeeArchives: () => getStored<EmployeeArchiveRecord[]>('employee_archives', initialEmployeeArchives),
+  getEmployeeArchives: () => getStored<EmployeeArchiveRecord[]>('employee_archives', stampSeedCompanyId(initialEmployeeArchives)),
   saveEmployeeArchives: (a: EmployeeArchiveRecord[]) => setStored('employee_archives', a),
 
-  getEmployeeCustomFields: () => getStored<EmployeeCustomField[]>('employee_custom_fields', initialEmployeeCustomFields),
+  getEmployeeCustomFields: () => getStored<EmployeeCustomField[]>('employee_custom_fields', stampSeedCompanyId(initialEmployeeCustomFields)),
   saveEmployeeCustomFields: (f: EmployeeCustomField[]) => setStored('employee_custom_fields', f),
 
   getEmployeeDisabledColumns: () => getStored<string[]>('employee_disabled_columns', []),
   saveEmployeeDisabledColumns: (cols: string[]) => setStored('employee_disabled_columns', cols),
 
-  getEquipment: () => getStored<Equipment[]>('equipment', initialEquipment),
+  getEquipment: () => getStored<Equipment[]>('equipment', stampSeedCompanyId(initialEquipment)),
   saveEquipment: (e: Equipment[]) => setStored('equipment', e),
 
-  getVehicles: () => getStored<Vehicle[]>('vehicles', initialVehicles),
+  getVehicles: () => getStored<Vehicle[]>('vehicles', stampSeedCompanyId(initialVehicles)),
   saveVehicles: (v: Vehicle[]) => setStored('vehicles', v),
 
-  getMaintenanceRecords: () => getStored<MaintenanceRecord[]>('maintenance_records', initialMaintenanceRecords),
+  getMaintenanceRecords: () => getStored<MaintenanceRecord[]>('maintenance_records', stampSeedCompanyId(initialMaintenanceRecords)),
   saveMaintenanceRecords: (m: MaintenanceRecord[]) => setStored('maintenance_records', m),
 
-  getFuelConsumptions: () => getStored<FuelConsumption[]>('fuel_consumptions', initialFuelConsumptions),
+  getFuelConsumptions: () => getStored<FuelConsumption[]>('fuel_consumptions', stampSeedCompanyId(initialFuelConsumptions)),
   saveFuelConsumptions: (f: FuelConsumption[]) => setStored('fuel_consumptions', f),
 
-  getAuditLogs: () => getStored<AuditLog[]>('audit_logs', initialAuditLogs),
+  getAuditLogs: () => getStored<AuditLog[]>('audit_logs', stampSeedCompanyId(initialAuditLogs)),
   saveAuditLogs: (a: AuditLog[]) => setStored('audit_logs', a),
 
-  getSystemLogs: () => getStored<SystemLog[]>('system_logs', initialSystemLogs),
+  getSystemLogs: () => getStored<SystemLog[]>('system_logs', stampSeedCompanyId(initialSystemLogs)),
   saveSystemLogs: (s: SystemLog[]) => setStored('system_logs', s),
 
-  getAuthSessionLogs: () => getStored<AuthSessionLog[]>('auth_audit_logs', initialAuthLogs),
+  getAuthSessionLogs: () => getStored<AuthSessionLog[]>('auth_audit_logs', stampSeedCompanyId(initialAuthLogs)),
   saveAuthSessionLogs: (l: AuthSessionLog[]) => setStored('auth_audit_logs', l),
 
-  getSupplierInvoices: () => getStored<SupplierInvoice[]>('supplier_invoices', initialSupplierInvoices),
+  getSupplierInvoices: () => getStored<SupplierInvoice[]>('supplier_invoices', stampSeedCompanyId(initialSupplierInvoices)),
   saveSupplierInvoices: (i: SupplierInvoice[]) => setStored('supplier_invoices', i),
 
   getCompanyLeavePolicy: () => getStored<CompanyLeavePolicy>('company_leave_policy', defaultCompanyLeavePolicy),
@@ -646,4 +653,10 @@ export const erpStorage = {
 
   getPaymentVouchers: () => getStored<PaymentVoucher[]>('payment_vouchers', []),
   savePaymentVouchers: (vouchers: PaymentVoucher[]) => setStored('payment_vouchers', vouchers),
+
+  getPlatformAnnouncements: () => getStored<PlatformAnnouncement[]>('platform_announcements', []),
+  savePlatformAnnouncements: (items: PlatformAnnouncement[]) => setStored('platform_announcements', items),
+
+  getSupportRequests: () => getStored<SupportRequest[]>('support_requests', []),
+  saveSupportRequests: (items: SupportRequest[]) => setStored('support_requests', items),
 };

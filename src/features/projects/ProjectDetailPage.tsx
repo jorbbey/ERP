@@ -141,7 +141,10 @@ export const ProjectDetailPage: React.FC = () => {
     purchaseOrders
   } = useERP();
 
-  const project = projects.find(p => p.id === Number(id)) || projects[0];
+  const requestedProjectId = Number(id);
+  const project = Number.isFinite(requestedProjectId)
+    ? projects.find(p => Number(p.id) === requestedProjectId)
+    : undefined;
 
   const [activeTab, setActiveTab] = useState<
     'overview' | 'boq' | 'dailyLogs' | 'schedule' | 'staff' | 'transfers' | 'delays' | 'qa' | 'safety' | 'financials' | 'procurement' | 'rfis' | 'documents' | 'activities'

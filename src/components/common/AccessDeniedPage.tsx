@@ -11,7 +11,7 @@ interface AccessDeniedPageProps {
 }
 
 export const AccessDeniedPage: React.FC<AccessDeniedPageProps> = ({
-  moduleName = 'This Civanta Module',
+  moduleName = 'This Module',
   requiredAction = 'view',
 }) => {
   const navigate = useNavigate();

@@ -691,7 +691,7 @@ export function canManageUserRecord(
     return false;
   }
   if (!targetUser) return true;
-  if (actorCompanyId && Number(targetUser.companyId) !== Number(actorCompanyId)) return false;
+  if (!actorCompanyId || Number(targetUser.companyId) !== Number(actorCompanyId)) return false;
   const targetRole = normalizeRoleName(targetUser.role);
   if (targetRole === 'Super Admin') return false;
   if (actor === 'HR Manager' && targetRole === 'Managing Director') {
@@ -715,12 +715,40 @@ export function getDefaultLandingRoute(
 
 export function filterRecordsByCompany<T extends { companyId?: number }>(
   rows: T[],
-  activeCompanyId: number,
+  activeCompanyId: number | undefined | null,
   isSuperAdmin: boolean = false
 ): T[] {
   if (!Array.isArray(rows)) return [];
   if (isSuperAdmin && !activeCompanyId) return rows;
+  if (!activeCompanyId) return [];
+  const targetId = Number(activeCompanyId);
   return rows.filter(
-    r => r.companyId === undefined || r.companyId === null || Number(r.companyId) === Number(activeCompanyId)
+    r => r && r.companyId !== undefined && r.companyId !== null && Number(r.companyId) === targetId
   );
+}
+
+/**
+ * Filter child records whose parent table carries companyId (e.g. project sub-records,
+ * requisition child records, employee-linked HR records, contract events).
+ * Records lacking both a matching companyId and a matching parent ID are denied.
+ */
+export function filterChildRecordsByParentIds<T extends { companyId?: number }>(
+  rows: T[],
+  activeCompanyId: number | undefined | null,
+  allowedParentIds: Set<number>,
+  getParentId: (row: T) => number | undefined | null,
+  isSuperAdmin: boolean = false
+): T[] {
+  if (!Array.isArray(rows)) return [];
+  if (isSuperAdmin && !activeCompanyId) return rows;
+  if (!activeCompanyId) return [];
+  const targetId = Number(activeCompanyId);
+  return rows.filter(r => {
+    if (!r) return false;
+    if (r.companyId !== undefined && r.companyId !== null) {
+      return Number(r.companyId) === targetId;
+    }
+    const pid = getParentId(r);
+    return pid !== undefined && pid !== null && allowedParentIds.has(Number(pid));
+  });
 }

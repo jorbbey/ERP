@@ -59,10 +59,10 @@ const sampleSupplierData = [
     openingBalance: 0
   },
   {
-    companyName: 'Civanta Steel Rolling Mills PLC',
+    companyName: 'Premier Steel Rolling Mills PLC',
     supplierCode: 'SUP-002',
     contactPerson: 'Mrs. Funke Adeyemi',
-    email: 'sales@civantasteel.ng',
+    email: 'sales@premiersteel.example',
     phone: '+234 802 987 6543',
     category: 'Structural Steel & Rebar',
     address: 'KM 12 Sagamu-Benin Expressway, Ogun State',

@@ -93,13 +93,15 @@ export const LoginPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // If already authenticated (and not in password recovery), redirect to role-appropriate route
+  // If already authenticated (and not in password recovery), redirect to safe requested path or role-appropriate route
   useEffect(() => {
     if (supabaseUser && !isPasswordRecoveryMode && authMode !== 'recovery') {
-      const target = getDefaultLandingRoute(activeRole, effectivePermissions);
+      const nextParam = searchParams.get('next');
+      const isSafeRelative = Boolean(nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//'));
+      const target = isSafeRelative ? nextParam! : getDefaultLandingRoute(activeRole, effectivePermissions);
       navigate(target, { replace: true });
     }
-  }, [supabaseUser, isPasswordRecoveryMode, authMode, activeRole, effectivePermissions, navigate]);
+  }, [supabaseUser, isPasswordRecoveryMode, authMode, activeRole, effectivePermissions, navigate, searchParams]);
 
   // Check URL query parameters for session expiration reasons
   useEffect(() => {
@@ -281,38 +283,23 @@ export const LoginPage: React.FC = () => {
             w="54px"
             h="54px"
             borderRadius="14px"
-            bg={authMode !== 'signup' && activeCompany?.logoPath ? '#ffffff' : (activeCompany?.themeColor || '#2563eb')}
-            border={authMode !== 'signup' && activeCompany?.logoPath ? '1px solid #e2e8f0' : 'none'}
+            bg="#2563eb"
             color="white"
             display="flex"
             alignItems="center"
             justifyContent="center"
-            overflow="hidden"
-            p={authMode !== 'signup' && activeCompany?.logoPath ? 1.5 : 0}
             mb={3}
             boxShadow="0 4px 14px rgba(37,99,235,0.18)"
           >
-            {authMode !== 'signup' && activeCompany?.logoPath ? (
-              <img
-                src={activeCompany.logoPath}
-                alt={`${activeCompany?.name || 'Company'} Logo`}
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                }}
-                style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-              />
-            ) : (
-              <Building2 size={28} />
-            )}
+            <Building2 size={28} />
           </Box>
           <Heading size="lg" color="#0f172a">
-            {authMode === 'signup' ? 'Register Company Workspace' : activeCompany?.name || 'Civanta ERP'}
+            {authMode === 'signup' ? 'Register Company Workspace' : 'Civanta ERP'}
           </Heading>
           <Text fontSize="xs" color="#64748b" mt={1}>
-            {authMode === 'signup' 
-              ? 'Start your 14-day Civanta enterprise trial. Staff accounts are administrator-controlled.' 
-              : 'Sign in to Civanta to access your company operations & jobsite records'}
+            {authMode === 'signup'
+              ? 'Start your 14-day Civanta trial with an isolated workspace for your company.'
+              : 'Sign in to access your company’s isolated ERP workspace'}
           </Text>
         </Flex>
 
@@ -614,7 +601,7 @@ export const LoginPage: React.FC = () => {
                   </Text>
                   <Input
                     size="sm"
-                    placeholder="e.g. Civanta Civil & Engineering Ltd"
+                    placeholder="e.g. Horizon Civil & Engineering Ltd"
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                     required

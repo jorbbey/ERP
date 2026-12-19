@@ -180,6 +180,7 @@ export interface Department {
 }
 
 export interface ProjectBudget {
+  companyId?: number;
   id: number;
   projectId: number;
   budgetName: string;
@@ -198,6 +199,7 @@ export interface ProjectBudget {
 }
 
 export interface ProjectLabourBudget {
+  companyId?: number;
   id: number;
   projectId: number;
   taskName: string;
@@ -210,6 +212,7 @@ export interface ProjectLabourBudget {
 }
 
 export interface ProjectMaterialBudget {
+  companyId?: number;
   id: number;
   projectId: number;
   materialName: string;
@@ -223,6 +226,7 @@ export interface ProjectMaterialBudget {
 }
 
 export interface ProjectMilestone {
+  companyId?: number;
   id: number;
   projectId: number;
   name: string;
@@ -234,6 +238,7 @@ export interface ProjectMilestone {
 }
 
 export interface ProjectTask {
+  companyId?: number;
   id: number;
   projectId: number;
   title: string;
@@ -249,6 +254,7 @@ export interface ProjectTask {
 }
 
 export interface ProjectStaffAssignment {
+  companyId?: number;
   id: number;
   projectId: number;
   employeeId: number;
@@ -259,6 +265,7 @@ export interface ProjectStaffAssignment {
 }
 
 export interface ProjectStaffHistory {
+  companyId?: number;
   id: number;
   projectId: number;
   employeeId: number;
@@ -269,6 +276,7 @@ export interface ProjectStaffHistory {
 }
 
 export interface ProjectDelayNote {
+  companyId?: number;
   id: number;
   projectId: number;
   logDate: string;
@@ -280,6 +288,7 @@ export interface ProjectDelayNote {
 }
 
 export interface ProjectQualityAssurance {
+  companyId?: number;
   id: number;
   projectId: number;
   inspectionDate: string;
@@ -293,6 +302,7 @@ export interface ProjectQualityAssurance {
 }
 
 export interface ProjectInvoice {
+  companyId?: number;
   id: number;
   projectId: number;
   invoiceNumber: string;
@@ -305,6 +315,7 @@ export interface ProjectInvoice {
 }
 
 export interface Customer {
+  companyId?: number;
   id: number;
   customerCode: string;
   companyName: string;
@@ -317,6 +328,7 @@ export interface Customer {
 }
 
 export interface DailySiteReport {
+  companyId?: number;
   id: number;
   projectId: number;
   reportDate: string;
@@ -326,6 +338,7 @@ export interface DailySiteReport {
 }
 
 export interface ProjectScheduleTask {
+  companyId?: number;
   id: number;
   projectId: number;
   taskName: string;
@@ -338,6 +351,7 @@ export interface ProjectScheduleTask {
 }
 
 export interface ProjectDelayLog {
+  companyId?: number;
   id: number;
   projectId: number;
   scheduleId?: number;
@@ -348,6 +362,7 @@ export interface ProjectDelayLog {
 }
 
 export interface ProjectDailyLog {
+  companyId?: number;
   id: number;
   projectId: number;
   logDate: string;
@@ -362,6 +377,7 @@ export interface ProjectDailyLog {
 }
 
 export interface ProjectSafetyIncident {
+  companyId?: number;
   id: number;
   projectId: number;
   incidentDate: string;
@@ -382,6 +398,7 @@ export interface ProjectRFIReply {
 }
 
 export interface ProjectRFI {
+  companyId?: number;
   id: number;
   projectId: number;
   rfiNumber?: string;
@@ -411,6 +428,7 @@ export interface ResourceTransferApprovalStep {
 }
 
 export interface ResourceTransferRequisition {
+  companyId?: number;
   id: number;
   transferNo: string;
   resourceCategory: 'Staff' | 'Consultant' | 'Property';
@@ -442,6 +460,7 @@ export interface ResourceTransferRequisition {
 }
 
 export interface ProjectChangeOrder {
+  companyId?: number;
   id: number;
   projectId: number;
   title: string;
@@ -452,6 +471,7 @@ export interface ProjectChangeOrder {
 }
 
 export interface ProjectDocument {
+  companyId?: number;
   id: number;
   projectId?: number;
   projectName?: string;
@@ -478,6 +498,7 @@ export interface ProjectDocument {
 export type ERPDocument = ProjectDocument;
 
 export interface ProjectActivity {
+  companyId?: number;
   id: number;
   projectId: number;
   timestamp: string;
@@ -519,6 +540,7 @@ export interface Project {
 }
 
 export interface InventoryCategory {
+  companyId?: number;
   id: number;
   name: string;
   description?: string;
@@ -572,6 +594,7 @@ export interface InventoryItem {
 }
 
 export interface InventoryItemChange {
+  companyId?: number;
   id: number;
   itemId: number;
   itemCode: string;
@@ -584,6 +607,7 @@ export interface InventoryItemChange {
 }
 
 export interface StockMovement {
+  companyId?: number;
   id: number;
   referenceNumber: string;
   movementType: 'receipt' | 'issue' | 'transfer' | 'adjustment' | 'return';
@@ -740,6 +764,7 @@ export interface WaybillItem {
 }
 
 export interface Waybill {
+  companyId?: number;
   id: number;
   waybillNumber: string;
   waybillNo?: string;
@@ -773,6 +798,7 @@ export interface Waybill {
 }
 
 export interface Supplier {
+  companyId?: number;
   id: number;
   supplierCode: string;
   companyName: string;
@@ -885,6 +911,7 @@ export interface GRNItem {
 }
 
 export interface GoodsReceivedNote {
+  companyId?: number;
   id: number;
   grnNumber: string;
   purchaseOrderId: number;
@@ -957,6 +984,7 @@ export interface SalaryAdvance {
 }
 
 export interface LoanPaymentRecord {
+  companyId?: number;
   id: string;
   loanId?: number;
   advanceId?: number;
@@ -1143,6 +1171,7 @@ export interface Payslip {
 }
 
 export interface AttendanceRecord {
+  companyId?: number;
   id: number;
   employeeId: number;
   employeeName: string;
@@ -1161,6 +1190,7 @@ export interface AttendanceRecord {
 }
 
 export interface LeaveRequest {
+  companyId?: number;
   id: number;
   employeeId: number;
   employeeName: string;
@@ -1183,6 +1213,7 @@ export interface LeaveRequest {
 }
 
 export interface LeaveBalance {
+  companyId?: number;
   employeeId: number;
   leaveYear?: number;
   leaveUnit?: 'calendar_days' | 'working_days';
@@ -1213,6 +1244,7 @@ export interface CompanyLeavePolicy {
 }
 
 export interface RecruitmentApplication {
+  companyId?: number;
   id: number;
   applicantName: string;
   email: string;
@@ -1232,6 +1264,7 @@ export interface RecruitmentApplication {
 }
 
 export interface JobVacancy {
+  companyId?: number;
   id: number;
   title: string;
   department: string;
@@ -1261,6 +1294,7 @@ export interface EmployeeArchiveRecord {
 }
 
 export interface EmployeeCustomField {
+  companyId?: number;
   id: number;
   fieldName: string;
   fieldLabel: string;
@@ -1268,6 +1302,7 @@ export interface EmployeeCustomField {
 }
 
 export interface RmcMixDesign {
+  companyId?: number;
   id: number;
   code: string;
   grade: string;
@@ -1281,6 +1316,7 @@ export interface RmcMixDesign {
 }
 
 export interface RmcBatchRecord {
+  companyId?: number;
   id: number;
   ticketNo: string;
   mixDesignCode: string;
@@ -1293,6 +1329,7 @@ export interface RmcBatchRecord {
 }
 
 export interface RmcQualityInspection {
+  companyId?: number;
   id: number;
   batchTicketNo: string;
   inspectionDate: string;
@@ -1340,6 +1377,7 @@ export interface ContractAdminContract {
 }
 
 export interface ContractAdminEvent {
+  companyId?: number;
   id: number;
   contractId: number;
   eventType: 'Instruction' | 'Variation' | 'Extension of Time' | 'Payment Application' | 'Certificate' | 'Claim' | 'Lifecycle Milestone';
@@ -1446,6 +1484,7 @@ export interface ChatPresenceUser {
 }
 
 export interface AccountLedgerEntry {
+  companyId?: number;
   id: number;
   accountCode: string;
   name: string;
@@ -1454,6 +1493,7 @@ export interface AccountLedgerEntry {
 }
 
 export interface Equipment {
+  companyId?: number;
   id: number;
   equipmentCode: string;
   name: string;
@@ -1469,6 +1509,7 @@ export interface Equipment {
 }
 
 export interface Vehicle {
+  companyId?: number;
   id: number;
   vehicleCode: string;
   plateNumber: string;
@@ -1505,6 +1546,7 @@ export interface MaintenanceRecord {
 }
 
 export interface FuelConsumption {
+  companyId?: number;
   id: number;
   assetType?: 'Vehicle' | 'Equipment';
   assetId?: number;
@@ -1536,6 +1578,7 @@ export interface FuelConsumption {
 }
 
 export interface SupplierInvoice {
+  companyId?: number;
   id: number;
   invoiceNumber: string;
   supplierId: number;
@@ -1700,4 +1743,34 @@ export interface PaymentVoucher {
   createdAt: string;
   updatedAt?: string;
 }
+
+export interface PlatformAnnouncement {
+  id: number;
+  title: string;
+  message: string;
+  severity: 'info' | 'maintenance' | 'warning' | 'critical';
+  targetAudience: 'all_companies' | 'active_only' | 'trial_only';
+  isActive: boolean;
+  publishedAt: string;
+  expiresAt?: string;
+  createdBy: string;
+}
+
+export interface SupportRequest {
+  id: number;
+  companyId: number;
+  companyName: string;
+  submittedByUserId?: number;
+  submittedByName: string;
+  submittedByEmail: string;
+  subject: string;
+  category: 'technical' | 'billing' | 'onboarding' | 'security' | 'general';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  message: string;
+  adminNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 

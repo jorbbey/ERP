@@ -53,7 +53,7 @@ export const AIAssistantPage: React.FC = () => {
   const buildWelcomeMessage = (): ChatMessage => ({
     id: 'welcome-page',
     role: 'assistant',
-    content: `Hello ${currentUserName || 'there'}, I'm your **Civanta** Assistant for **${activeCompany?.name || 'your company'}**.\n\nAsk me anything in plain language — project progress and delays, low-stock materials, pending approvals, purchase orders, payroll summaries, staff loans, or help drafting operational memos.`,
+    content: `Hello ${currentUserName || 'there'}, I'm your **ERP Assistant** for **${activeCompany?.name || 'your company'}**.\n\nAsk me anything in plain language — project progress and delays, low-stock materials, pending approvals, purchase orders, payroll summaries, staff loans, or help drafting operational memos.`,
     timestamp: new Date().toISOString(),
     suggestedFollowUps: [
       canAccessModule('projects') ? 'Summarize active projects and flag any delays' : 'What modules can I access with my role?',
@@ -229,7 +229,7 @@ export const AIAssistantPage: React.FC = () => {
             </Box>
             <Box>
               <Heading size="lg" color="#0f172a" fontWeight="bold">
-                Civanta Assistant
+                ERP Assistant
               </Heading>
               <Text fontSize="sm" color="#64748b">
                 Conversational operational assistant grounded in your live company records
@@ -468,7 +468,7 @@ export const AIAssistantPage: React.FC = () => {
                 </Box>
                 <Box>
                   <Text fontSize="sm" fontWeight="bold" color="#0f172a">
-                    Civanta Operations Console
+                    {activeCompany?.name || 'Operations'} Console
                   </Text>
                   <Text fontSize="xs" color="#64748b">
                     Multi-turn conversational analysis across permitted company modules

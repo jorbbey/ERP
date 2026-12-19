@@ -101,7 +101,7 @@ export const EquipmentPage: React.FC = () => {
     maintenanceDate: new Date().toISOString().split('T')[0],
     description: '',
     cost: 850,
-    performedBy: 'Civanta Internal Plant Workshop',
+    performedBy: 'Internal Plant Workshop',
     supplierId: '' as string,
     invoiceReference: '',
     partsReplaced: '',

@@ -689,7 +689,7 @@ export const StockDispatchTab: React.FC = () => {
                       size="sm"
                       value={dispatchForm.carrierName}
                       onChange={e => setDispatchForm({ ...dispatchForm, carrierName: e.target.value })}
-                      placeholder="e.g. Civanta Haulage & Logistics"
+                      placeholder="e.g. Site Haulage & Logistics"
                       required
                     />
                   </Box>

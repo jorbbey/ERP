@@ -60,7 +60,7 @@ export const PurchaseOrderVoucherModal: React.FC<PurchaseOrderVoucherModalProps>
               </Box>
             )}
             <Box>
-              <Heading size="md" color="#0f172a" textTransform="uppercase">{activeCompany?.name || 'Civanta Construction & Civil Engineering'}</Heading>
+              <Heading size="md" color="#0f172a" textTransform="uppercase">{activeCompany?.name || 'Company Name Not Set'}</Heading>
               <Text fontSize="xs" fontWeight="bold" color="#2563eb">
                 {po.purchaseType === 'vendor_service'
                   ? 'OFFICIAL VENDOR SERVICE / MAINTENANCE ORDER'

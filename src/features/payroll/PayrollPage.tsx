@@ -349,7 +349,7 @@ EMP-004,2026-10,3800,450,850`
         `"${emp?.bankName || 'Zenith Bank PLC'}"`,
         `"${emp?.accountNumber || '1029384756'}"`,
         `"${emp?.accountName || emp?.name || s.employeeName}"`,
-        `"${emp?.pfa || 'Civanta Pension Trust'}"`,
+        `"${emp?.pfa || 'Not specified'}"`,
         s.grossPay,
         s.totalDeductions,
         s.netPay,
@@ -380,7 +380,7 @@ EMP-004,2026-10,3800,450,850`
   };
 
   const generatePayslipPrintHtml = (slip: Payslip) => {
-    const companyName = escapeHtml(activeCompany?.name || 'Civanta Construction & Civil Works Ltd');
+    const companyName = escapeHtml(activeCompany?.name || 'Company Name Not Set');
     const rawLogo = (activeCompany?.logoPath || '').trim();
     const safeLogoSrc = /^(data:image\/|https?:\/\/|\/)/i.test(rawLogo) ? escapeHtml(rawLogo) : '';
     const currency = escapeHtml(activeCompany?.currency || '₦');
@@ -623,7 +623,7 @@ EMP-004,2026-10,3800,450,850`
       <div><span style="color: #64748b;">Bank Institution:</span> <strong>${escapeHtml(emp?.bankName || 'Zenith Bank PLC')}</strong></div>
       <div><span style="color: #64748b;">NUBAN Account Number:</span> <strong style="font-family: monospace;">${escapeHtml(emp?.accountNumber || '1029384756')}</strong></div>
       <div><span style="color: #64748b;">Account Beneficiary:</span> <strong>${escapeHtml(emp?.accountName || emp?.name || slip.employeeName)}</strong></div>
-      <div><span style="color: #64748b;">Pension Administrator (PFA):</span> <strong>${escapeHtml(emp?.pfa || 'Civanta Pension Trust')}</strong></div>
+      <div><span style="color: #64748b;">Pension Administrator (PFA):</span> <strong>${escapeHtml(emp?.pfa || 'Not specified')}</strong></div>
     </div>
   </div>
 
@@ -1458,7 +1458,7 @@ EMP-004,2026-10,3800,450,850`
                         </Flex>
                         <Flex justify="space-between">
                           <Text color="#64748b">Pension PFA:</Text>
-                          <Text fontWeight="medium">{emp?.pfa || 'Civanta Pension Trust'}</Text>
+                          <Text fontWeight="medium">{emp?.pfa || 'Not specified'}</Text>
                         </Flex>
                       </SimpleGrid>
                     </Box>

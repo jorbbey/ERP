@@ -41,7 +41,7 @@ export const DispatchRequestsTab: React.FC = () => {
   const [selectedRequest, setSelectedRequest] = useState<RequisitionDispatchRequest | null>(null);
 
   // Dispatch Execution Form
-  const [carrierName, setCarrierName] = useState('Civanta Logistics Fleet');
+  const [carrierName, setCarrierName] = useState('');
   const [vehicleNumber, setVehicleNumber] = useState('TRK-442-LAG');
   const [driverPhone, setDriverPhone] = useState('+234 803 555 9182');
   const [dispatchQty, setDispatchQty] = useState(10);
@@ -276,7 +276,7 @@ export const DispatchRequestsTab: React.FC = () => {
                     <Text fontSize="xs" fontWeight="bold" color="#334155" mb={1}>Haulage Carrier / Transporter *</Text>
                     <Input
                       size="sm"
-                      placeholder="e.g. Civanta Haulage Fleet"
+                      placeholder="e.g. Company Haulage Fleet"
                       value={carrierName}
                       onChange={(e) => setCarrierName(e.target.value)}
                       required

@@ -792,6 +792,7 @@ BEGIN
     RETURNING * INTO v_emp;
 
     -- Always enforce role = 'Managing Director' for self-registered company creators (never Super Admin)
+    PERFORM set_config('civanta.trusted_registration_rpc', '1', true);
     INSERT INTO public.users (
         company_id, employee_id, name, email, phone, role, status, auth_user_id, last_login
     ) VALUES (
