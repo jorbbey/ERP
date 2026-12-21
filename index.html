@@ -2,12 +2,106 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Civanta — Construction ERP</title>
-    <meta name="description" content="Civanta is an enterprise-grade ERP platform for construction companies featuring project tracking, HR & payroll, procurement & inventory, and requisition workflows." />
-    <meta property="og:title" content="Civanta — Construction ERP" />
-    <meta property="og:description" content="Civanta is an enterprise-grade ERP platform for construction companies featuring project tracking, HR & payroll, procurement & inventory, and requisition workflows." />
+
+    <!-- Primary SEO Meta Tags -->
+    <title>Civanta – Construction ERP Platform for Modern Builders</title>
+    <meta name="title" content="Civanta – Construction ERP Platform for Modern Builders" />
+    <meta name="description" content="Manage construction projects, procurement, inventory, HR, payroll, and accounting in one isolated workspace with Civanta ERP. Start your free trial today." />
+    <meta name="keywords" content="Civanta, construction ERP, construction management software, project tracking, procurement, inventory management, HR and payroll, contractor accounting, requisition workflows" />
+    <meta name="author" content="Civanta" />
+    <meta name="application-name" content="Civanta" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#1d4ed8" />
+    <meta name="apple-mobile-web-app-title" content="Civanta" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <!-- Favicons & App Icons -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- OpenGraph / Facebook / LinkedIn / Slack / Discord -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Civanta" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Civanta – Construction ERP Platform for Modern Builders" />
+    <meta property="og:description" content="Manage construction projects, procurement, inventory, HR, payroll, and accounting in one isolated workspace with Civanta ERP. Start your free trial today." />
+    <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Civanta — Construction ERP Platform for Projects, Procurement, Inventory, HR and Payroll" />
+
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Civanta – Construction ERP Platform for Modern Builders" />
+    <meta name="twitter:description" content="Manage construction projects, procurement, inventory, HR, payroll, and accounting in one isolated workspace with Civanta ERP. Start your free trial today." />
+    <meta name="twitter:image" content="/og-image.jpg" />
+    <meta name="twitter:image:alt" content="Civanta — Construction ERP Platform for Projects, Procurement, Inventory, HR and Payroll" />
+
+    <!-- Dynamic Canonical & Absolute Social URL Resolution -->
+    <script>
+      (function () {
+        var origin = window.location.origin;
+        var canonical = origin + window.location.pathname;
+        var link = document.querySelector('link[rel="canonical"]');
+        if (!link) {
+          link = document.createElement('link');
+          link.setAttribute('rel', 'canonical');
+          document.head.appendChild(link);
+        }
+        link.setAttribute('href', canonical);
+
+        var setMeta = function (selector, value) {
+          var el = document.querySelector(selector);
+          if (el) el.setAttribute('content', value);
+        };
+
+        var ogUrl = document.querySelector('meta[property="og:url"]');
+        if (!ogUrl) {
+          ogUrl = document.createElement('meta');
+          ogUrl.setAttribute('property', 'og:url');
+          document.head.appendChild(ogUrl);
+        }
+        ogUrl.setAttribute('content', canonical);
+        setMeta('meta[property="og:image"]', origin + '/og-image.jpg');
+        setMeta('meta[name="twitter:image"]', origin + '/og-image.jpg');
+      })();
+    </script>
+
+    <!-- Schema.org Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Civanta",
+        "alternateName": "Civanta Construction ERP",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "All",
+        "description": "Manage construction projects, procurement, inventory, HR, payroll, and accounting in one isolated workspace with Civanta ERP.",
+        "image": "/og-image.jpg",
+        "featureList": [
+          "Project Tracking & BOQ Management",
+          "Procurement & Purchase Orders",
+          "Inventory & Warehouse Control",
+          "HR & Payroll Management",
+          "Accounting & Payment Vouchers",
+          "Requisition & Approval Workflows",
+          "Ready-Mix Concrete (RMC) Operations"
+        ],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "description": "14-day enterprise trial"
+        }
+      }
+    </script>
+
     <!-- Fonts: Plus Jakarta Sans for modern, sleek enterprise UI & JetBrains Mono for technical telemetry -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
