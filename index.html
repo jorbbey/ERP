@@ -28,10 +28,12 @@
     <!-- OpenGraph / Facebook / LinkedIn / Slack / Discord -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Civanta" />
-    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale" content="en_NG" />
+    <meta property="og:url" content="https://civanta.ng/" />
     <meta property="og:title" content="Civanta – Construction ERP Platform for Modern Builders" />
     <meta property="og:description" content="Manage construction projects, procurement, inventory, HR, payroll, and accounting in one isolated workspace with Civanta ERP. Start your free trial today." />
-    <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image" content="https://civanta.ng/og-image.jpg" />
+    <meta property="og:image:secure_url" content="https://civanta.ng/og-image.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -39,40 +41,13 @@
 
     <!-- Twitter / X Cards -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://civanta.ng/" />
     <meta name="twitter:title" content="Civanta – Construction ERP Platform for Modern Builders" />
     <meta name="twitter:description" content="Manage construction projects, procurement, inventory, HR, payroll, and accounting in one isolated workspace with Civanta ERP. Start your free trial today." />
-    <meta name="twitter:image" content="/og-image.jpg" />
+    <meta name="twitter:image" content="https://civanta.ng/og-image.jpg" />
     <meta name="twitter:image:alt" content="Civanta — Construction ERP Platform for Projects, Procurement, Inventory, HR and Payroll" />
 
-    <!-- Dynamic Canonical & Absolute Social URL Resolution -->
-    <script>
-      (function () {
-        var origin = window.location.origin;
-        var canonical = origin + window.location.pathname;
-        var link = document.querySelector('link[rel="canonical"]');
-        if (!link) {
-          link = document.createElement('link');
-          link.setAttribute('rel', 'canonical');
-          document.head.appendChild(link);
-        }
-        link.setAttribute('href', canonical);
-
-        var setMeta = function (selector, value) {
-          var el = document.querySelector(selector);
-          if (el) el.setAttribute('content', value);
-        };
-
-        var ogUrl = document.querySelector('meta[property="og:url"]');
-        if (!ogUrl) {
-          ogUrl = document.createElement('meta');
-          ogUrl.setAttribute('property', 'og:url');
-          document.head.appendChild(ogUrl);
-        }
-        ogUrl.setAttribute('content', canonical);
-        setMeta('meta[property="og:image"]', origin + '/og-image.jpg');
-        setMeta('meta[name="twitter:image"]', origin + '/og-image.jpg');
-      })();
-    </script>
+    <link rel="canonical" href="https://civanta.ng/" />
 
     <!-- Schema.org Structured Data (JSON-LD) -->
     <script type="application/ld+json">
@@ -81,10 +56,17 @@
         "@type": "WebApplication",
         "name": "Civanta",
         "alternateName": "Civanta Construction ERP",
+        "url": "https://civanta.ng/",
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "All",
         "description": "Manage construction projects, procurement, inventory, HR, payroll, and accounting in one isolated workspace with Civanta ERP.",
-        "image": "/og-image.jpg",
+        "image": "https://civanta.ng/og-image.jpg",
+        "publisher": {
+          "@type": "Organization",
+          "name": "Civanta",
+          "url": "https://civanta.ng/",
+          "logo": "https://civanta.ng/icon-512.png"
+        },
         "featureList": [
           "Project Tracking & BOQ Management",
           "Procurement & Purchase Orders",
@@ -97,7 +79,7 @@
         "offers": {
           "@type": "Offer",
           "price": "0",
-          "priceCurrency": "USD",
+          "priceCurrency": "NGN",
           "description": "14-day enterprise trial"
         }
       }

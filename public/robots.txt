@@ -2,3 +2,10 @@ User-agent: *
 Allow: /
 Disallow: /super-admin
 Disallow: /api/
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /audit-logs
+Disallow: /assistant
+Disallow: /chat
+
+Sitemap: https://civanta.ng/sitemap.xml

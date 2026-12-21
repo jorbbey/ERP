@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { Provider } from './theme/provider';
 import { ERPProvider } from './context/ERPContext';
 import { AppLayout } from './layouts/AppLayout';
+import { RouteSeo } from './components/common/RouteSeo';
 
 const ScrollToTop: React.FC = () => {
   const { pathname, search } = useLocation();
@@ -141,6 +142,7 @@ export default function App() {
         <ERPProvider>
           <BrowserRouter>
           <ScrollToTop />
+          <RouteSeo />
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/landing" element={<LandingPage />} />
